@@ -177,6 +177,7 @@
 .tag--live{color:#8CF6CF; border-color:rgba(55,217,155,.38); background:rgba(6,32,24,.8)}
 .tag--show{color:#FFD98A; border-color:rgba(246,191,74,.4); background:rgba(32,22,4,.78)}
 .gcard__enter{
+  white-space:nowrap;
   position:absolute; inset:auto 10px 10px 10px; z-index:2; display:flex; align-items:center; justify-content:center; gap:7px;
   height:34px; border-radius:8px; background:linear-gradient(180deg,rgba(246,227,163,.96),rgba(214,180,96,.96));
   color:#191203; font-size:12px; font-weight:800; letter-spacing:.02em;
@@ -383,6 +384,8 @@
 .bac__tot b{font-family:var(--font-num); font-size:14px; color:#FFF6D6; background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.1); border-radius:6px; padding:1px 8px; min-width:34px; text-align:center}
 .zone.is-win{border-color:rgba(55,217,155,.8)!important; box-shadow:0 0 0 1px rgba(55,217,155,.5), 0 0 30px rgba(55,217,155,.22) inset!important}
 .bac__zone.is-win .l b{color:#8CF6CF}
+.bac__zone .zonechip{left:34px; top:auto; bottom:16px}
+.dt__zone .zonechip{left:50%; top:auto; bottom:12px}
 .bac__tie{border-radius:99px; height:36px; padding:0 22px; font-size:11px; letter-spacing:.16em; font-weight:800; color:#E8DDB8; border-style:dashed}
 .bac__cards{padding:6px 12px}
 
@@ -710,7 +713,7 @@
 }
 @media(max-width:920px){
   :root{--hdr-h:56px}
-  .hdr__in{height:auto; padding:8px 14px; gap:8px; flex-wrap:wrap}
+  .hdr__in{height:auto; padding:6px 14px 8px; gap:6px; flex-wrap:wrap}
   .brand{order:1}
   .hdr__right{order:2}
   .search{order:3}

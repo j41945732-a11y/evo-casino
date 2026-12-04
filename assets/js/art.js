@@ -158,11 +158,6 @@ function artBody(slug, id) {
       ${miniCard(216, 130, 7, 13, 'h', id, .92)}
       ${stack(74, 214, 25, id, ['#8E2F35', '#1E3B5C', '#25664F', '#6B4A15'], 4)}
       ${stack(330, 210, 20, id, ['#1E3B5C', '#25664F', '#8E2F35'], 3)}
-      <g transform="translate(78 96) rotate(-6)" filter="url(#sh${id})">
-        <rect x="-16" y="-11" width="32" height="22" rx="4" fill="#1A1510" stroke="url(#goldH${id})" stroke-width="1"/>
-        <rect x="-11" y="-8" width="22" height="16" rx="2" fill="#2C2418" stroke="#D0A94B" stroke-opacity=".5"/>
-        <text x="0" y="3" text-anchor="middle" font-family="Georgia,serif" font-size="7" fill="#E4C36A" opacity=".8">SHOE</text>
-      </g>
       <circle cx="200" cy="216" r="3" fill="#F6E3A3" opacity=".4"/>
       <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 

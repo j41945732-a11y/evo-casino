@@ -2,14 +2,14 @@
    모든 결과는 서버(evo-api /play)가 만들고, 화면은 그 결과로만 애니메이션한다.
    같은 베팅을 다시 보낼 때는 같은 idempotency_key 를 재사용해 이중 차감을 막는다. */
 
-import { api } from './api.js?v=20261205b';
+import { api } from './api.js?v=20261205c';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, segmentKo,
-} from './ui.js?v=20261205b';
+} from './ui.js?v=20261205c';
 import {
   cardFaceHTML, cardPlaceholder, symbolSVG, rouletteColor,
   ROULETTE_ORDER, ROULETTE_RED,
-} from './art.js?v=20261205b';
+} from './art.js?v=20261205c';
 
 /* ---------------- 공통 ---------------- */
 const pickKo = { player: '플레이어', banker: '뱅커', tie: '타이', dragon: '드래곤', tiger: '타이거', heads: '앞면', tails: '뒷면' };
