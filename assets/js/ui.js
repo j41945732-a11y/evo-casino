@@ -4,6 +4,13 @@
 export const fmt = (n) => (Number.isFinite(+n) ? Math.round(+n) : 0).toLocaleString('ko-KR');
 export const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `-${fmt(Math.abs(n))}` : '0');
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* 칩 단위 짧은 표기: 1000 → 1K, 12500 → 12.5K */
+export const shortChips = (n) => {
+  const v = Math.abs(Number(n) || 0);
+  if (v >= 1000000) return `${(v / 1000000).toFixed(v % 1000000 ? 1 : 0)}M`;
+  if (v >= 1000) return `${(v / 1000).toFixed(v % 1000 ? 1 : 0)}K`;
+  return String(v);
+};
 
 const pad = (n) => String(n).padStart(2, '0');
 export function dt(iso) {
@@ -38,7 +45,7 @@ export const randKey = (prefix = 'evo') => {
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- 아이콘 ---------- */
-const s = (path, extra = '') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${path}</svg>`;
+const s = (path, extra = '') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${path}</svg>`;
 export const icons = {
   menu: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   home: s('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5.5h5V20"/>'),
@@ -65,12 +72,18 @@ export const icons = {
   clock: s('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.2 2"/>'),
   arrowLeft: s('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
   arrowRight: s('<path d="M9.5 5.5 16 12l-6.5 6.5"/>'),
+  arrowUpRight: s('<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>'),
+  play: s('<path d="M8 5.5 19 12 8 18.5Z" fill="currentColor" stroke="none"/>'),
   copy: s('<rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 5.5H6.4A1.9 1.9 0 0 0 4.5 7.4v9.1"/>'),
   settings: s('<circle cx="12" cy="12" r="3.1"/><path d="M12 3.4l1.3 2.2 2.5-.5.4 2.5 2.2 1.3-1.4 2.1 1.4 2.1-2.2 1.3-.4 2.5-2.5-.5L12 20.6l-1.3-2.2-2.5.5-.4-2.5-2.2-1.3 1.4-2.1-1.4-2.1 2.2-1.3.4-2.5 2.5.5L12 3.4Z"/>'),
   gift: s('<rect x="3.5" y="8.5" width="17" height="11.5" rx="2"/><path d="M3.5 12.5h17M12 8.5V20"/><path d="M12 8.5C10 8.5 7.5 7.8 7.5 5.9A2.4 2.4 0 0 1 12 4.6a2.4 2.4 0 0 1 4.5 1.3c0 1.9-2.5 2.6-4.5 2.6Z"/>'),
   doc: s('<path d="M6.5 3.5h7L18 8v12.5H6.5Z"/><path d="M13.5 3.5V8H18"/><path d="M9.5 12h6M9.5 15.5h6"/>'),
   ban: s('<circle cx="12" cy="12" r="8.6"/><path d="M6.4 6.4l11.2 11.2"/>'),
   unlock: s('<rect x="4.5" y="10" width="15" height="10.5" rx="2.4"/><path d="M8 10V7.6a4 4 0 0 1 7.7-1.5"/>'),
+  chevronDown: s('<path d="M6 9.5 12 15l6-5.5"/>'),
+  grid: s('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>'),
+  bolt: s('<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/>'),
+  trophy: s('<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 5.5H5.5a2.5 2.5 0 0 0 2.5 4"/><path d="M16 5.5h2.5a2.5 2.5 0 0 1-2.5 4"/><path d="M12 13v4"/><path d="M8.5 20h7"/>'),
 };
 
 /* ---------- 토스트 ---------- */

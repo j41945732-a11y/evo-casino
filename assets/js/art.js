@@ -1,5 +1,6 @@
-/* EVO CASINO · 자체 제작 SVG 아트 (외부 이미지 없음)
-   게임 카드 썸네일, 로비 히어로, 인증 화면, 게임 테이블 요소를 모두 여기서 만든다. */
+/* EVO CASINO · 자체 제작 SVG 아트
+   로비 썸네일(실제 테이블 장면 축소), 히어로, 인증 화면, 게임 요소를 모두 여기서 만든다.
+   외부 이미지·폰트 의존성 없음. */
 
 const SUITS = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const RED = new Set(['h', 'd']);
@@ -13,7 +14,7 @@ export function cardFaceHTML(rank, suit = 's', { delay = 0, dim = false } = {}) 
   return `<div class="pcard ${red ? 'pcard--red' : ''} ${dim ? 'pcard--dim' : ''}" style="animation-delay:${delay}ms">
     <div class="pcard__r">${r}</div>
     <div class="pcard__s big">${SUITS[suit]}</div>
-    <div class="pcard__s" style="align-self:flex-end;transform:rotate(180deg)">${SUITS[suit]}</div>
+    <div class="pcard__s pcard__s--br">${SUITS[suit]}</div>
   </div>`;
 }
 export function cardBackHTML(delay = 0) {
@@ -41,200 +42,341 @@ export const ROULETTE_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 3
 export const ROULETTE_RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 export const rouletteColor = (n) => (n === 0 ? 'green' : ROULETTE_RED.has(n) ? 'red' : 'black');
 
-/* ---------- 게임 썸네일 ---------- */
-function feltDefs(id) {
+/* ---------- 공통 defs ---------- */
+let artSeq = 0;
+function defs(id, { felt = true } = {}) {
   return `<defs>
-    <linearGradient id="felt${id}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#154436"/><stop offset=".55" stop-color="#0E2C24"/><stop offset="1" stop-color="#0A1F1A"/>
-    </linearGradient>
-    <radialGradient id="glow${id}" cx=".5" cy=".38" r=".72">
-      <stop offset="0" stop-color="#4DBB94" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
-    </radialGradient>
     <linearGradient id="gold${id}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFF0B8"/><stop offset=".45" stop-color="#D4AF37"/><stop offset="1" stop-color="#8C6D1F"/>
+      <stop offset="0" stop-color="#FFF6D2"/><stop offset=".42" stop-color="#E4C36A"/><stop offset=".72" stop-color="#C29A38"/><stop offset="1" stop-color="#7E6220"/>
     </linearGradient>
-    <linearGradient id="paper${id}" x1="0" y1="0" x2=".4" y2="1">
-      <stop offset="0" stop-color="#FFFDF6"/><stop offset="1" stop-color="#E4DDCB"/>
+    <linearGradient id="goldH${id}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8A6B22"/><stop offset=".35" stop-color="#F6E3A3"/><stop offset=".6" stop-color="#C9A343"/><stop offset="1" stop-color="#6E5518"/>
     </linearGradient>
+    <linearGradient id="paper${id}" x1="0" y1="0" x2=".45" y2="1">
+      <stop offset="0" stop-color="#FFFEF9"/><stop offset=".7" stop-color="#F3EEE1"/><stop offset="1" stop-color="#DCD4C2"/>
+    </linearGradient>
+    <radialGradient id="spot${id}" cx=".5" cy=".18" r=".75">
+      <stop offset="0" stop-color="#FFF1C4" stop-opacity=".20"/><stop offset=".55" stop-color="#FFE9AE" stop-opacity=".05"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vig${id}" cx=".5" cy=".5" r=".72">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/>
+    </radialGradient>
+    ${felt ? `<linearGradient id="felt${id}" x1=".1" y1="0" x2=".9" y2="1">
+      <stop offset="0" stop-color="#1A6450"/><stop offset=".45" stop-color="#124B3A"/><stop offset="1" stop-color="#082A21"/>
+    </linearGradient>
+    <radialGradient id="feltGlow${id}" cx=".5" cy=".3" r=".8">
+      <stop offset="0" stop-color="#54C79F" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>` : ''}
+    <filter id="soft${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="sh${id}" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".55"/>
+    </filter>
+    <filter id="glow${id}" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>`;
 }
 
-function miniCard(x, y, rot, rank, suit, id, scale = 1) {
+function miniCard(x, y, rot, rank, suit, id, scale = 1, face = true) {
   const red = RED.has(suit);
-  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${scale})">
-    <rect x="-21" y="-30" width="42" height="60" rx="5" fill="url(#paper${id})" stroke="#0A0B0F" stroke-opacity=".45"/>
-    <text x="-14" y="-12" font-family="Georgia,serif" font-size="15" font-weight="700" fill="${red ? '#B91C1C' : '#15171D'}">${rankOf(rank)}</text>
-    <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="20" fill="${red ? '#B91C1C' : '#15171D'}" opacity=".82">${SUITS[suit]}</text>
-    <text x="14" y="26" text-anchor="end" font-family="Georgia,serif" font-size="11" fill="${red ? '#B91C1C' : '#15171D'}" opacity=".62">${SUITS[suit]}</text>
+  if (!face) {
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${scale})" filter="url(#sh${id})">
+      <rect x="-26" y="-37" width="52" height="74" rx="6" fill="#231C3F" stroke="url(#goldH${id})" stroke-width="1.2"/>
+      <rect x="-20" y="-31" width="40" height="62" rx="4" fill="none" stroke="#D0A94B" stroke-opacity=".45" stroke-dasharray="3 3"/>
+    </g>`;
+  }
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${scale})" filter="url(#sh${id})">
+    <rect x="-26" y="-37" width="52" height="74" rx="6" fill="url(#paper${id})" stroke="#0A0B0F" stroke-opacity=".35"/>
+    <text x="-19" y="-14" font-family="Georgia,serif" font-size="17" font-weight="700" fill="${red ? '#B3232B' : '#15171D'}">${rankOf(rank)}</text>
+    <text x="-19" y="1" font-family="Georgia,serif" font-size="13" fill="${red ? '#B3232B' : '#15171D'}" opacity=".8">${SUITS[suit]}</text>
+    <text x="0" y="18" text-anchor="middle" font-family="Georgia,serif" font-size="24" fill="${red ? '#B3232B' : '#15171D'}" opacity=".16">${SUITS[suit]}</text>
+    <text x="19" y="34" text-anchor="end" font-family="Georgia,serif" font-size="13" fill="${red ? '#B3232B' : '#15171D'}" opacity=".75">${SUITS[suit]}</text>
   </g>`;
 }
 
-function chipStack(cx, cy, id, colors = ['#B33A3A', '#1F3A5F', '#2E7D5B']) {
+function chip(cx, cy, r, c1, c2, id, label = '') {
+  return `<g filter="url(#sh${id})">
+    <ellipse cx="${cx}" cy="${cy + r * .18}" rx="${r}" ry="${r * .78}" fill="#000" opacity=".45" filter="url(#soft${id})"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * .8}" fill="${c1}"/>
+    <ellipse cx="${cx}" cy="${cy - r * .12}" rx="${r}" ry="${r * .8}" fill="${c2}" stroke="#000" stroke-opacity=".25"/>
+    <ellipse cx="${cx}" cy="${cy - r * .12}" rx="${r * .72}" ry="${r * .58}" fill="none" stroke="#FFF" stroke-opacity=".45" stroke-dasharray="${r * .28} ${r * .2}"/>
+    ${label ? `<text x="${cx}" y="${cy + r * .28}" text-anchor="middle" font-family="Georgia,serif" font-size="${r * .62}" font-weight="700" fill="#FFF8E2" opacity=".9">${label}</text>` : ''}
+  </g>`;
+}
+
+function stack(cx, cy, r, id, colors = ['#8E2F35', '#1E3B5C', '#25664F', '#6B4A15'], n = 4) {
   let out = '';
-  colors.forEach((c, i) => {
-    const y = cy - i * 7;
-    out += `<g transform="translate(${cx} ${y})">
-      <ellipse cx="0" cy="0" rx="21" ry="8.5" fill="${c}"/>
-      <ellipse cx="0" cy="-2.4" rx="21" ry="8.5" fill="${c}" stroke="#000" stroke-opacity=".28"/>
-      <ellipse cx="0" cy="-2.4" rx="21" ry="8.5" fill="none" stroke="#FFF" stroke-opacity=".24" stroke-dasharray="3.4 3.4"/>
-    </g>`;
-  });
+  for (let i = n - 1; i >= 0; i--) out += chip(cx, cy - i * (r * .32), r, colors[i % colors.length], colors[i % colors.length], id);
   return out;
 }
 
-const artCache = new Map();
-export function gameArt(slug, seed = 0) {
-  const key = `${slug}:${seed}`;
-  if (artCache.has(key)) return artCache.get(key);
-  const id = `${slug.replace(/[^a-z0-9]/g, '')}${seed || ''}`;
-  const svg = `<svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${slug}">${artBody(slug, id)}</svg>`;
-  artCache.set(key, svg);
+function bokeh(id, pts) {
+  return pts.map(([x, y, r, o]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#FFE9AE" opacity="${o}" filter="url(#soft${id})"/>`).join('');
+}
+
+function feltTable(id, { top = 62, skew = 26, label = '', sub = '' }) {
+  const w = 340;
+  return `
+    <rect width="400" height="250" fill="#070A0C"/>
+    <rect width="400" height="250" fill="url(#spot${id})"/>
+    ${bokeh(id, [[36, 26, 12, .10], [358, 34, 16, .09], [92, 14, 8, .08], [316, 12, 7, .07]])}
+    <path d="M${200 - w / 2 + 10},${top} L${200 + w / 2 - 10},${top} L${400 - skew},250 L${skew},250 Z"
+      fill="#0B1D18" opacity=".55" transform="translate(0 8)" filter="url(#soft${id})"/>
+    <path d="M${200 - w / 2},${top} L${200 + w / 2},${top} L${400 - skew},250 L${skew},250 Z" fill="url(#felt${id})"/>
+    <path d="M${200 - w / 2},${top} L${200 + w / 2},${top} L${400 - skew},250 L${skew},250 Z" fill="url(#feltGlow${id})"/>
+    <path d="M${200 - w / 2 + 6},${top + 6} L${200 + w / 2 - 6},${top + 6} L${400 - skew - 16},244 L${skew + 16},244 Z"
+      fill="none" stroke="url(#goldH${id})" stroke-opacity=".5" stroke-width="1.1"/>
+    <path d="M${200 - w / 2},${top} L${200 + w / 2},${top}" stroke="url(#goldH${id})" stroke-width="2.2"/>
+    ${label ? `<text x="200" y="${top + 30}" text-anchor="middle" font-family="Georgia,serif" font-size="15" letter-spacing="7" fill="#F6E3A3" opacity=".55">${label}</text>` : ''}
+    ${sub ? `<text x="200" y="${top + 44}" text-anchor="middle" font-family="sans-serif" font-size="6.5" letter-spacing="3.4" fill="#CFE9DD" opacity=".34">${sub}</text>` : ''}`;
+}
+
+/* ---------- 게임 썸네일 ---------- */
+const cache = new Map();
+export function gameArt(slug) {
+  if (cache.has(slug)) return cache.get(slug);
+  const id = `${slug.replace(/[^a-z0-9]/g, '')}${++artSeq}`;
+  const body = artBody(slug, id);
+  const svg = `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${slug} 테이블">${body}</svg>`;
+  cache.set(slug, svg);
   return svg;
 }
 
 function artBody(slug, id) {
   switch (slug) {
-    case 'baccarat': return `${feltDefs(id)}
-      <rect width="320" height="200" fill="url(#felt${id})"/>
-      <rect width="320" height="200" fill="url(#glow${id})"/>
-      <ellipse cx="160" cy="104" rx="118" ry="72" fill="none" stroke="url(#gold${id})" stroke-opacity=".35" stroke-width="1.2"/>
-      <ellipse cx="160" cy="104" rx="96" ry="58" fill="none" stroke="url(#gold${id})" stroke-opacity=".18" stroke-dasharray="4 6"/>
-      ${chipStack(64, 158, id, ['#8C2B2B', '#1F3A5F', '#2E7D5B'])}
-      ${miniCard(136, 104, -13, 1, 's', id, 1.22)}
-      ${miniCard(184, 100, 9, 12, 'h', id, 1.22)}
-      <g transform="translate(262 54)"><circle r="22" fill="#0A0C12" stroke="url(#gold${id})" stroke-opacity=".55"/>
-        <text y="6" text-anchor="middle" font-family="Georgia,serif" font-size="16" font-weight="700" fill="#F5D061">B</text></g>`;
+    /* ================= 바카라 ================= */
+    case 'baccarat': return `${defs(id)}${feltTable(id, { top: 58, skew: 30, label: 'B A C C A R A T', sub: 'EVO LIVE STUDIO · TABLE 01' })}
+      <ellipse cx="128" cy="196" rx="54" ry="24" fill="none" stroke="url(#goldH${id})" stroke-opacity=".38" stroke-width="1.2"/>
+      <text x="128" y="192" text-anchor="middle" font-family="Georgia,serif" font-size="11" letter-spacing="2.4" fill="#F6E3A3" opacity=".5">PLAYER</text>
+      <text x="128" y="205" text-anchor="middle" font-family="monospace" font-size="8" fill="#DCF3E8" opacity=".38">2.00×</text>
+      <ellipse cx="276" cy="176" rx="50" ry="22" fill="none" stroke="url(#goldH${id})" stroke-opacity=".38" stroke-width="1.2"/>
+      <text x="276" y="172" text-anchor="middle" font-family="Georgia,serif" font-size="11" letter-spacing="2.2" fill="#F6E3A3" opacity=".5">BANKER</text>
+      <text x="276" y="185" text-anchor="middle" font-family="monospace" font-size="8" fill="#DCF3E8" opacity=".38">1.95×</text>
+      <ellipse cx="200" cy="150" rx="26" ry="12" fill="none" stroke="#F6E3A3" stroke-opacity=".28" stroke-dasharray="3 3"/>
+      <text x="200" y="154" text-anchor="middle" font-family="Georgia,serif" font-size="8" letter-spacing="2" fill="#F6E3A3" opacity=".55">TIE</text>
+      ${miniCard(186, 126, -12, 1, 's', id, .92)}
+      ${miniCard(216, 130, 7, 13, 'h', id, .92)}
+      ${stack(74, 214, 25, id, ['#8E2F35', '#1E3B5C', '#25664F', '#6B4A15'], 4)}
+      ${stack(330, 210, 20, id, ['#1E3B5C', '#25664F', '#8E2F35'], 3)}
+      <g transform="translate(78 96) rotate(-6)" filter="url(#sh${id})">
+        <rect x="-16" y="-11" width="32" height="22" rx="4" fill="#1A1510" stroke="url(#goldH${id})" stroke-width="1"/>
+        <rect x="-11" y="-8" width="22" height="16" rx="2" fill="#2C2418" stroke="#D0A94B" stroke-opacity=".5"/>
+        <text x="0" y="3" text-anchor="middle" font-family="Georgia,serif" font-size="7" fill="#E4C36A" opacity=".8">SHOE</text>
+      </g>
+      <circle cx="200" cy="216" r="3" fill="#F6E3A3" opacity=".4"/>
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 
+    /* ================= 룰렛 ================= */
     case 'roulette': {
-      const segs = 24;
-      let paths = '';
-      for (let i = 0; i < segs; i++) {
-        const n = ROULETTE_ORDER[Math.floor(i * ROULETTE_ORDER.length / segs)];
-        const c = n === 0 ? '#0E7A5A' : ROULETTE_RED.has(n) ? '#B33A3A' : '#191C24';
-        paths += `<path d="${sector(160, 100, 46, 84, i * (360 / segs), (i + 1) * (360 / segs))}" fill="${c}" stroke="#05070A" stroke-width=".8"/>`;
+      let segs = '';
+      const n = 30;
+      for (let i = 0; i < n; i++) {
+        const num = ROULETTE_ORDER[Math.floor(i * 37 / n)];
+        const c = num === 0 ? '#0E7A5A' : ROULETTE_RED.has(num) ? '#A9242E' : '#14161C';
+        segs += `<path d="${sector(0, 0, 62, 104, i * (360 / n), (i + 1) * (360 / n))}" fill="${c}" stroke="#050607" stroke-width=".7"/>`;
       }
-      return `<defs>
-        <radialGradient id="rg${id}" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#2A2E3A"/><stop offset="1" stop-color="#0A0B10"/></radialGradient>
-        <linearGradient id="gold${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5F18"/></linearGradient>
-      </defs>
-      <rect width="320" height="200" fill="#0B0D13"/>
-      <rect width="320" height="200" fill="url(#rg${id})" opacity=".9"/>
-      <circle cx="160" cy="100" r="90" fill="#0A0C11" stroke="url(#gold${id})" stroke-width="2.4"/>
-      <circle cx="160" cy="100" r="86" fill="none" stroke="#F5D061" stroke-opacity=".28"/>
-      ${paths}
-      <circle cx="160" cy="100" r="45" fill="url(#rg${id})" stroke="url(#gold${id})" stroke-width="1.6"/>
-      <circle cx="160" cy="100" r="30" fill="none" stroke="#F5D061" stroke-opacity=".3" stroke-dasharray="2 4"/>
-      <g stroke="#FFF6DA" stroke-opacity=".85"><line x1="160" y1="100" x2="160" y2="82" stroke-width="2.4"/></g>
-      <circle cx="160" cy="100" r="5" fill="url(#gold${id})"/>
-      <g fill="#F5D061" opacity=".7"><circle cx="160" cy="12" r="2.4"/><circle cx="248" cy="100" r="2.4"/><circle cx="160" cy="188" r="2.4"/><circle cx="72" cy="100" r="2.4"/></g>`;
+      return `${defs(id, { felt: false })}
+        <rect width="400" height="250" fill="#080A0D"/>
+        <rect width="400" height="250" fill="url(#spot${id})"/>
+        ${bokeh(id, [[52, 34, 20, .10], [344, 30, 24, .09], [206, 8, 16, .07]])}
+        <ellipse cx="200" cy="130" rx="128" ry="108" fill="none" stroke="#000" stroke-width="18" opacity=".5" filter="url(#soft${id})"/>
+        <g transform="translate(200 118) scale(1 .9)">
+          <circle r="118" fill="#1A1207" stroke="url(#goldH${id})" stroke-width="4"/>
+          <circle r="110" fill="#0A0C10"/>
+          <circle r="106" fill="none" stroke="#F6E3A3" stroke-opacity=".18"/>
+          ${segs}
+          <circle r="62" fill="url(#goldH${id})" opacity=".9"/>
+          <circle r="58" fill="#141018" stroke="#000" stroke-opacity=".4"/>
+          <g>${[0, 1, 2, 3].map((i) => `<rect x="-2" y="-56" width="4" height="24" rx="2" transform="rotate(${i * 90})" fill="url(#goldH${id})" opacity=".85"/>`).join('')}</g>
+          <circle r="12" fill="url(#goldH${id})"/>
+          <circle r="4" fill="#5B4512"/>
+          <circle cx="0" cy="-92" r="6" fill="#FFFDF6" filter="url(#glow${id})"/>
+        </g>
+        <g transform="translate(200 226)">
+          <rect x="-150" y="-16" width="300" height="30" rx="6" fill="#0E3A2C" stroke="url(#goldH${id})" stroke-opacity=".4"/>
+          ${Array.from({ length: 14 }, (_, i) => `<rect x="${-144 + i * 21}" y="-11" width="18" height="20" rx="2" fill="${i === 7 ? '#0E7A5A' : i % 2 ? '#14161C' : '#A9242E'}" stroke="#000" stroke-opacity=".45"/>`).join('')}
+        </g>
+        <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
     }
 
-    case 'blackjack': return `${feltDefs(id)}
-      <rect width="320" height="200" fill="url(#felt${id})"/>
-      <rect width="320" height="200" fill="url(#glow${id})"/>
-      <ellipse cx="160" cy="110" rx="120" ry="66" fill="none" stroke="url(#gold${id})" stroke-opacity=".28"/>
-      ${miniCard(116, 112, -16, 1, 's', id, 1.28)}
-      ${miniCard(160, 104, -2, 13, 'h', id, 1.28)}
-      ${miniCard(204, 110, 13, 7, 'd', id, 1.28)}
-      <g transform="translate(252 52)">
-        <circle r="24" fill="#0A0C12" stroke="url(#gold${id})" stroke-opacity=".6"/>
-        <text y="7" text-anchor="middle" font-family="Georgia,serif" font-size="18" font-weight="700" fill="#F5D061">21</text>
-      </g>`;
+    /* ================= 블랙잭 ================= */
+    case 'blackjack': return `${defs(id)}
+      <rect width="400" height="250" fill="#07090C"/>
+      <rect width="400" height="250" fill="url(#spot${id})"/>
+      <path d="M28,250 C28,150 92,72 200,72 C308,72 372,150 372,250 Z" fill="url(#felt${id})"/>
+      <path d="M28,250 C28,150 92,72 200,72 C308,72 372,150 372,250 Z" fill="url(#feltGlow${id})"/>
+      <path d="M40,250 C40,158 100,84 200,84 C300,84 360,158 360,250" fill="none" stroke="url(#goldH${id})" stroke-opacity=".55" stroke-width="1.4"/>
+      <path d="M74,250 C74,180 122,120 200,120 C278,120 326,180 326,250" fill="none" stroke="#F6E3A3" stroke-opacity=".14" stroke-dasharray="6 7"/>
+      <text x="200" y="112" text-anchor="middle" font-family="Georgia,serif" font-size="9" letter-spacing="3" fill="#F6E3A3" opacity=".55">BLACKJACK PAYS 3 TO 2</text>
+      <text x="200" y="126" text-anchor="middle" font-family="sans-serif" font-size="6" letter-spacing="3" fill="#DCF3E8" opacity=".3">INSURANCE PAYS 2 TO 1</text>
+      ${miniCard(186, 88, -8, 1, 's', id, .78, false)}
+      ${miniCard(212, 88, 6, 1, 'h', id, .78, false)}
+      <g transform="translate(200 176)">
+        ${miniCard(-24, 0, -13, 1, 's', id, 1.05)}
+        ${miniCard(14, 2, 4, 13, 'h', id, 1.05)}
+        ${miniCard(50, -2, 16, 7, 'd', id, 1.05)}
+      </g>
+      <g transform="translate(200 206)"><rect x="-34" y="-13" width="68" height="26" rx="13" fill="#0B0D12" stroke="url(#goldH${id})" stroke-width="1.2"/>
+        <text x="0" y="5" text-anchor="middle" font-family="monospace" font-size="12" fill="#F6E3A3">21</text></g>
+      ${stack(84, 222, 24, id, ['#8E2F35', '#1E3B5C', '#25664F'], 3)}
+      ${stack(316, 224, 22, id, ['#6B4A15', '#25664F', '#8E2F35'], 3)}
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 
-    case 'sicbo': return `<defs>
-        <linearGradient id="pf${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#241E3F"/><stop offset="1" stop-color="#100D1D"/></linearGradient>
-        <linearGradient id="gold${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5F18"/></linearGradient>
-        <linearGradient id="die${id}" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#FFFDF6"/><stop offset="1" stop-color="#DCD4C2"/></linearGradient>
+    /* ================= 식보 ================= */
+    case 'sicbo': return `${defs(id)}
+      <rect width="400" height="250" fill="#0A0712"/>
+      <rect width="400" height="250" fill="url(#spot${id})"/>
+      <defs><linearGradient id="pfx${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1F4E"/><stop offset=".6" stop-color="#170F2E"/><stop offset="1" stop-color="#0B0716"/></linearGradient>
+      <linearGradient id="diex${id}" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#FFFDF6"/><stop offset=".72" stop-color="#EFE9DA"/><stop offset="1" stop-color="#C9C0AC"/></linearGradient>
+      <radialGradient id="domex${id}" cx=".36" cy=".24" r=".8"><stop offset="0" stop-color="#DCEBFF" stop-opacity=".26"/><stop offset=".5" stop-color="#9FB8D8" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
       </defs>
-      <rect width="320" height="200" fill="url(#pf${id})"/>
-      <ellipse cx="160" cy="112" rx="126" ry="62" fill="none" stroke="url(#gold${id})" stroke-opacity=".3"/>
-      ${die(96, 108, -12, 5, id)}
-      ${die(160, 96, 4, 3, id)}
-      ${die(224, 112, 14, 6, id)}`;
+      <path d="M54,58 L346,58 L400,250 L0,250 Z" fill="url(#pfx${id})"/>
+      <path d="M54,58 L346,58 L400,250 L0,250 Z" fill="none" stroke="url(#goldH${id})" stroke-opacity=".4"/>
+      <ellipse cx="200" cy="150" rx="126" ry="66" fill="#000" opacity=".35" filter="url(#soft${id})"/>
+      <ellipse cx="200" cy="140" rx="118" ry="62" fill="#0C0A18" stroke="url(#goldH${id})" stroke-opacity=".45" stroke-width="1.4"/>
+      <ellipse cx="200" cy="122" rx="112" ry="76" fill="url(#domex${id})" stroke="#BFD4F0" stroke-opacity=".35"/>
+      ${die(168, 128, -14, 5, id, 'diex')}
+      ${die(202, 112, 6, 3, id, 'diex')}
+      ${die(238, 128, 15, 6, id, 'diex')}
+      <ellipse cx="200" cy="176" rx="34" ry="12" fill="none" stroke="#F6E3A3" stroke-opacity=".4"/>
+      <text x="200" y="181" text-anchor="middle" font-family="monospace" font-size="11" fill="#F6E3A3" opacity=".8">BIG · SMALL</text>
+      <g opacity=".8">
+        ${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect x="${72 + i * 37}" y="206" width="33" height="24" rx="4" fill="#0E0A1E" stroke="url(#goldH${id})" stroke-opacity=".28"/>`).join('')}
+      </g>
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 
-    case 'dragon-tiger': return `<defs>
-        <linearGradient id="df${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A1414"/><stop offset=".55" stop-color="#1A0C10"/><stop offset="1" stop-color="#0C1424"/></linearGradient>
-        <linearGradient id="gold${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5F18"/></linearGradient>
-        <linearGradient id="paper${id}" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#FFFDF6"/><stop offset="1" stop-color="#E4DDCB"/></linearGradient>
+    /* ================= 드래곤 타이거 ================= */
+    case 'dragon-tiger': return `${defs(id)}
+      <rect width="400" height="250" fill="#08060A"/>
+      <defs>
+        <linearGradient id="dtR${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#571B1B"/><stop offset=".6" stop-color="#2A0E12"/><stop offset="1" stop-color="#140710"/></linearGradient>
+        <linearGradient id="dtB${id}" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12365E"/><stop offset=".6" stop-color="#0A1B30"/><stop offset="1" stop-color="#060B16"/></linearGradient>
       </defs>
-      <rect width="320" height="200" fill="url(#df${id})"/>
-      <path d="M160 0v200" stroke="url(#gold${id})" stroke-opacity=".4" stroke-width="1.2"/>
-      <text x="52" y="120" font-family="Georgia,serif" font-size="72" fill="#F87171" opacity=".22">龍</text>
-      <text x="268" y="120" text-anchor="end" font-family="Georgia,serif" font-size="72" fill="#60A5FA" opacity=".22">虎</text>
-      ${miniCard(120, 104, -8, 13, 's', id, 1.16)}
-      ${miniCard(200, 104, 8, 9, 'd', id, 1.16)}
-      <text x="160" y="188" text-anchor="middle" font-family="Georgia,serif" font-size="11" letter-spacing="6" fill="#F5D061" opacity=".7">DRAGON · TIGER</text>`;
+      <path d="M8,66 L196,58 L200,250 L0,250 Z" fill="url(#dtR${id})"/>
+      <path d="M392,66 L204,58 L200,250 L400,250 Z" fill="url(#dtB${id})"/>
+      <path d="M196,58 L204,58 L200,250 Z" fill="url(#goldH${id})" opacity=".8"/>
+      <path d="M8,66 L196,58" stroke="#F0C9A0" stroke-opacity=".3"/><path d="M392,66 L204,58" stroke="#BFD8FF" stroke-opacity=".28"/>
+      <text x="52" y="140" font-family="Georgia,serif" font-size="86" fill="#FF6B5E" opacity=".14">龍</text>
+      <text x="348" y="140" text-anchor="end" font-family="Georgia,serif" font-size="86" fill="#7FB2FF" opacity=".14">虎</text>
+      <text x="96" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="12" letter-spacing="4" fill="#FFC9A8" opacity=".8">DRAGON</text>
+      <text x="304" y="92" text-anchor="middle" font-family="Georgia,serif" font-size="12" letter-spacing="4" fill="#BBD8FF" opacity=".8">TIGER</text>
+      ${miniCard(96, 158, -10, 13, 's', id, 1.1)}
+      ${miniCard(304, 158, 10, 9, 'd', id, 1.1)}
+      <circle cx="200" cy="120" r="15" fill="#0B0710" stroke="url(#goldH${id})" stroke-width="1.4"/>
+      <text x="200" y="125" text-anchor="middle" font-family="Georgia,serif" font-size="9" fill="#F6E3A3">TIE</text>
+      ${stack(200, 214, 22, id, ['#6B4A15', '#8E2F35', '#1E3B5C'], 2)}
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 
-    case 'slots': return `<defs>
-        <linearGradient id="sf${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A0F22"/><stop offset="1" stop-color="#12060C"/></linearGradient>
-        <linearGradient id="gold${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5F18"/></linearGradient>
-      </defs>
-      <rect width="320" height="200" fill="url(#sf${id})"/>
-      <g transform="translate(160 104)">
-        <rect x="-118" y="-62" width="236" height="124" rx="16" fill="#08070B" stroke="url(#gold${id})" stroke-opacity=".55" stroke-width="1.4"/>
-        ${[0, 1, 2].map((i) => `<g transform="translate(${-76 + i * 76} 0)">
-          <rect x="-34" y="-50" width="68" height="100" rx="9" fill="#151926" stroke="#FFF" stroke-opacity=".08"/>
-          ${i === 0 ? `<text y="18" text-anchor="middle" font-family="Georgia,serif" font-size="46" font-weight="700" fill="#F5D061">7</text>` : ''}
-          ${i === 1 ? symbolSVG('diamond', 0, 6, 44) : ''}
-          ${i === 2 ? symbolSVG('bell', 0, 4, 42) : ''}
+    /* ================= 슬롯 ================= */
+    case 'slots': return `${defs(id, { felt: false })}
+      <rect width="400" height="250" fill="#0C0509"/>
+      <rect width="400" height="250" fill="url(#spot${id})"/>
+      <defs><linearGradient id="cab${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4A1024"/><stop offset=".5" stop-color="#2A0A18"/><stop offset="1" stop-color="#15050C"/></linearGradient></defs>
+      <ellipse cx="200" cy="228" rx="132" ry="16" fill="#000" opacity=".6" filter="url(#soft${id})"/>
+      <rect x="52" y="38" width="296" height="186" rx="20" fill="url(#cab${id})" stroke="url(#goldH${id})" stroke-width="2.4" filter="url(#sh${id})"/>
+      <rect x="60" y="46" width="280" height="170" rx="15" fill="none" stroke="#F6E3A3" stroke-opacity=".16"/>
+      <g transform="translate(200 66)">
+        <rect x="-96" y="-13" width="192" height="26" rx="13" fill="#0B0407" stroke="url(#goldH${id})" stroke-width="1.2"/>
+        <text y="5" text-anchor="middle" font-family="Georgia,serif" font-size="12" letter-spacing="6" fill="#FFD7E2">EVO SLOTS</text>
+        ${Array.from({ length: 9 }, (_, i) => `<circle cx="${-84 + i * 21}" cy="-13" r="2.2" fill="#FFE9AE" opacity="${.35 + (i % 3) * .2}"/>`).join('')}
+      </g>
+      <g transform="translate(200 142)">
+        <rect x="-112" y="-58" width="224" height="116" rx="12" fill="#07050A" stroke="url(#goldH${id})" stroke-opacity=".5"/>
+        ${[0, 1, 2].map((i) => `<g transform="translate(${-74 + i * 74} 0)">
+          <rect x="-33" y="-50" width="66" height="100" rx="8" fill="#121622" stroke="#FFF" stroke-opacity=".07"/>
+          <rect x="-33" y="-50" width="66" height="100" rx="8" fill="url(#spot${id})" opacity=".6"/>
+          ${i === 0 ? `<text y="16" text-anchor="middle" font-family="Georgia,serif" font-size="52" font-weight="700" fill="#F43F5E" stroke="#7F1D1D" stroke-width="1">7</text>` : ''}
+          ${i === 1 ? symbolSVG('diamond', 0, 0, 52) : ''}
+          ${i === 2 ? symbolSVG('bell', 0, 0, 50) : ''}
         </g>`).join('')}
-        <rect x="-118" y="-62" width="236" height="124" rx="16" fill="none" stroke="#F5D061" stroke-opacity=".18"/>
-      </g>`;
+        <g stroke="#FFF2C6" stroke-opacity=".5" stroke-width="1">
+          <line x1="-112" y1="-1" x2="112" y2="-1"/><line x1="-112" y1="1" x2="112" y2="1"/>
+        </g>
+      </g>
+      <g transform="translate(338 150)">
+        <rect x="-6" y="-52" width="12" height="86" rx="6" fill="url(#goldH${id})"/>
+        <circle cy="-56" r="11" fill="#B3232B" stroke="url(#goldH${id})" stroke-width="2"/>
+        <circle cy="-56" r="4" fill="#FFD7D7" opacity=".8"/>
+      </g>
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 
+    /* ================= 크레이지 타임 ================= */
     case 'crazy-time': {
       const segs = [
         { c: '#8B5CF6', t: '1x' }, { c: '#22C55E', t: '2x' }, { c: '#F59E0B', t: '5x' }, { c: '#EF4444', t: '10x' },
-        { c: '#06B6D4', t: 'C' }, { c: '#EC4899', t: 'F' }, { c: '#EAB308', t: 'P' }, { c: '#1F2937', t: '×' },
+        { c: '#06B6D4', t: 'C' }, { c: '#EC4899', t: 'F' }, { c: '#EAB308', t: 'P' }, { c: '#111827', t: '×' },
+        { c: '#8B5CF6', t: '1x' }, { c: '#22C55E', t: '2x' }, { c: '#F59E0B', t: '5x' }, { c: '#111827', t: '×' },
       ];
       let paths = '';
-      segs.forEach((s2, i) => {
-        const a0 = i * 45 + 6, a1 = (i + 1) * 45 - 6;
-        paths += `<path d="${sector(160, 100, 30, 82, a0, a1)}" fill="${s2.c}" stroke="#0A0812" stroke-width="1.4"/>`;
-        const [tx, ty] = P(160, 100, 60, (a0 + a1) / 2 + 4);
-        paths += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="700" fill="#0B0710" opacity=".85">${s2.t}</text>`;
+      segs.forEach((s, i) => {
+        const a0 = i * (360 / segs.length) + 2.5, a1 = (i + 1) * (360 / segs.length) - 2.5;
+        paths += `<path d="${sector(0, 0, 40, 106, a0, a1)}" fill="${s.c}" stroke="#0A0712" stroke-width="1.6"/>`;
+        const [tx, ty] = P(0, 0, 74, (a0 + a1) / 2 + 3);
+        paths += `<text x="${tx.toFixed(1)}" y="${(ty + 4).toFixed(1)}" text-anchor="middle" font-family="Georgia,serif" font-size="11" font-weight="700" fill="#0B0710" opacity=".9">${s.t}</text>`;
       });
-      return `<defs>
-        <radialGradient id="cg${id}" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#2A1B4A"/><stop offset="1" stop-color="#0A0712"/></radialGradient>
-        <linearGradient id="gold${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF0B8"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5F18"/></linearGradient>
-      </defs>
-      <rect width="320" height="200" fill="url(#cg${id})"/>
-      <circle cx="160" cy="100" r="90" fill="#0B0812" stroke="url(#gold${id})" stroke-width="2.2"/>
-      ${paths}
-      <circle cx="160" cy="100" r="28" fill="#0B0812" stroke="url(#gold${id})" stroke-width="2"/>
-      <text x="160" y="106" text-anchor="middle" font-family="Georgia,serif" font-size="14" fill="#F5D061">EVO</text>
-      <path d="M160 4 l9 16 h-18 z" fill="#F5D061"/>
-      <g fill="#F5D061" opacity=".45"><circle cx="36" cy="30" r="2"/><circle cx="286" cy="40" r="2.6"/><circle cx="270" cy="170" r="2"/><circle cx="44" cy="164" r="2.4"/></g>`;
+      return `${defs(id, { felt: false })}
+        <rect width="400" height="250" fill="#0A0714"/>
+        <defs><radialGradient id="ctb${id}" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#3A2170"/><stop offset=".6" stop-color="#170D2E"/><stop offset="1" stop-color="#080510"/></radialGradient></defs>
+        <rect width="400" height="250" fill="url(#ctb${id})"/>
+        ${bokeh(id, [[46, 40, 14, .16], [354, 46, 18, .14], [200, 16, 22, .12], [86, 214, 12, .1], [318, 220, 14, .1]])}
+        <g transform="translate(200 122) scale(1 .94)">
+          <circle r="118" fill="#0A0712" stroke="url(#goldH${id})" stroke-width="4"/>
+          <circle r="112" fill="#0C0818"/>
+          ${paths}
+          <circle r="44" fill="#0B0712" stroke="url(#goldH${id})" stroke-width="2.4"/>
+          <text y="6" text-anchor="middle" font-family="Georgia,serif" font-size="16" letter-spacing="2" fill="#F6E3A3">EVO</text>
+          <circle r="4" fill="#F6E3A3" opacity=".7"/>
+        </g>
+        <path d="M200 2 l11 20 h-22 z" fill="#F6E3A3" filter="url(#glow${id})"/>
+        ${[['#8B5CF6', 62], ['#22C55E', 138], ['#F59E0B', 262], ['#EC4899', 338]].map(([c, x]) => `<circle cx="${x}" cy="228" r="5" fill="${c}" opacity=".8" filter="url(#glow${id})"/>`).join('')}
+        <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
     }
 
-    case 'coin-flip': return `<defs>
-        <radialGradient id="bg${id}" cx=".5" cy=".35" r=".85"><stop offset="0" stop-color="#0E2C3A"/><stop offset="1" stop-color="#050A0F"/></radialGradient>
-        <linearGradient id="coin${id}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#FFF6CE"/><stop offset=".45" stop-color="#E4C25A"/><stop offset=".8" stop-color="#A9822A"/><stop offset="1" stop-color="#6E5317"/></linearGradient>
+    /* ================= 코인 플립 ================= */
+    case 'coin-flip': return `${defs(id, { felt: false })}
+      <rect width="400" height="250" fill="#05090D"/>
+      <defs><radialGradient id="cfb${id}" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#0E3345"/><stop offset=".55" stop-color="#081824"/><stop offset="1" stop-color="#04080D"/></radialGradient>
+      <linearGradient id="coinx${id}" x1=".15" y1="0" x2=".85" y2="1">
+        <stop offset="0" stop-color="#FFF9DE"/><stop offset=".3" stop-color="#F3D98B"/><stop offset=".55" stop-color="#D0A94B"/>
+        <stop offset=".78" stop-color="#9A7526"/><stop offset="1" stop-color="#5B4512"/>
+      </linearGradient>
+      <radialGradient id="coinsh${id}" cx=".35" cy=".25" r=".8"><stop offset="0" stop-color="#FFFDF0" stop-opacity=".95"/><stop offset=".45" stop-color="#FFF3C4" stop-opacity="0"/></radialGradient>
       </defs>
-      <rect width="320" height="200" fill="url(#bg${id})"/>
-      <g opacity=".22" stroke="#7DD3FC"><path d="M20 150 Q 90 40 160 110 T 300 60" fill="none" stroke-width="2" stroke-dasharray="6 8"/></g>
-      <ellipse cx="160" cy="118" rx="52" ry="14" fill="#000" opacity=".45"/>
-      <g transform="translate(160 96)">
-        <ellipse rx="52" ry="52" fill="url(#coin${id})" stroke="#F7E7A6" stroke-width="2"/>
-        <ellipse rx="43" ry="43" fill="none" stroke="#6E5317" stroke-opacity=".45" stroke-width="1.4" stroke-dasharray="3 4"/>
-        <text y="14" text-anchor="middle" font-family="Georgia,serif" font-size="40" font-weight="700" fill="#5C4410" opacity=".9">E</text>
+      <rect width="400" height="250" fill="url(#cfb${id})"/>
+      ${bokeh(id, [[50, 44, 18, .12], [348, 40, 22, .1]])}
+      <g opacity=".35" stroke="#7DD3FC" fill="none" stroke-width="1.4">
+        <path d="M40 196 C90 96 150 190 200 120 C250 50 320 120 366 66" stroke-dasharray="5 9"/>
       </g>
-      <g stroke="#F5D061" stroke-opacity=".55" stroke-width="2" stroke-linecap="round">
-        <path d="M84 54l14 6"/><path d="M240 140l14 6"/><path d="M232 46l10 10"/>
-      </g>`;
-    default: return `<rect width="320" height="200" fill="#101319"/>`;
+      <ellipse cx="200" cy="214" rx="86" ry="16" fill="#000" opacity=".6" filter="url(#soft${id})"/>
+      <g transform="translate(200 116)">
+        <circle r="86" fill="url(#coinx${id})" stroke="#FFF3C4" stroke-width="1.6"/>
+        <circle r="86" fill="url(#coinsh${id})"/>
+        <circle r="72" fill="none" stroke="#5B4512" stroke-opacity=".45" stroke-width="2"/>
+        <circle r="66" fill="none" stroke="#FFF8DC" stroke-opacity=".35" stroke-dasharray="4 5"/>
+        <circle r="52" fill="none" stroke="#8A6B22" stroke-opacity=".3"/>
+        <text y="24" text-anchor="middle" font-family="Georgia,serif" font-size="76" font-weight="700" fill="#6B4E12" opacity=".92">E</text>
+        <text y="56" text-anchor="middle" font-family="Georgia,serif" font-size="8" letter-spacing="5" fill="#5B4512" opacity=".75">EVO CASINO</text>
+      </g>
+      <g stroke="#F6E3A3" stroke-opacity=".65" stroke-width="2.4" stroke-linecap="round">
+        <path d="M96 54l16 7"/><path d="M300 148l16 7"/><path d="M290 44l10 11"/><path d="M108 178l11 9"/>
+      </g>
+      <text x="200" y="240" text-anchor="middle" font-family="Georgia,serif" font-size="9" letter-spacing="6" fill="#EAF6FF" opacity=".4">HEADS OR TAILS</text>
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
+
+    default: return `<rect width="400" height="250" fill="#101319"/>`;
   }
 }
 
-function die(x, y, rot, value, id) {
+function die(x, y, rot, value, id, grad = 'diex') {
   const faces = {
     1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]],
     4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]],
     6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]],
   };
-  const pips = (faces[value] || []).map(([cx, cy]) => `<circle cx="${-14 + cx * 14}" cy="${-14 + cy * 14}" r="4.1" fill="#22262F"/>`).join('');
-  return `<g transform="translate(${x} ${y}) rotate(${rot})">
-    <rect x="-27" y="-27" width="54" height="54" rx="11" fill="url(#die${id})" stroke="#0A0B10" stroke-opacity=".25"/>
-    <rect x="-22" y="-22" width="44" height="44" rx="8" fill="none" stroke="#000" stroke-opacity=".06"/>
+  const pips = (faces[value] || []).map(([cx, cy]) => `<circle cx="${-13 + cx * 13}" cy="${-13 + cy * 13}" r="3.8" fill="#23262F"/>`).join('');
+  return `<g transform="translate(${x} ${y}) rotate(${rot})" filter="url(#sh${id})">
+    <rect x="-25" y="-25" width="50" height="50" rx="10" fill="url(#${grad}${id})" stroke="#0A0B10" stroke-opacity=".3"/>
+    <rect x="-20" y="-20" width="40" height="40" rx="7" fill="none" stroke="#000" stroke-opacity=".07"/>
     ${pips}
   </g>`;
 }
@@ -243,12 +385,12 @@ function die(x, y, rot, value, id) {
 export function symbolSVG(name, x = 0, y = 0, size = 48) {
   const g = `<svg x="${x}" y="${y}" viewBox="-26 -26 52 52" width="${size}" height="${size}" aria-hidden="true"><g>`;
   const body = {
-    cherry: `<g><circle cx="-9" cy="8" r="9" fill="#E11D48"/><circle cx="10" cy="11" r="7.5" fill="#BE123C"/><path d="M-9 0C-4-8 2-11 9-12" stroke="#4ADE80" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 4C12-4 16-7 20-8" stroke="#22C55E" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
+    cherry: `<g><circle cx="-9" cy="8" r="9" fill="#E11D48"/><circle cx="10" cy="11" r="7.5" fill="#BE123C"/><path d="M-9 0C-4-8 2-11 9-12" stroke="#4ADE80" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 4C12-4 16-7 20-8" stroke="#22C55E" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse cx="-11" cy="4" rx="4" ry="2.6" fill="#FB7185" opacity=".7"/></g>`,
     lemon: `<g><ellipse cx="0" cy="2" rx="14" ry="11" fill="#FACC15"/><ellipse cx="-4" cy="-1" rx="7" ry="4.5" fill="#FEF08A" opacity=".7"/><path d="M2-9l6-4" stroke="#65A30D" stroke-width="3" stroke-linecap="round"/></g>`,
-    bell: `<g><path d="M0-14c7 0 11 5 11 12 0 4 2 5 3 7H-14c1-2 3-3 3-7 0-7 4-12 11-12Z" fill="#FBBF24"/><rect x="-5" y="6" width="10" height="4" rx="2" fill="#B45309"/><circle cx="0" cy="12" r="3" fill="#F59E0B"/><path d="M-3-6c1-3 3-4 5-4" stroke="#FEF3C7" stroke-width="2" fill="none" stroke-linecap="round"/></g>`,
-    bar: `<g><rect x="-15" y="-8" width="30" height="17" rx="4" fill="#0EA5E9"/><rect x="-15" y="-8" width="30" height="6" rx="3" fill="#7DD3FC" opacity=".7"/><text y="6" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="700" fill="#082F49">BAR</text></g>`,
-    seven: `<g><text y="13" text-anchor="middle" font-family="Georgia,serif" font-size="40" font-weight="700" fill="#F43F5E" stroke="#7F1D1D" stroke-width="1.2">7</text></g>`,
-    diamond: `<g><path d="M0-16L14-2 0 16-14-2Z" fill="#67E8F9"/><path d="M0-16L14-2 0-2Z" fill="#A5F3FC" opacity=".85"/><path d="M0-2L14-2 0 16Z" fill="#22D3EE"/><path d="M-14-2H14" stroke="#0E7490" stroke-width="1.2" opacity=".5"/></g>`,
+    bell: `<g><path d="M0-15c7 0 11 5 11 12 0 4 2 5 3 7H-14c1-2 3-3 3-7 0-7 4-12 11-12Z" fill="url(#bellG)"/><rect x="-5" y="6" width="10" height="4" rx="2" fill="#B45309"/><circle cx="0" cy="12" r="3" fill="#F59E0B"/><path d="M-3-6c1-3 3-4 5-4" stroke="#FEF3C7" stroke-width="2" fill="none" stroke-linecap="round"/><defs><linearGradient id="bellG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDE68A"/><stop offset="1" stop-color="#D97706"/></linearGradient></defs></g>`,
+    bar: `<g><rect x="-16" y="-9" width="32" height="18" rx="4" fill="#0EA5E9"/><rect x="-16" y="-9" width="32" height="6" rx="3" fill="#7DD3FC" opacity=".75"/><text y="6" text-anchor="middle" font-family="Georgia,serif" font-size="12" font-weight="700" fill="#082F49">BAR</text></g>`,
+    seven: `<g><text y="14" text-anchor="middle" font-family="Georgia,serif" font-size="42" font-weight="700" fill="#F43F5E" stroke="#7F1D1D" stroke-width="1.2">7</text><text y="14" text-anchor="middle" font-family="Georgia,serif" font-size="42" font-weight="700" fill="none" stroke="#FDE2E4" stroke-width=".5" opacity=".5">7</text></g>`,
+    diamond: `<g><path d="M0-16L14-2 0 16-14-2Z" fill="#67E8F9"/><path d="M0-16L14-2 0-2Z" fill="#CFFAFE" opacity=".9"/><path d="M0-2L14-2 0 16Z" fill="#22D3EE"/><path d="M-14-2H14" stroke="#0E7490" stroke-width="1.2" opacity=".5"/></g>`,
   }[name] || '';
   return `${g}${body}</g></svg>`;
 }
@@ -256,78 +398,85 @@ export function symbolSVG(name, x = 0, y = 0, size = 48) {
 /* ---------- 로비 히어로 ---------- */
 export function heroArt() {
   let wheel = '';
-  for (let i = 0; i < 16; i++) {
-    const c = i % 2 ? '#B33A3A' : '#15181F';
-    wheel += `<path d="${sector(210, 120, 62, 108, i * 22.5, (i + 1) * 22.5)}" fill="${c}" stroke="#08090C" stroke-width="1.4"/>`;
+  for (let i = 0; i < 18; i++) {
+    const c = i % 2 ? '#A9242E' : '#12141A';
+    wheel += `<path d="${sector(250, 138, 72, 126, i * 20, (i + 1) * 20)}" fill="${c}" stroke="#05070A" stroke-width="1.2"/>`;
   }
-  return `<svg viewBox="0 0 400 300" role="img" aria-label="EVO CASINO 프리미엄 가상 카지노">
+  return `<svg viewBox="0 0 500 320" role="img" aria-label="EVO 라이브 카지노 스튜디오">
     <defs>
-      <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#8A6A1D"/></linearGradient>
-      <linearGradient id="hp" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#FFFDF6"/><stop offset="1" stop-color="#DFD7C4"/></linearGradient>
-      <radialGradient id="hgl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#D4AF37" stop-opacity=".28"/><stop offset="1" stop-color="#D4AF37" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D2"/><stop offset=".45" stop-color="#E4C36A"/><stop offset="1" stop-color="#7E6220"/></linearGradient>
+      <linearGradient id="hp" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#FFFEF9"/><stop offset="1" stop-color="#DCD4C2"/></linearGradient>
+      <radialGradient id="hgl" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="#D0A94B" stop-opacity=".3"/><stop offset="1" stop-color="#D0A94B" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hf" x1=".1" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#1A6450"/><stop offset="1" stop-color="#082A21"/></linearGradient>
+      <filter id="hsh" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".6"/></filter>
+      <filter id="hbl" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="10"/></filter>
     </defs>
-    <circle cx="210" cy="118" r="150" fill="url(#hgl)"/>
-    <g transform="rotate(-8 210 120)">
-      <circle cx="210" cy="120" r="116" fill="#0A0C11" stroke="url(#hg)" stroke-width="3"/>
-      <circle cx="210" cy="120" r="111" fill="none" stroke="#F5D061" stroke-opacity=".22"/>
+    <circle cx="252" cy="140" r="180" fill="url(#hgl)"/>
+    <path d="M52 214 L448 214 L500 320 L0 320 Z" fill="url(#hf)" opacity=".55"/>
+    <path d="M52 214 L448 214" stroke="url(#hg)" stroke-width="2"/>
+    <g transform="rotate(-7 250 140)" filter="url(#hsh)">
+      <circle cx="250" cy="140" r="132" fill="#080A0E" stroke="url(#hg)" stroke-width="3.2"/>
+      <circle cx="250" cy="140" r="126" fill="#0B0D12"/>
       ${wheel}
-      <circle cx="210" cy="120" r="62" fill="#0C0E14" stroke="url(#hg)" stroke-width="2"/>
-      <circle cx="210" cy="120" r="46" fill="none" stroke="#F5D061" stroke-opacity=".3" stroke-dasharray="3 5"/>
-      <g stroke="url(#hg)" stroke-width="2.2"><path d="M210 120L210 90"/></g>
-      <circle cx="210" cy="120" r="7" fill="url(#hg)"/>
+      <circle cx="250" cy="140" r="72" fill="#0C0E14" stroke="url(#hg)" stroke-width="2.2"/>
+      <circle cx="250" cy="140" r="52" fill="none" stroke="#F6E3A3" stroke-opacity=".28" stroke-dasharray="3 5"/>
+      <g stroke="url(#hg)" stroke-width="2.4"><path d="M250 140L250 104"/></g>
+      <circle cx="250" cy="140" r="8" fill="url(#hg)"/>
+      <circle cx="250" cy="16" r="6" fill="#FFFDF6" filter="url(#hbl)"/>
     </g>
-    <g transform="translate(96 214) rotate(-16)">
-      <rect x="-30" y="-42" width="60" height="84" rx="7" fill="url(#hp)" stroke="#0A0B0F" stroke-opacity=".4"/>
-      <text x="-20" y="-14" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#B91C1C">A</text>
-      <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="26" fill="#B91C1C">♥</text>
-      <text x="20" y="34" text-anchor="end" font-family="Georgia,serif" font-size="13" fill="#B91C1C" opacity=".6">♥</text>
+    <g transform="translate(104 250) rotate(-16)" filter="url(#hsh)">
+      <rect x="-32" y="-45" width="64" height="90" rx="7" fill="url(#hp)" stroke="#0A0B0F" stroke-opacity=".35"/>
+      <text x="-22" y="-16" font-family="Georgia,serif" font-size="24" font-weight="700" fill="#B3232B">A</text>
+      <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="28" fill="#B3232B">♥</text>
+      <text x="22" y="36" text-anchor="end" font-family="Georgia,serif" font-size="14" fill="#B3232B" opacity=".65">♥</text>
     </g>
-    <g transform="translate(150 236) rotate(6)">
-      <rect x="-30" y="-42" width="60" height="84" rx="7" fill="url(#hp)" stroke="#0A0B0F" stroke-opacity=".4"/>
-      <text x="-20" y="-14" font-family="Georgia,serif" font-size="22" font-weight="700" fill="#15171D">K</text>
-      <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="26" fill="#15171D">♠</text>
-      <text x="20" y="34" text-anchor="end" font-family="Georgia,serif" font-size="13" fill="#15171D" opacity=".6">♠</text>
+    <g transform="translate(168 268) rotate(7)" filter="url(#hsh)">
+      <rect x="-32" y="-45" width="64" height="90" rx="7" fill="url(#hp)" stroke="#0A0B0F" stroke-opacity=".35"/>
+      <text x="-22" y="-16" font-family="Georgia,serif" font-size="24" font-weight="700" fill="#15171D">K</text>
+      <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="28" fill="#15171D">♠</text>
+      <text x="22" y="36" text-anchor="end" font-family="Georgia,serif" font-size="14" fill="#15171D" opacity=".65">♠</text>
     </g>
-    <g transform="translate(318 232)">
-      ${[0, 1, 2, 3].map((i) => `<g transform="translate(0 ${-i * 9})">
-        <ellipse rx="34" ry="13" fill="${['#8C2B2B', '#1F3A5F', '#2E7D5B', '#8C2B2B'][i]}"/>
-        <ellipse cy="-3" rx="34" ry="13" fill="${['#A83535', '#26496F', '#37906A', '#A83535'][i]}" stroke="#000" stroke-opacity=".2"/>
-        <ellipse cy="-3" rx="34" ry="13" fill="none" stroke="#FFF" stroke-opacity=".3" stroke-dasharray="4 4"/>
+    <g transform="translate(408 262)">
+      ${[0, 1, 2, 3, 4].map((i) => `<g transform="translate(0 ${-i * 10})" filter="url(#hsh)">
+        <ellipse rx="40" ry="15" fill="${['#8E2F35', '#1E3B5C', '#25664F', '#6B4A15', '#8E2F35'][i]}"/>
+        <ellipse cy="-3" rx="40" ry="15" fill="${['#A93A40', '#274C74', '#2F7A5F', '#8A6520', '#A93A40'][i]}" stroke="#000" stroke-opacity=".22"/>
+        <ellipse cy="-3" rx="40" ry="15" fill="none" stroke="#FFF" stroke-opacity=".35" stroke-dasharray="4 4"/>
       </g>`).join('')}
     </g>
-    <g fill="#F5D061" opacity=".55"><circle cx="64" cy="70" r="2.4"/><circle cx="344" cy="84" r="3"/><circle cx="330" cy="42" r="2"/><circle cx="60" cy="150" r="2"/></g>
+    <g fill="#F6E3A3" opacity=".5"><circle cx="60" cy="70" r="2.4"/><circle cx="440" cy="52" r="3"/><circle cx="420" cy="196" r="2.2"/><circle cx="46" cy="176" r="2"/><circle cx="300" cy="30" r="2.4"/></g>
   </svg>`;
 }
 
 /* ---------- 인증 화면 아트 ---------- */
 export function authArt() {
-  return `<svg viewBox="0 0 360 300" role="img" aria-label="EVO CASINO 칩">
+  return `<svg viewBox="0 0 380 300" role="img" aria-label="EVO CASINO 칩과 카드">
     <defs>
-      <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#7A5F18"/></linearGradient>
-      <radialGradient id="agl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#D4AF37" stop-opacity=".3"/><stop offset="1" stop-color="#D4AF37" stop-opacity="0"/></radialGradient>
+      <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF6D2"/><stop offset=".5" stop-color="#D0A94B"/><stop offset="1" stop-color="#6E5518"/></linearGradient>
+      <radialGradient id="agl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#D0A94B" stop-opacity=".3"/><stop offset="1" stop-color="#D0A94B" stop-opacity="0"/></radialGradient>
+      <filter id="ash" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="10" stdDeviation="9" flood-color="#000" flood-opacity=".65"/></filter>
     </defs>
-    <circle cx="180" cy="146" r="140" fill="url(#agl)"/>
-    <g transform="rotate(-6 180 150)">
-      <ellipse cx="180" cy="232" rx="86" ry="22" fill="#000" opacity=".45"/>
-      <circle cx="180" cy="150" r="92" fill="#0E1017" stroke="url(#ag)" stroke-width="3"/>
-      <circle cx="180" cy="150" r="80" fill="none" stroke="#F5D061" stroke-opacity=".4" stroke-dasharray="7 6"/>
-      <circle cx="180" cy="150" r="54" fill="none" stroke="#F5D061" stroke-opacity=".22"/>
-      <text x="180" y="164" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="700" letter-spacing="2" fill="#F5D061">EVO</text>
-      <text x="180" y="184" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="8" letter-spacing="4" fill="#D4AF37" opacity=".7">CASINO</text>
+    <circle cx="190" cy="150" r="146" fill="url(#agl)"/>
+    <g transform="rotate(-7 190 150)" filter="url(#ash)">
+      <ellipse cx="190" cy="248" rx="92" ry="20" fill="#000" opacity=".5"/>
+      <circle cx="190" cy="150" r="98" fill="#0C0E14" stroke="url(#ag)" stroke-width="3"/>
+      <circle cx="190" cy="150" r="86" fill="none" stroke="#F6E3A3" stroke-opacity=".4" stroke-dasharray="8 6"/>
+      <circle cx="190" cy="150" r="58" fill="none" stroke="#F6E3A3" stroke-opacity=".2"/>
+      <text x="190" y="160" text-anchor="middle" font-family="Georgia,serif" font-size="34" font-weight="700" letter-spacing="3" fill="#F6E3A3">EVO</text>
+      <text x="190" y="182" text-anchor="middle" font-family="sans-serif" font-size="8" letter-spacing="5" fill="#D0A94B" opacity=".8">CASINO</text>
     </g>
-    <g transform="translate(78 96) rotate(-18)">
-      <rect x="-26" y="-36" width="52" height="72" rx="6" fill="#FFFDF6" stroke="#0A0B0F" stroke-opacity=".35"/>
-      <text x="-17" y="-12" font-family="Georgia,serif" font-size="19" font-weight="700" fill="#B91C1C">Q</text>
-      <text x="0" y="14" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#B91C1C">♦</text>
+    <g transform="translate(78 92) rotate(-18)" filter="url(#ash)">
+      <rect x="-28" y="-38" width="56" height="76" rx="6" fill="#FFFEF9" stroke="#0A0B0F" stroke-opacity=".3"/>
+      <text x="-18" y="-12" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#B3232B">Q</text>
+      <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="24" fill="#B3232B">♦</text>
     </g>
-    <g transform="translate(288 208) rotate(13)">
-      <rect x="-26" y="-36" width="52" height="72" rx="6" fill="#FFFDF6" stroke="#0A0B0F" stroke-opacity=".35"/>
-      <text x="-17" y="-12" font-family="Georgia,serif" font-size="19" font-weight="700" fill="#15171D">J</text>
-      <text x="0" y="14" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#15171D">♣</text>
+    <g transform="translate(302 210) rotate(13)" filter="url(#ash)">
+      <rect x="-28" y="-38" width="56" height="76" rx="6" fill="#FFFEF9" stroke="#0A0B0F" stroke-opacity=".3"/>
+      <text x="-18" y="-12" font-family="Georgia,serif" font-size="20" font-weight="700" fill="#15171D">J</text>
+      <text x="0" y="16" text-anchor="middle" font-family="Georgia,serif" font-size="24" fill="#15171D">♣</text>
     </g>
-    <g fill="#F5D061" opacity=".5"><circle cx="60" cy="52" r="2.2"/><circle cx="306" cy="86" r="2.6"/><circle cx="318" cy="266" r="2"/><circle cx="44" cy="238" r="2.2"/></g>
+    <g fill="#F6E3A3" opacity=".5"><circle cx="58" cy="52" r="2.2"/><circle cx="330" cy="72" r="2.8"/><circle cx="336" cy="262" r="2"/><circle cx="44" cy="240" r="2.2"/></g>
   </svg>`;
 }
 
-/* ---------- 카드/심볼 공용 (게임 화면) ---------- */
+/* ---------- 게임 테이블 공용 ---------- */
 export const suitFor = (i) => ['s', 'h', 'd', 'c'][i % 4];

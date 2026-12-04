@@ -1,23 +1,24 @@
-/* EVO CASINO · 참가자 사이트 (라우터 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
+/* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js';
+import { api, session, store, RECENT_KEY } from './api.js?v=20261205b';
 import {
-  fmt, signed, dt, dtShort, timeAgo, esc, toast, openModal, confirmModal, statusBadge, SETTLE_STATUS,
-  TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey,
-} from './ui.js';
-import { gameArt, heroArt, authArt } from './art.js';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js';
+  fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
+  TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
+} from './ui.js?v=20261205b';
+import { gameArt, heroArt, authArt } from './art.js?v=20261205b';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261205b';
 
 const app = document.getElementById('app');
 
 const state = {
-  me: null,          // { user, profile, wallet, pending_settlements }
+  me: null,
   config: null,
   games: [],
   announcements: [],
   recent: store.get(RECENT_KEY, []),
   route: '',
   filter: 'all',
+  query: '',
   historyGame: '',
 };
 
@@ -30,6 +31,30 @@ const avatarHTML = (cls = '') => `<span class="avatar ${cls}" style="background:
 
 const gameBySlug = (slug) => state.games.find((g) => g.slug === slug);
 const catLabel = (c) => GAME_CATEGORY[c] || c;
+const CAT_SHORT = { table: '테이블', slot: '슬롯', live: '게임쇼', arcade: '아케이드' };
+const tagLabel = (t) => ({ LIVE: 'LIVE', TABLE: 'TABLE', DICE: 'DICE', SLOT: 'SLOT', 'GAME SHOW': 'GAME SHOW', ARCADE: 'ARCADE' }[t] || t);
+
+/* 카드/검색에 쓰는 자체 소개 문구 (서버 배당 문구와 무관하게 정확히 표기) */
+const GAME_DESC = {
+  baccarat: '플레이어와 뱅커, 카드 합계 9에 가까운 쪽이 승리',
+  roulette: '유러피언 싱글제로 휠 · 숫자·컬러·구간 베팅',
+  blackjack: '딜러와 21을 겨루는 클래식 테이블',
+  sicbo: '주사위 3개의 합·트리플·싱글에 베팅',
+  'dragon-tiger': '카드 한 장으로 겨루는 스피드 테이블',
+  slots: '3릴 심볼 매치 · 최대 50배',
+  'crazy-time': '멀티 컬러 휠 게임쇼 · 최대 25배',
+  'coin-flip': '앞면 아니면 뒷면 · 적중 1.97배',
+};
+const GAME_KEYWORDS = {
+  baccarat: '바카라 baccarat 카드 player banker 뱅커 타이 tie 펠트',
+  roulette: '룰렛 roulette 휠 wheel 레드 블랙 red black 숫자 number 제로',
+  blackjack: '블랙잭 blackjack 21 카드 딜러 dealer',
+  sicbo: '식보 sicbo 주사위 dice 트리플 triple 합계',
+  'dragon-tiger': '드래곤타이거 dragon tiger 용 호 카드',
+  slots: '슬롯 slot 슬롯머신 릴 reel 잭팟 세븐 체리',
+  'crazy-time': '크레이지타임 crazy time 게임쇼 wheel 휠 멀티플라이어',
+  'coin-flip': '코인플립 coin flip 동전 앞면 뒷면 heads tails',
+};
 
 let pageCleanup = null;
 
@@ -47,7 +72,6 @@ async function refreshMe() {
 
 function paintBalance() {
   document.querySelectorAll('[data-balance-pill]').forEach((el) => { el.textContent = fmt(balance()); });
-  document.querySelectorAll('[data-bp-balance]').forEach((el) => { el.textContent = fmt(balance()); });
 }
 
 function onBalance(next) {
@@ -68,41 +92,147 @@ function rememberRecent(slug) {
   store.set(RECENT_KEY, state.recent);
 }
 
+/* ---------------- 검색 ---------------- */
+const searchText = (g) => `${g.name} ${g.slug} ${catLabel(g.category)} ${GAME_DESC[g.slug] || g.description || ''} ${GAME_KEYWORDS[g.slug] || ''}`.toLowerCase();
+
+function searchMatches(q) {
+  const query = q.trim().toLowerCase();
+  if (!query) return [];
+  const tokens = query.split(/\s+/).filter(Boolean);
+  return state.games.filter((g) => {
+    const hay = searchText(g);
+    return tokens.every((t) => hay.includes(t));
+  });
+}
+
+function searchPanelHTML(q) {
+  const list = searchMatches(q);
+  if (!q.trim()) {
+    return `<div class="search__hd"><span>빠른 검색</span><span>게임 이름 · 종류</span></div>
+      ${state.games.slice(0, 4).map(searchRow).join('')}`;
+  }
+  if (!list.length) return `<div class="search__empty">‘${esc(q)}’에 해당하는 게임이 없습니다.<br><span class="dim">바카라 · 룰렛 · 슬롯 · 크레이지타임처럼 검색해 보세요.</span></div>`;
+  return `<div class="search__hd"><span>검색 결과 ${list.length}개</span><span>ENTER 로 첫 게임 입장</span></div>${list.slice(0, 6).map(searchRow).join('')}`;
+}
+function searchRow(g) {
+  return `<a class="search__row" href="#/game/${esc(g.slug)}" data-search-go>
+    <span class="search__thumb">${gameArt(g.slug)}</span>
+    <span class="search__nm"><b>${esc(g.name)}</b><span>${esc(catLabel(g.category))} · ${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span></span>
+    <span class="search__go">입장 →</span>
+  </a>`;
+}
+
+function bindSearch() {
+  const wrap = app.querySelector('[data-search]');
+  if (!wrap) return;
+  const input = wrap.querySelector('[data-search-input]');
+  const panel = wrap.querySelector('[data-search-panel]');
+  const clear = wrap.querySelector('[data-search-clear]');
+  if (state.query) { input.value = state.query; wrap.classList.add('has-q'); }
+
+  const showPanel = (show) => {
+    panel.hidden = !show;
+    if (show) panel.innerHTML = searchPanelHTML(input.value);
+  };
+  const onInput = () => {
+    state.query = input.value;
+    wrap.classList.toggle('has-q', !!input.value);
+    applyGridFilter();
+    showPanel(true);
+  };
+  input.addEventListener('input', onInput);
+  input.addEventListener('focus', () => { if (!input.value) showPanel(true); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { input.blur(); showPanel(false); return; }
+    if (e.key === 'Enter') {
+      const first = searchMatches(input.value)[0];
+      if (first) { showPanel(false); input.blur(); location.hash = `#/game/${first.slug}`; }
+    }
+  });
+  clear.addEventListener('click', () => {
+    input.value = '';
+    state.query = '';
+    wrap.classList.remove('has-q');
+    showPanel(false);
+    applyGridFilter();
+    input.focus();
+  });
+  panel.addEventListener('click', (e) => {
+    if (e.target.closest('[data-search-go]')) { showPanel(false); input.blur(); }
+  });
+  document.addEventListener('click', (e) => {
+    if (!wrap.contains(e.target)) showPanel(false);
+  });
+  if (state.query) applyGridFilter();
+}
+
+function applyGridFilter() {
+  const grid = app.querySelector('[data-grid]');
+  if (!grid) return;
+  const q = state.query.trim().toLowerCase();
+  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  let visible = 0;
+  [...grid.querySelectorAll('.gcard')].forEach((card) => {
+    const hay = card.dataset.search || '';
+    const hit = !tokens.length || tokens.every((t) => hay.includes(t));
+    card.hidden = !hit;
+    if (hit) visible += 1;
+  });
+  const cnt = app.querySelector('[data-grid-count]');
+  if (cnt) cnt.textContent = String(visible);
+  const empty = app.querySelector('[data-noresult]');
+  if (empty) empty.hidden = visible !== 0;
+  const hd = app.querySelector('[data-games-title]');
+  if (hd) hd.textContent = q ? `‘${state.query.trim()}’ 검색 결과` : FILTER_META[state.filter].title;
+}
+
 /* ---------------- 셸 ---------------- */
 function shell(active, content) {
   const nav = [
     ['#/lobby', '로비', icons.home],
     ['#/wallet', '지갑', icons.wallet],
-    ['#/history', '게임 기록', icons.history],
-    ['#/notices', '공지사항', icons.bell],
+    ['#/history', '기록', icons.history],
+    ['#/notices', '공지', icons.bell],
     ['#/account', '내 정보', icons.user],
   ];
   return `
-  <header class="topbar">
-    <div class="topbar__in">
-      <a class="brand" href="#/lobby" aria-label="EVO CASINO 홈">
+  <header class="hdr">
+    <div class="hdr__in">
+      <a class="brand" href="#/lobby" aria-label="EVO CASINO 로비">
         <span class="brand__mark"><span>E</span></span>
         <span class="brand__txt"><span class="brand__name">EVO</span><span class="brand__sub">CASINO</span></span>
       </a>
-      <nav class="topnav" aria-label="주 메뉴">
-        ${nav.slice(0, 4).map(([href, label]) => `<a href="${href}" ${active === href ? 'aria-current="page"' : ''}>${label}</a>`).join('')}
-      </nav>
-      <div class="topbar__right">
-        <a class="balance-pill" href="#/wallet" aria-label="보유 칩 ${fmt(balance())}">
-          <svg class="chip-ico" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#D4AF37" fill-opacity=".18" stroke="#F5D061" stroke-width="1.4"/><circle cx="12" cy="12" r="5.4" stroke="#F5D061" stroke-width="1.2" stroke-dasharray="2.4 2"/></svg>
+      <div class="search" data-search>
+        <div class="search__box">
+          ${icons.search}
+          <input data-search-input type="text" placeholder="게임 검색 — 바카라, 룰렛, 슬롯…" aria-label="게임 검색" autocomplete="off">
+          <span class="search__kbd">/</span>
+          <button class="search__clear" data-search-clear type="button" aria-label="검색어 지우기">✕</button>
+        </div>
+        <div class="search__panel" data-search-panel hidden></div>
+      </div>
+      <div class="hdr__right">
+        <a class="chips" href="#/wallet" aria-label="보유 가상 칩 ${fmt(balance())}">
+          <svg class="chip-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#D0A94B" fill-opacity=".18" stroke="#F6E3A3" stroke-width="1.4"/><circle cx="12" cy="12" r="5.4" stroke="#F6E3A3" stroke-width="1.2" stroke-dasharray="2.4 2"/></svg>
           <span><span class="lbl">CHIPS</span><span class="amt num" data-balance-pill>${fmt(balance())}</span></span>
         </a>
+        <a class="hdr__ico" href="#/wallet" ${active === '#/wallet' ? 'aria-current="page"' : ''}>${icons.wallet}<span>지갑</span></a>
+        <a class="hdr__ico" href="#/history" ${active === '#/history' ? 'aria-current="page"' : ''}>${icons.history}<span>기록</span></a>
+        <a class="hdr__ico" href="#/notices" ${active === '#/notices' ? 'aria-current="page"' : ''}>${icons.bell}<span>공지</span></a>
+        <button class="icon-btn" data-logout aria-label="로그아웃" title="로그아웃">${icons.logout}</button>
         <div class="user-menu" data-user-menu>
           <button class="user-btn" data-user-btn aria-haspopup="menu" aria-expanded="false">
             ${avatarHTML()}<span class="nm">${esc(nickname())}</span>
+            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9.5 12 15l6-5.5"/></svg>
           </button>
           <div class="user-dd" data-user-dd hidden>
             <div class="user-dd__hd"><b>${esc(nickname())}</b><span>@${esc(state.me?.user?.username || '')}</span></div>
             <a href="#/account">${icons.user} 내 계정</a>
-            <a href="#/wallet">${icons.wallet} 가상 칩 지갑</a>
+            <a href="#/wallet">${icons.wallet} 칩 지갑</a>
             <a href="#/history">${icons.history} 게임 기록</a>
+            <a href="#/notices">${icons.bell} 공지사항</a>
             <div class="sep"></div>
-            <button class="danger" data-logout>${icons.logout} 로그아웃</button>
+            <button class="danger" data-logout2>${icons.logout} 로그아웃</button>
           </div>
         </div>
       </div>
@@ -111,12 +241,12 @@ function shell(active, content) {
   <main id="main" class="page">${content}</main>
   <footer class="site-foot">
     <div class="site-foot__in">
-      <span>EVO CASINO · 가상 칩 전용 플랫폼 · 현금 환전 및 실제 금액 베팅 없음</span>
+      <span>EVO CASINO · 가상 칩 전용 · 현금 환전 및 실제 금액 베팅 없음</span>
       <span>© 2026 EVO CASINO</span>
     </div>
   </footer>
   <nav class="tabbar" aria-label="모바일 메뉴">
-    ${nav.map(([href, label, ico]) => `<a href="${href}" ${active === href ? 'aria-current="page"' : ''}>${ico}<span>${label === '게임 기록' ? '기록' : label}</span></a>`).join('')}
+    ${nav.map(([href, label, ico]) => `<a href="${href}" ${active === href ? 'aria-current="page"' : ''}>${ico}<span>${label}</span></a>`).join('')}
   </nav>`;
 }
 
@@ -124,23 +254,26 @@ function bindShell() {
   const menu = app.querySelector('[data-user-menu]');
   const btn = app.querySelector('[data-user-btn]');
   const dd = app.querySelector('[data-user-dd]');
-  if (btn) {
-    btn.addEventListener('click', () => {
+  if (btn && dd) {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const open = dd.hasAttribute('hidden');
       if (open) dd.removeAttribute('hidden'); else dd.setAttribute('hidden', '');
       btn.setAttribute('aria-expanded', String(open));
     });
     document.addEventListener('click', (e) => {
       if (!menu.contains(e.target)) { dd.setAttribute('hidden', ''); btn.setAttribute('aria-expanded', 'false'); }
-    }, { once: false });
+    });
   }
-  app.querySelector('[data-logout]')?.addEventListener('click', logout);
+  app.querySelectorAll('[data-logout],[data-logout2]').forEach((b) => b.addEventListener('click', logout));
+  bindSearch();
 }
 
 function logout() {
   session.clear();
   state.me = null;
   state.recent = [];
+  state.query = '';
   toast('로그아웃되었습니다.', { type: 'ok' });
   location.hash = '#/login';
 }
@@ -208,13 +341,13 @@ async function loadAnnouncements() {
 }
 
 /* ---------------- 인증 화면 ---------------- */
-function authShell(formHtml, { title, sub, foot, showBrand = true }) {
+function authShell(formHtml, { title, sub, foot }) {
   return `<div class="auth">
     <aside class="auth__art">
-      ${showBrand ? `<a class="brand" href="#/login"><span class="brand__mark"><span>E</span></span><span class="brand__txt"><span class="brand__name">EVO</span><span class="brand__sub">CASINO</span></span></a>` : ''}
+      <a class="brand" href="#/login"><span class="brand__mark"><span>E</span></span><span class="brand__txt"><span class="brand__name">EVO</span><span class="brand__sub">CASINO</span></span></a>
       <div>
-        <h2>프리미엄 가상 카지노,<br>테이블 위의 긴장감 그대로</h2>
-        <p>바카라부터 게임쇼까지 8개의 라이브 테이블을 가상 칩으로 즐기세요. 실제 현금 베팅과 환전은 없습니다.</p>
+        <h2>라이브 스튜디오의<br>테이블로 바로 입장하세요</h2>
+        <p>바카라부터 게임쇼까지 8개의 라이브 테이블. 가상 칩으로 즐기며, 실제 현금 베팅과 환전은 없습니다.</p>
         <div class="art">${authArt()}</div>
         <ul>
           <li>${icons.check} 가입 즉시 10,000 가상 칩 지급</li>
@@ -222,7 +355,7 @@ function authShell(formHtml, { title, sub, foot, showBrand = true }) {
           <li>${icons.check} 무현금 · 가상 칩 전용 플랫폼</li>
         </ul>
       </div>
-      <p style="position:relative;z-index:2;font-size:11px;color:var(--muted-2)">© 2026 EVO CASINO · 가상 칩 전용 · 현금 환전 없음 · 실제 도박 아님</p>
+      <p style="position:relative;z-index:2;font-size:10.5px;color:var(--muted-2)">© 2026 EVO CASINO · 가상 칩 전용 · 현금 환전 없음</p>
     </aside>
     <section class="auth__panel">
       <div class="auth__card">
@@ -254,7 +387,7 @@ function renderLogin(errorMsg = '') {
       <a class="btn btn--outline btn--block" href="#/register">회원가입</a>
       <p class="hint center" style="margin-top:6px">가상 칩 전용 플랫폼입니다. 현금 베팅·환전 기능이 없습니다.</p>
     </form>`, {
-    title: '로그인', sub: '보유하신 가상 칩으로 바로 이어서 플레이하세요.',
+    title: '로그인', sub: '보유하신 가상 칩으로 테이블에 바로 앉으세요.',
     foot: '아이디나 비밀번호를 잊으셨다면 운영진에 문의해 주세요.',
   });
 
@@ -358,7 +491,7 @@ function renderRegister() {
       session.set(res.token);
       state.me = { user: res.user, profile: res.profile, wallet: res.wallet, pending_settlements: 0 };
       await ensurePublic().catch(() => {});
-      toast(`${esc(nick)}님, 가입을 환영합니다. ${fmt(res.signup_bonus || 0)} 칩이 지급되었습니다.`, { type: 'ok', title: '가입 완료', timeout: 6000 });
+      toast(`${nick}님, 가입을 환영합니다. ${fmt(res.signup_bonus || 0)} 칩이 지급되었습니다.`, { type: 'ok', title: '가입 완료', timeout: 6000 });
       location.hash = '#/lobby';
       route();
     } catch (ex) {
@@ -370,99 +503,125 @@ function renderRegister() {
 }
 
 /* ---------------- 로비 ---------------- */
-function gameCard(g) {
+const FILTER_META = {
+  all: { title: '전체 게임', icon: 'grid' },
+  table: { title: '테이블 게임', icon: 'cards' },
+  slot: { title: '슬롯', icon: 'spin' },
+  live: { title: '라이브 스타일 게임', icon: 'sparkles' },
+  popular: { title: '인기 게임', icon: 'trophy' },
+  recent: { title: '최근 플레이한 게임', icon: 'clock' },
+};
+
+function gameCard(g, rank = 0) {
   const tag = GAME_TAG[g.slug] || 'GAME';
-  return `<button class="gcard" data-slug="${esc(g.slug)}" style="--accent:${esc(g.accent_color)}" aria-label="${esc(g.name)} 시작">
-    <div class="gcard__art">
+  return `<a class="gcard" href="#/game/${esc(g.slug)}" data-search="${esc(searchText(g))}" aria-label="${esc(g.name)} 입장">
+    <div class="gcard__media">
       ${gameArt(g.slug)}
-      <div class="gcard__glow"></div>
       <div class="gcard__tags">
-        <span class="badge ${tag === 'LIVE' ? 'badge--green' : tag === 'GAME SHOW' ? 'badge--gold' : ''}">${tag === 'LIVE' ? '<i class="dot dot--live"></i>' : ''}${tag}</span>
-        <span class="badge badge--mute">${catLabel(g.category)}</span>
+        <span class="tag ${tag === 'LIVE' ? 'tag--live' : tag === 'GAME SHOW' ? 'tag--show' : ''}">${tag === 'LIVE' ? '<i class="dot dot--live"></i>' : ''}${tagLabel(tag)}</span>
+        <span class="tag">${esc(CAT_SHORT[g.category] || catLabel(g.category))}</span>
       </div>
+      <span class="gcard__enter">${icons.play} 지금 입장</span>
     </div>
     <div class="gcard__body">
-      <div class="gcard__name"><b>${esc(g.name)}</b>${icons.arrowRight}</div>
-      <p class="gcard__desc">${esc(g.description)}</p>
+      <div class="gcard__name"><b>${esc(g.name)}</b>${rank ? `<span class="hot">TOP ${rank}</span>` : ''}</div>
+      <p class="gcard__desc">${esc(GAME_DESC[g.slug] || g.description || '')}</p>
       <div class="gcard__foot">
         <span class="gcard__bet">${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span>
-        <span class="gcard__play">플레이</span>
+        <span class="gcard__play">입장 ${icons.arrowRight}</span>
       </div>
     </div>
-  </button>`;
+  </a>`;
+}
+
+function lobbyGames() {
+  const g = state.games;
+  switch (state.filter) {
+    case 'table': return g.filter((x) => x.category === 'table');
+    case 'slot': return g.filter((x) => x.category === 'slot');
+    case 'live': return g.filter((x) => x.category === 'live' || x.category === 'arcade');
+    case 'popular': return g.slice(0, 4);
+    case 'recent': return state.recent.map(gameBySlug).filter(Boolean);
+    default: return g.slice();
+  }
 }
 
 function renderLobby() {
   document.title = 'EVO CASINO — 프리미엄 가상 카지노';
   const cfg = state.config || {};
-  const cats = ['all', 'table', 'slot', 'live', 'arcade'];
-  const catName = { all: '전체', table: '테이블', slot: '슬롯', live: '라이브', arcade: '아케이드' };
-  const list = state.filter === 'all' ? state.games : state.games.filter((g) => g.category === state.filter);
-  const recentGames = state.recent.map(gameBySlug).filter(Boolean).slice(0, 4);
   const mainte = cfg.maintenance === true;
+  const recentGames = state.recent.map(gameBySlug).filter(Boolean).slice(0, 5);
+  const list = lobbyGames();
+  const isPopular = state.filter === 'popular';
 
   const content = `
     <div class="wrap">
-    ${mainte ? `<div class="banner" style="border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08);color:#FCA5A5">${icons.info}<span><b>점검 중</b>${esc(cfg.maintenance_message || '현재 점검 중입니다.')}</span></div>` : ''}
-    <section class="hero">
-      <div class="hero__copy">
-        <span class="hero__kicker">Premium Virtual Casino</span>
-        <h1>테이블 위의 <em>긴장감</em>을<br>가상 칩으로 즐기세요</h1>
-        <p>바카라·룰렛·블랙잭부터 게임쇼까지 8개 라이브 테이블. 모든 결과는 서버에서 생성되며, 실제 현금 베팅은 없습니다.</p>
-        <div class="hero__cta">
-          <a class="btn btn--gold btn--lg" href="#games">게임 시작 ${icons.arrowRight}</a>
-          <a class="btn btn--ghost btn--lg" href="#/wallet">${icons.wallet} 칩 지갑</a>
+      ${mainte ? `<div class="banner banner--warn">${icons.info}<span class="grow"><b>MAINTENANCE</b>${esc(cfg.maintenance_message || '현재 점검 중입니다.')}</span></div>` : ''}
+      ${cfg.notice_banner ? `<div class="banner">${icons.bell}<span class="grow"><b>NOTICE</b>${esc(cfg.notice_banner)}</span><a href="#/notices" class="badge badge--gold">공지 보기</a></div>` : ''}
+
+      <section class="hero">
+        <div class="hero__copy">
+          <span class="hero__tag"><i class="dot dot--live"></i> LIVE NOW · 8 TABLES</span>
+          <h1>지금 열려 있는<br><em>라이브 테이블</em></h1>
+          <p>바카라 · 룰렛 · 블랙잭부터 게임쇼까지. 모든 결과는 서버에서 생성되고, 가상 칩으로만 플레이합니다.</p>
+          <div class="hero__cta">
+            <a class="btn btn--gold" href="#games">${icons.play} 게임 시작</a>
+            <a class="btn btn--ghost" href="#/wallet">${icons.wallet} 칩 지갑</a>
+          </div>
+          <div class="hero__stats">
+            <div><b data-balance-pill>${fmt(balance())}</b><span>보유 칩</span></div>
+            <div><b>${state.games.length}</b><span>라이브 게임</span></div>
+            <div><b>${fmt(Math.min(...state.games.map((g) => Number(g.min_bet) || 0)) || 100)}</b><span>최소 베팅</span></div>
+            <div><b>24/7</b><span>상시 오픈</span></div>
+          </div>
         </div>
-        <div class="hero__meta">
-          <div><b>${fmt(balance())}</b><span>보유 칩</span></div>
-          <div><b>8</b><span>라이브 게임</span></div>
-          <div><b>24/7</b><span>언제나 오픈</span></div>
-          <div><b>100%</b><span>가상 칩</span></div>
+        <div class="hero__art">${heroArt()}</div>
+      </section>
+
+      ${recentGames.length ? `
+      <section class="sec">
+        <div class="sec-hd">
+          <h2>최근 플레이한 게임</h2>
+          <a class="more" href="#/history">기록 전체 보기 ${icons.arrowRight}</a>
         </div>
-      </div>
-      <div class="hero__art">${heroArt()}</div>
-    </section>
-
-    ${cfg.notice_banner ? `<div class="banner">${icons.bell}<span class="grow"><b>NOTICE</b>${esc(cfg.notice_banner)}</span><a href="#/notices" class="badge badge--gold">공지 보기</a></div>` : ''}
-
-    ${recentGames.length ? `
-    <section class="sect">
-      <div class="sect-hd"><h2>최근 이용한 게임</h2><a class="hint" href="#/history">기록 전체 보기 →</a></div>
-      <div class="recent-row">
-        ${recentGames.map((g) => `<a class="recent-item" href="#/game/${esc(g.slug)}">
-          <span class="thumb">${gameArt(g.slug)}</span>
-          <span class="grow"><b>${esc(g.name)}</b><span>${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span></span>
-          ${icons.arrowRight}
-        </a>`).join('')}
-      </div>
-    </section>` : ''}
-
-    <section class="sect" id="games">
-      <div class="sect-hd">
-        <h2>게임 로비</h2>
-        <div class="segmented" role="group" aria-label="게임 분류">
-          ${cats.map((c) => `<button data-cat="${c}" aria-pressed="${state.filter === c}">${catName[c]}</button>`).join('')}
+        <div class="rail-x">
+          ${recentGames.map((g) => `<a class="mini" href="#/game/${esc(g.slug)}">
+            <span class="mini__thumb">${gameArt(g.slug)}</span>
+            <span class="grow"><b>${esc(g.name)}</b><span>${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span></span>
+            ${icons.arrowRight}
+          </a>`).join('')}
         </div>
-      </div>
-      <div class="game-grid">
-        ${list.map(gameCard).join('')}
-        ${list.length === 0 ? emptyState({ title: '해당 분류의 게임이 없습니다', icon: 'cards' }) : ''}
-      </div>
-    </section>
+      </section>` : ''}
 
-    <section class="sect">
-      <div class="sect-hd"><h2>공지사항</h2><a class="hint" href="#/notices">전체 보기 →</a></div>
-      <div class="card card--pad">
-        <div class="notice-list" data-notices>
-          <div class="row" style="gap:10px"><span class="spinner"></span><span class="hint">공지사항을 불러오는 중…</span></div>
+      <section class="sec" id="games">
+        <div class="sec-hd">
+          <h2 data-games-title>${FILTER_META[state.filter].title} <span class="cnt" data-grid-count>${list.length}</span></h2>
+          <div class="cats" role="group" aria-label="게임 카테고리">
+            ${Object.entries(FILTER_META).map(([k, m]) => `<button type="button" class="cat" data-cat="${k}" aria-pressed="${state.filter === k}">${icons[m.icon] || ''}${m.title}</button>`).join('')}
+          </div>
         </div>
-      </div>
-    </section>
+        <div class="grid" data-grid>
+          ${list.map((g, i) => gameCard(g, isPopular ? i + 1 : 0)).join('')}
+        </div>
+        <div class="empty" data-noresult hidden>
+          ${icons.search}<strong>검색 결과가 없습니다</strong><p>게임 이름이나 종류(테이블 · 슬롯 · 라이브)로 다시 검색해 보세요.</p>
+        </div>
+        ${state.filter === 'recent' && !list.length ? emptyState({ title: '최근 플레이한 게임이 없습니다', desc: '게임에 입장하면 이곳에 최근 순서로 표시됩니다.', icon: 'clock' }) : ''}
+      </section>
 
-    <div class="legal">
-      <strong>안내</strong>
-      <p>EVO CASINO는 실제 금액을 사용하지 않는 가상 칩 전용 엔터테인먼트 플랫폼입니다. 가상 칩은 현금으로 환전되지 않으며, 어떤 형태의 실제 베팅·도박도 제공하지 않습니다. 만 19세 미만도 이용할 수 있으나 실제 금전 거래는 불가능합니다.</p>
-    </div>
+      <section class="sec">
+        <div class="sec-hd"><h2>공지사항</h2><a class="more" href="#/notices">전체 보기 ${icons.arrowRight}</a></div>
+        <div class="card card--pad">
+          <div class="notice-list" data-notices>
+            <div class="row" style="gap:10px"><span class="spinner"></span><span class="hint">공지사항을 불러오는 중…</span></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="legal">
+        <strong>안내</strong>
+        <p>EVO CASINO는 실제 금액을 사용하지 않는 가상 칩 전용 엔터테인먼트 플랫폼입니다. 가상 칩은 현금으로 환전되지 않으며, 어떤 형태의 실제 베팅·도박도 제공하지 않습니다.</p>
+      </div>
     </div>`;
 
   app.innerHTML = shell('#/lobby', content);
@@ -470,13 +629,12 @@ function renderLobby() {
 
   app.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => {
     state.filter = b.dataset.cat;
-    const y = window.scrollY;
     renderLobby();
-    window.scrollTo(0, y);
+    const y = document.getElementById('games')?.offsetTop || 0;
+    window.scrollTo({ top: Math.max(0, y - 80), behavior: 'smooth' });
   }));
-  app.querySelectorAll('[data-slug]').forEach((b) => b.addEventListener('click', () => {
-    location.hash = `#/game/${b.dataset.slug}`;
-  }));
+  applyGridFilter();
+
   loadAnnouncements().then(() => {
     const host = app.querySelector('[data-notices]');
     if (!host) return;
@@ -508,31 +666,12 @@ function renderGamePage(slug) {
   document.title = `${game.name} — EVO CASINO`;
   rememberRecent(slug);
 
-  app.innerHTML = shell('#/lobby', `
-    <div class="wrap game-page">
-      <div class="crumb"><a href="#/lobby">로비</a> ${icons.arrowRight} <span>${catLabel(game.category)}</span> ${icons.arrowRight} <span class="gold">${esc(game.name)}</span></div>
-      <div class="game-top">
-        <div class="game-top__left">
-          <a class="back-btn" href="#/lobby" aria-label="로비로">${icons.arrowLeft}</a>
-          <div class="game-title">
-            <h1>${esc(game.name)} <span class="badge ${GAME_TAG[game.slug] === 'LIVE' ? 'badge--green' : 'badge--gold'}">${GAME_TAG[game.slug] || 'GAME'}</span></h1>
-            <span>${esc(game.description)}</span>
-          </div>
-        </div>
-        <div class="game-top__right">
-          <span class="limit-chip">최소 <b>${fmt(game.min_bet)}</b></span>
-          <span class="limit-chip">최대 <b>${fmt(game.max_bet)}</b></span>
-          <span class="limit-chip">보유 <b data-balance-pill>${fmt(balance())}</b></span>
-        </div>
-      </div>
-      <div data-game-host></div>
-    </div>`);
+  app.innerHTML = shell('#/lobby', '<div class="wrap" data-game-host></div>');
   bindShell();
 
   const host = app.querySelector('[data-game-host]');
   pageCleanup = mountGame(host, {
     game,
-    state,
     balance,
     go: (h) => { location.hash = h; },
     onBalance,
@@ -579,8 +718,8 @@ async function renderWallet() {
         <div class="stat"><span>게임 변동</span><b class="num ${net >= 0 ? 'green' : 'red'}">${net > 0 ? '+' : ''}${fmt(net)}</b></div>
       </div>
 
-      <section class="sect" style="margin-top:30px">
-        <div class="sect-hd"><h2>정산 신청 내역</h2><span class="hint">신청 즉시 보유 칩에서 보류로 이동합니다</span></div>
+      <section class="sec" style="margin-top:26px">
+        <div class="sec-hd"><h2>정산 신청 내역</h2><span class="hint">신청 즉시 보유 칩에서 보류로 이동합니다</span></div>
         <div class="card">
           <div class="table-wrap"><table class="tbl tbl--cards" data-settlements>
             <thead><tr><th>신청 번호</th><th>수량</th><th>상태</th><th>신청일</th><th>처리일</th><th>메모</th></tr></thead>
@@ -589,8 +728,8 @@ async function renderWallet() {
         </div>
       </section>
 
-      <section class="sect">
-        <div class="sect-hd"><h2>칩 변동 기록</h2><span class="hint">최근 50건</span></div>
+      <section class="sec">
+        <div class="sec-hd"><h2>칩 변동 기록</h2><span class="hint">최근 50건</span></div>
         <div class="card card--pad"><div class="tx-list" data-tx>
           <div class="row" style="justify-content:center;padding:16px"><span class="spinner"></span></div>
         </div></div>
@@ -619,7 +758,7 @@ async function loadWalletData() {
     const sts = st.settlements || [];
     if (hostS) {
       hostS.innerHTML = sts.length ? sts.map((s) => `<tr>
-        <td data-label="신청 번호"><b class="num" style="font-size:12px">${esc(s.request_no)}</b></td>
+        <td data-label="신청 번호"><b class="num" style="font-size:11.5px">${esc(s.request_no)}</b></td>
         <td data-label="수량" class="num">${fmt(s.amount)}</td>
         <td data-label="상태">${statusBadge(s.status)}</td>
         <td data-label="신청일" class="muted">${dt(s.created_at)}</td>
@@ -663,21 +802,19 @@ function openSettlementModal() {
     title: '가상 칩 정산 신청',
     body: `
       <div class="col" style="gap:14px">
-        <div class="bp-result" style="padding:14px 16px">
-          <span class="muted">신청 가능</span><b class="num">${fmt(avail)} 칩</b>
-        </div>
+        <div class="bp-result"><span class="muted">신청 가능</span><b class="num">${fmt(avail)} 칩</b></div>
         <div class="field">
           <label for="st-amt">신청 수량</label>
           <input class="input num" id="st-amt" inputmode="numeric" value="${Math.min(avail, min * 10)}">
           <span class="hint">최소 ${fmt(min)} · 최대 ${fmt(max)} 칩</span>
         </div>
         <div class="amount-quick">
-          ${[10, 25, 50, 100].map((p) => `<button class="btn btn--ghost btn--sm" data-q="${p}">${p === 100 ? '전액' : `${p}%`}</button>`).join('')}
+          ${[10, 25, 50, 100].map((p) => `<button type="button" class="btn btn--ghost btn--sm" data-q="${p}">${p === 100 ? '전액' : `${p}%`}</button>`).join('')}
         </div>
         <div class="auth__note">${icons.info}<span>신청하면 해당 수량이 즉시 보유 칩에서 차감되어 <b>보류</b> 상태로 이동합니다. 관리자 승인·거절 결과는 신청 내역에서 확인할 수 있으며, 거절되면 잔액으로 복구됩니다.</span></div>
         <div class="field-err" data-err></div>
       </div>`,
-    footer: `<button class="btn btn--ghost" data-cancel>취소</button><button class="btn btn--gold" data-ok>신청하기</button>`,
+    footer: '<button class="btn btn--ghost" data-cancel>취소</button><button class="btn btn--gold" data-ok>신청하기</button>',
   });
   const input = m.el.querySelector('#st-amt');
   const err = m.el.querySelector('[data-err]');
@@ -695,10 +832,9 @@ function openSettlementModal() {
     try {
       const res = await api.requestSettlement(amount, randKey('evo-settle'));
       await refreshMe();
-      paintBalance();
       m.close();
       toast(`신청 번호 ${res.request_no} · ${fmt(res.amount)} 칩이 보류 처리되었습니다.`, { type: 'ok', title: '정산 신청 완료', timeout: 6000 });
-      loadWalletData();
+      renderWallet();
     } catch (e) {
       if (e.isAuth) return onAuthError();
       err.textContent = e.message;
@@ -718,7 +854,7 @@ async function renderHistory() {
         <a class="btn btn--ghost" href="#/lobby">${icons.arrowLeft} 로비로</a>
       </div>
       <div class="filter-row" data-filters>
-        ${filters.map((f) => `<button class="filter-chip" data-game="${f.slug}" aria-pressed="${state.historyGame === f.slug}">${esc(f.name)}</button>`).join('')}
+        ${filters.map((f) => `<button type="button" class="filter-chip" data-game="${f.slug}" aria-pressed="${state.historyGame === f.slug}">${esc(f.name)}</button>`).join('')}
       </div>
       <div class="card mt-16">
         <div class="table-wrap"><table class="tbl tbl--cards">
@@ -739,7 +875,7 @@ async function renderHistory() {
       body.innerHTML = rows.length ? rows.map((h) => {
         const kind = outcomeKind(h.payout_amount, h.bet_amount);
         return `<tr>
-          <td data-label="게임"><b>${esc(h.game_name)}</b><div class="hint" style="font-family:var(--font-num);font-size:10px">#${esc(String(h.id || '').slice(0, 8))}</div></td>
+          <td data-label="게임"><b>${esc(h.game_name)}</b><div class="hint" style="font-family:var(--font-num);font-size:9.5px">#${esc(String(h.id || '').slice(0, 8))}</div></td>
           <td data-label="결과"><div class="res-cell"><span class="result-tag ${kind}">${kind === 'win' ? '승' : kind === 'push' ? '푸시' : '패'}</span><span>${esc(describeResult(h.slug, h.result_summary))}</span></div></td>
           <td data-label="베팅" class="t-right num">${fmt(h.bet_amount)}</td>
           <td data-label="지급" class="t-right num">${fmt(h.payout_amount)}</td>
@@ -813,7 +949,7 @@ async function renderAccount() {
           <button class="btn btn--ghost btn--block" data-logout2>${icons.logout} 로그아웃</button>
         </div>
 
-        <div class="col" style="gap:18px">
+        <div class="col" style="gap:16px">
           <div class="card">
             <div class="card-hd"><h2>계정 정보</h2></div>
             <div class="card-bd">
@@ -830,33 +966,39 @@ async function renderAccount() {
 
           <div class="card">
             <div class="card-hd"><h2>계정 설정</h2></div>
-            <div class="card-bd"><div class="settings-list">
-              <div class="setting-row">
-                <div><b>닉네임 변경</b><span>게임 화면에 표시되는 이름</span></div>
-                <div class="locked-note">${icons.ban} 현재 API 미지원</div>
+            <div class="card-bd">
+              <div class="settings-list">
+                <div class="setting-row">
+                  <div><b>닉네임 변경</b><span>게임 화면에 표시되는 이름</span></div>
+                  <div class="locked-note">${icons.ban} 현재 API 미지원</div>
+                </div>
+                <div class="setting-row">
+                  <div><b>비밀번호 변경</b><span>주기적인 변경을 권장합니다</span></div>
+                  <div class="locked-note">${icons.ban} 현재 API 미지원</div>
+                </div>
+                <div class="setting-row">
+                  <div><b>가상 칩 지갑</b><span>잔액·변동 내역·정산 신청</span></div>
+                  <a class="btn btn--sm btn--ghost" href="#/wallet">지갑 열기</a>
+                </div>
               </div>
-              <div class="setting-row">
-                <div><b>비밀번호 변경</b><span>주기적인 변경을 권장합니다</span></div>
-                <div class="locked-note">${icons.ban} 현재 API 미지원</div>
-              </div>
-              <div class="setting-row">
-                <div><b>가상 칩 지갑</b><span>잔액·변동 내역·정산 신청</span></div>
-                <a class="btn btn--sm btn--ghost" href="#/wallet">지갑 열기</a>
-              </div>
-            </div>
-            <div class="auth__note mt-12">${icons.info}<span>닉네임·비밀번호 변경 API는 아직 백엔드에 제공되지 않아 현재 화면에서 변경할 수 없습니다. 변경이 필요하면 운영진(관리자)에게 요청해 주세요.</span></div>
+              <div class="auth__note mt-12">${icons.info}<span>닉네임·비밀번호 변경 API는 아직 백엔드에 제공되지 않아 현재 화면에서 변경할 수 없습니다. 변경이 필요하면 운영진(관리자)에게 요청해 주세요.</span></div>
             </div>
           </div>
         </div>
       </div>
     </div>`);
   bindShell();
-  app.querySelector('[data-logout2]')?.addEventListener('click', logout);
 }
 
 /* ---------------- 부팅 ---------------- */
 async function boot() {
-  window.addEventListener('hashchange', () => { pageCleanup = null; route(); });
+  window.addEventListener('hashchange', () => { pageCleanup = null; state.query = ''; route(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) {
+      const input = app.querySelector('[data-search-input]');
+      if (input) { e.preventDefault(); input.focus(); input.select(); }
+    }
+  });
   try {
     await ensurePublic();
   } catch (e) {
