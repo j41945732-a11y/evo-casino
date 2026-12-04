@@ -1,0 +1,209 @@
+/* EVO CASINO · 공용 UI 유틸 (포맷·토스트·모달·아이콘) */
+
+/* ---------- 포맷 ---------- */
+export const fmt = (n) => (Number.isFinite(+n) ? Math.round(+n) : 0).toLocaleString('ko-KR');
+export const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `-${fmt(Math.abs(n))}` : '0');
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const pad = (n) => String(n).padStart(2, '0');
+export function dt(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export function dtShort(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${pad(d.getMonth() + 1)}.${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+export function timeAgo(iso) {
+  const d = new Date(iso).getTime();
+  if (!Number.isFinite(d)) return '—';
+  const s = Math.max(1, Math.round((Date.now() - d) / 1000));
+  if (s < 60) return `${s}초 전`;
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
+  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}일 전`;
+  return dt(iso).slice(0, 10);
+}
+export const clamp = (n, min, max) => Math.min(Math.max(+n || 0, min), max);
+export const randKey = (prefix = 'evo') => {
+  const rand = (globalThis.crypto?.getRandomValues
+    ? Array.from(crypto.getRandomValues(new Uint8Array(8))).map((b) => b.toString(16).padStart(2, '0')).join('')
+    : Math.random().toString(16).slice(2, 18));
+  return `${prefix}-${Date.now().toString(36)}-${rand}`.slice(0, 72);
+};
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- 아이콘 ---------- */
+const s = (path, extra = '') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${path}</svg>`;
+export const icons = {
+  home: s('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5.5h5V20"/>'),
+  wallet: s('<rect x="2.8" y="6" width="18.4" height="13" rx="3"/><path d="M2.8 10h18.4"/><circle cx="17" cy="14.5" r="1.2" fill="currentColor" stroke="none"/>'),
+  history: s('<path d="M12 7v5l3.2 2"/><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/>'),
+  user: s('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.9-3.6 3.8-5.6 7.5-5.6s6.6 2 7.5 5.6"/>'),
+  bell: s('<path d="M6 9a6 6 0 1 1 12 0c0 4 1.4 5.5 2 6.4H4c.6-.9 2-2.4 2-6.4Z"/><path d="M10 19a2.2 2.2 0 0 0 4 0"/>'),
+  logout: s('<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13A1.5 1.5 0 0 1 18.5 20H15"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/>'),
+  chip: s('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.2" stroke-dasharray="2.4 2.2"/>'),
+  plus: s('<path d="M12 5v14M5 12h14"/>'),
+  minus: s('<path d="M5 12h14"/>'),
+  info: s('<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/>'),
+  check: s('<path d="M4.5 12.5 9 17l10.5-10.5"/>'),
+  x: s('<path d="M6 6l12 12M18 6 6 18"/>'),
+  search: s('<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'),
+  refresh: s('<path d="M20 11a8 8 0 1 0-2.4 6.5"/><path d="M20 4.5V11h-6.2"/>'),
+  trend: s('<path d="M3 17l6-6 4 4 7.5-8"/><path d="M15 7h5.5v5.5"/>'),
+  users: s('<circle cx="9" cy="8.5" r="3.2"/><path d="M2.8 19.5c.8-3.2 3.2-5 6.2-5s5.4 1.8 6.2 5"/><path d="M16 5.6a3 3 0 0 1 0 5.8"/><path d="M17.6 14.8c2 .5 3.3 2.2 3.8 4.7"/>'),
+  shield: s('<path d="M12 3.5 5 6.2v5.3c0 4.3 2.9 7.5 7 9 4.1-1.5 7-4.7 7-9V6.2L12 3.5Z"/><path d="M9 12l2.2 2.2L15.5 10"/>'),
+  sparkles: s('<path d="M12 3.5l1.6 4.4 4.4 1.6-4.4 1.6L12 15.5l-1.6-4.4L6 9.5l4.4-1.6L12 3.5Z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>'),
+  dice: s('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>'),
+  cards: s('<rect x="7.5" y="4" width="9" height="13" rx="2"/><path d="M5 7.5 3.5 17.2A2 2 0 0 0 5.2 19.5l6.6-1.2"/>'),
+  spin: s('<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.6 3"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/>'),
+  clock: s('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.4V12l3.2 2"/>'),
+  arrowLeft: s('<path d="M14.5 5.5 8 12l6.5 6.5"/>'),
+  arrowRight: s('<path d="M9.5 5.5 16 12l-6.5 6.5"/>'),
+  copy: s('<rect x="8.5" y="8.5" width="11" height="11" rx="2.4"/><path d="M15.5 5.5H6.4A1.9 1.9 0 0 0 4.5 7.4v9.1"/>'),
+  settings: s('<circle cx="12" cy="12" r="3.1"/><path d="M12 3.4l1.3 2.2 2.5-.5.4 2.5 2.2 1.3-1.4 2.1 1.4 2.1-2.2 1.3-.4 2.5-2.5-.5L12 20.6l-1.3-2.2-2.5.5-.4-2.5-2.2-1.3 1.4-2.1-1.4-2.1 2.2-1.3.4-2.5 2.5.5L12 3.4Z"/>'),
+  gift: s('<rect x="3.5" y="8.5" width="17" height="11.5" rx="2"/><path d="M3.5 12.5h17M12 8.5V20"/><path d="M12 8.5C10 8.5 7.5 7.8 7.5 5.9A2.4 2.4 0 0 1 12 4.6a2.4 2.4 0 0 1 4.5 1.3c0 1.9-2.5 2.6-4.5 2.6Z"/>'),
+  doc: s('<path d="M6.5 3.5h7L18 8v12.5H6.5Z"/><path d="M13.5 3.5V8H18"/><path d="M9.5 12h6M9.5 15.5h6"/>'),
+  ban: s('<circle cx="12" cy="12" r="8.6"/><path d="M6.4 6.4l11.2 11.2"/>'),
+  unlock: s('<rect x="4.5" y="10" width="15" height="10.5" rx="2.4"/><path d="M8 10V7.6a4 4 0 0 1 7.7-1.5"/>'),
+};
+
+/* ---------- 토스트 ---------- */
+let toastSeq = 0;
+export function toast(message, { type = 'info', title = '', timeout = 4200 } = {}) {
+  const host = document.getElementById('toasts');
+  if (!host) return () => {};
+  const id = `t${++toastSeq}`;
+  const el = document.createElement('div');
+  el.className = `toast toast--${type}`;
+  el.id = id;
+  const mark = type === 'ok' ? '✓' : type === 'err' ? '!' : 'i';
+  el.innerHTML = `<div class="toast__ico">${mark}</div><div>${title ? `<strong>${esc(title)}</strong>` : ''}<p>${esc(message)}</p></div>`;
+  host.appendChild(el);
+  const close = () => {
+    if (!el.isConnected) return;
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 240);
+  };
+  setTimeout(close, timeout);
+  el.addEventListener('click', close);
+  return close;
+}
+
+/* ---------- 모달 ---------- */
+export function openModal({ title, body, footer = '', size = '', onClose = null }) {
+  const root = document.getElementById('modal-root');
+  const scrim = document.createElement('div');
+  scrim.className = 'modal-scrim';
+  scrim.innerHTML = `
+    <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" ${size ? `style="width:min(${size},100%)"` : ''}>
+      <div class="modal-hd">
+        <h2>${esc(title)}</h2>
+        <button class="icon-btn" data-close aria-label="닫기">${icons.x}</button>
+      </div>
+      <div class="modal-bd">${body}</div>
+      ${footer ? `<div class="modal-ft">${footer}</div>` : ''}
+    </div>`;
+  root.appendChild(scrim);
+  const close = () => {
+    scrim.remove();
+    document.removeEventListener('keydown', onKey);
+    onClose?.();
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
+  scrim.querySelector('[data-close]').addEventListener('click', close);
+  document.addEventListener('keydown', onKey);
+  const focusable = scrim.querySelector('input,select,textarea,button:not([data-close])');
+  setTimeout(() => focusable?.focus(), 40);
+  return { close, el: scrim, modal: scrim.querySelector('.modal') };
+}
+
+export function confirmModal({ title, message, confirmLabel = '확인', tone = 'gold', detail = '' }) {
+  return new Promise((resolve) => {
+    const m = openModal({
+      title,
+      body: `<p style="font-size:13.5px;color:var(--text-2);line-height:1.65">${message}</p>${detail ? `<div style="margin-top:14px;padding:12px 14px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:13px">${detail}</div>` : ''}`,
+      footer: `<button class="btn btn--ghost" data-no>취소</button><button class="btn ${tone === 'danger' ? 'btn--danger' : tone === 'green' ? 'btn--green' : 'btn--gold'}" data-yes>${esc(confirmLabel)}</button>`,
+      onClose: () => resolve(false),
+    });
+    m.el.querySelector('[data-no]').addEventListener('click', () => { resolve(false); m.close(); });
+    m.el.querySelector('[data-yes]').addEventListener('click', () => { resolve(true); m.close(); });
+  });
+}
+
+/* ---------- 상태/라벨 ---------- */
+export const SETTLE_STATUS = {
+  pending: { label: '대기', cls: 'pending' },
+  approved: { label: '승인', cls: 'approved' },
+  rejected: { label: '거절', cls: 'rejected' },
+  completed: { label: '완료', cls: 'completed' },
+};
+export const statusBadge = (status) => {
+  const s2 = SETTLE_STATUS[status] || { label: status || '—', cls: '' };
+  return `<span class="status status--${s2.cls}">${s2.label}</span>`;
+};
+
+export const TX_LABEL = {
+  signup_bonus: '가입 축하 칩',
+  bet: '게임 베팅',
+  win: '게임 지급',
+  admin_grant: '관리자 지급',
+  admin_revoke: '관리자 회수',
+  settlement_hold: '정산 신청 보류',
+  settlement_refund: '정산 거절 복구',
+  settlement_complete: '정산 완료',
+};
+
+const CARD_RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+export const rankLabel = (r) => CARD_RANK[r] || String(r);
+const MUL = {
+  baccarat: { player: 2, banker: 1.95, tie: 9 },
+  roulette: { color: 2, parity: 2, half: 2, dozen: 3, column: 3, number: 36 },
+  blackjack: { blackjack: 2.5, win: 2, push: 1 },
+  sicbo: { big: 2, small: 2, odd: 2, even: 2, any_triple: 31, specific_triple: 181, sum: 0, single: 0 },
+  'dragon-tiger': { dragon: 2, tiger: 2, tie: 9 },
+  slots: {},
+  'crazy-time': { '1x': 2, '2x': 3, '5x': 6, '10x': 11, cash_hunt: 20, coin_flip: 15, pachinko: 25 },
+  'coin-flip': { heads: 1.97, tails: 1.97 },
+};
+export const multiplierOf = (slug, key) => MUL[slug]?.[key] ?? 0;
+
+/* 게임 결과 요약 문구 (내 기록·관리자·게임 화면 공용) */
+export function describeResult(slug, r) {
+  if (!r || typeof r !== 'object') return '—';
+  const pickKo = { player: '플레이어', banker: '뱅커', tie: '타이', dragon: '드래곤', tiger: '타이거', heads: '앞면', tails: '뒷면' };
+  switch (slug) {
+    case 'baccarat': {
+      const w = pickKo[r.winner] || r.winner;
+      return `P ${r.player_total} : ${r.banker_total} B · ${w} 승${r.note === 'push' ? ' (푸시)' : ''}`;
+    }
+    case 'roulette': {
+      const c = r.color === 'red' ? '레드' : r.color === 'black' ? '블랙' : '그린';
+      return `${r.number} ${c} · ${r.parity === 'odd' ? '홀' : r.parity === 'even' ? '짝' : '제로'}`;
+    }
+    case 'blackjack': {
+      const map = { blackjack: '블랙잭!', win: '승리', push: '푸시', lose: '패배', bust: '버스트', dealer_bust: '딜러 버스트' };
+      return `${map[r.outcome] || r.outcome} · ${r.player_total} vs ${r.dealer_total}`;
+    }
+    case 'sicbo': return `주사위 ${(r.dice || []).join(' · ')} · 합 ${r.total}${r.triple ? ' · 트리플' : ''}`;
+    case 'dragon-tiger': return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${pickKo[r.winner] || r.winner} 승`;
+    case 'slots': return `${(r.reels || []).map(slotKo).join(' · ')}${r.multiplier ? ` · ${r.multiplier}배` : ''}`;
+    case 'crazy-time': return `${segmentKo(r.segment)}${r.win ? ` 적중 · ${r.multiplier}배` : ''}`;
+    case 'coin-flip': return `${r.side === 'heads' ? '앞면' : '뒷면'} · ${r.win ? '적중' : '빗나감'}`;
+    default: return '—';
+  }
+}
+export const slotKo = (s2) => ({ cherry: '체리', lemon: '레몬', bell: '벨', bar: '바', seven: '세븐', diamond: '다이아' }[s2] || s2 || '—');
+export const segmentKo = (s2) => ({ '1x': '1배', '2x': '2배', '5x': '5배', '10x': '10배', cash_hunt: '캐시헌트', coin_flip: '코인플립', pachinko: '파친코', loss: '꽝' }[s2] || s2 || '—');
+
+/* 결과 승/패 판정 (기록 색상용) */
+export const outcomeKind = (payout, bet) => (payout > bet ? 'win' : payout === bet ? 'push' : 'lose');
+
+export function emptyState({ title = '표시할 내용이 없습니다', desc = '', icon = 'doc' } = {}) {
+  return `<div class="empty">${icons[icon] || icons.doc}<strong>${esc(title)}</strong>${desc ? `<p>${esc(desc)}</p>` : ''}</div>`;
+}

@@ -1,0 +1,1028 @@
+/* EVO CASINO · 관리자 콘솔 */
+
+import { adminApi, adminSession, AdminApiError } from './admin-api.js';
+import {
+  fmt, dt, timeAgo, esc, toast, openModal, confirmModal, statusBadge, icons, emptyState,
+  describeResult, outcomeKind, TX_LABEL, randKey,
+} from '../../../assets/js/ui.js';
+
+const app = document.getElementById('app');
+const S = {
+  route: '#/dashboard',
+  games: [],
+  memberQuery: '',
+  memberPage: 1,
+  memberStatus: '',
+  settleStatus: '',
+  histQuery: '',
+  histGame: '',
+  histPage: 1,
+  logPage: 1,
+  balanceCache: new Map(),
+  pending: 0,
+};
+
+const NAV = [
+  { group: '운영', items: [
+    ['#/dashboard', '대시보드', icons.trend],
+    ['#/members', '회원 관리', icons.users],
+    ['#/settlements', '정산 신청', icons.chip],
+    ['#/history', '게임 기록', icons.history],
+  ] },
+  { group: '카지노', items: [
+    ['#/games', '게임 설정', icons.cards],
+    ['#/notices', '공지사항', icons.bell],
+  ] },
+  { group: '시스템', items: [
+    ['#/settings', '사이트 설정', icons.settings],
+    ['#/logs', '관리자 로그', icons.doc],
+  ] },
+];
+
+const TITLES = {
+  '#/dashboard': ['운영 대시보드', '실시간 운영 현황'],
+  '#/members': ['회원 관리', '회원 조회 · 칩 지급/회수 · 이용 정지'],
+  '#/settlements': ['정산 신청 관리', '가상 칩 정산 신청 승인 · 거절 · 완료'],
+  '#/history': ['전체 게임 기록', '모든 참가자의 베팅 · 결과 · 지급'],
+  '#/games': ['게임 설정', '게임 활성화 · 최소/최대 베팅 한도'],
+  '#/notices': ['공지사항 관리', '참가자 사이트에 노출되는 공지'],
+  '#/settings': ['사이트 설정', '가입 칩 · 정산 한도 · 점검 모드'],
+  '#/logs': ['관리자 활동 로그', '지급 · 회수 · 정산 · 설정 변경 이력'],
+};
+
+const ACTION = {
+  admin_grant: ['칩 지급', 'green'], admin_revoke: ['칩 회수', 'red'],
+  user_status: ['회원 상태', 'blue'], user_role: ['권한 변경', 'blue'],
+  settlement_approve: ['정산 승인', 'gold'], settlement_reject: ['정산 거절', 'red'],
+  settlement_complete: ['정산 완료', 'green'],
+  announcement_create: ['공지 작성', 'gold'], announcement_update: ['공지 수정', 'gold'],
+  announcement_delete: ['공지 삭제', 'red'],
+  setting_update: ['설정 변경', 'blue'], game_update: ['게임 설정', 'blue'],
+};
+
+const view = () => document.getElementById('view');
+
+/* ================= 세션 ================= */
+function guard() {
+  if (!adminSession.token) { renderLogin(); return false; }
+  return true;
+}
+
+function onAuthLost(msg = '관리자 인증이 만료되었습니다. 다시 로그인해 주세요.') {
+  adminSession.clear();
+  toast(msg, { type: 'err' });
+  renderLogin();
+}
+
+function handleError(e) {
+  if (e instanceof AdminApiError && e.isAuth) { onAuthLost(); return true; }
+  toast(e.message, { type: 'err' });
+  return false;
+}
+
+/* ================= 로그인 ================= */
+function renderLogin(message = '') {
+  document.title = '관리자 로그인 · EVO CASINO';
+  app.innerHTML = `<div class="admin-login">
+    <div class="login-card">
+      <span class="badge-top">${icons.shield} ADMIN CONSOLE</span>
+      <h1>EVO CASINO 운영자</h1>
+      <p class="sub">관리자 전용 콘솔입니다. 참가자 계정으로는 로그인할 수 없습니다.</p>
+      <form data-login novalidate>
+        <div class="field">
+          <label for="ad-id">관리자 아이디</label>
+          <input class="input" id="ad-id" name="username" autocomplete="username" placeholder="관리자 아이디">
+        </div>
+        <div class="field">
+          <label for="ad-pw">비밀번호</label>
+          <input class="input" id="ad-pw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호">
+        </div>
+        <div class="field-err" data-err>${esc(message)}</div>
+        <button class="btn btn--gold btn--block btn--lg" type="submit">콘솔 접속</button>
+      </form>
+      <div class="note">${icons.info}<span>관리자 세션은 이 브라우저 탭에만 보관되며(sessionStorage), 참가자 사이트의 로그인 정보와 완전히 분리되어 있습니다.</span></div>
+      <div class="note" style="margin-top:10px">${icons.arrowLeft}<span><a href="../index.html" style="color:var(--gold-2)">참가자 사이트로 이동</a></span></div>
+    </div>
+  </div>`;
+
+  const form = app.querySelector('[data-login]');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button[type=submit]');
+    const err = form.querySelector('[data-err]');
+    const username = form.username.value.trim();
+    const password = form.password.value;
+    if (!username || !password) { err.textContent = '아이디와 비밀번호를 입력해 주세요.'; return; }
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 확인 중';
+    err.textContent = '';
+    try {
+      const res = await adminApi.login(username, password);
+      adminSession.set({ admin_token: res.admin_token, admin: res.admin, issued_at: Date.now() });
+      toast(`${res.admin?.username || username} 관리자로 접속했습니다.`, { type: 'ok' });
+      await bootShell();
+    } catch (ex) {
+      err.textContent = ex.message;
+      btn.disabled = false; btn.textContent = '콘솔 접속';
+    }
+  });
+}
+
+/* ================= 셸 ================= */
+function shell() {
+  return `<div class="admin">
+    <aside class="side" data-side>
+      <div class="side-brand">
+        <span class="brand__mark"><span>E</span></span>
+        <span class="t"><b>EVO ADMIN</b><span>CONTROL ROOM</span></span>
+      </div>
+      ${NAV.map((g) => `<div class="side-section">${g.group}</div>
+        <nav class="side-nav" aria-label="${g.group}">
+          ${g.items.map(([href, label, ico]) => `<a href="${href}" data-nav="${href}">${ico}${label}${href === '#/settlements' ? `<span class="n" data-pending-badge hidden>0</span>` : ''}</a>`).join('')}
+        </nav>`).join('')}
+      <div class="side-foot">
+        <div class="side-user">
+          <span class="a">${esc((adminSession.admin?.username || 'A').slice(0, 1).toUpperCase())}</span>
+          <div class="grow"><b>${esc(adminSession.admin?.username || 'admin')}</b><span>SUPER ADMIN</span></div>
+        </div>
+        <div class="side-actions">
+          <a href="../index.html" target="_blank" rel="noopener">사이트</a>
+          <button data-logout>로그아웃</button>
+        </div>
+      </div>
+    </aside>
+    <div class="main">
+      <header class="admin-bar">
+        <button class="icon-btn menu-btn" data-menu aria-label="메뉴">${icons.home}</button>
+        <div><h1 data-title>대시보드</h1><div class="sub" data-sub></div></div>
+        <div class="right">
+          <span class="clock" data-clock></span>
+          <button class="btn btn--sm btn--ghost" data-refresh>${icons.refresh} 새로고침</button>
+        </div>
+      </header>
+      <div class="content" id="view"></div>
+    </div>
+  </div>`;
+}
+
+function bindShell() {
+  app.querySelector('[data-logout]').addEventListener('click', () => {
+    adminSession.clear();
+    toast('관리자 세션을 종료했습니다.', { type: 'ok' });
+    location.hash = '';
+    renderLogin();
+  });
+  app.querySelector('[data-menu]')?.addEventListener('click', () => app.querySelector('[data-side]').classList.toggle('open'));
+  app.querySelectorAll('[data-nav]').forEach((a) => a.addEventListener('click', () => {
+    app.querySelector('[data-side]').classList.remove('open');
+  }));
+  app.querySelector('[data-refresh]').addEventListener('click', () => render(S.route));
+  const clock = app.querySelector('[data-clock]');
+  const tick = () => {
+    const d = new Date();
+    clock.textContent = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  tick();
+  clearInterval(window.__evoClock);
+  window.__evoClock = setInterval(tick, 20000);
+}
+
+function setBar(route) {
+  const [title, sub] = TITLES[route] || ['관리자', ''];
+  document.title = `${title} · EVO CASINO 관리자`;
+  app.querySelector('[data-title]').textContent = title;
+  app.querySelector('[data-sub]').textContent = sub;
+  app.querySelectorAll('[data-nav]').forEach((a) => {
+    if (a.dataset.nav === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+}
+
+async function bootShell() {
+  app.innerHTML = shell();
+  bindShell();
+  if (!S.games.length) {
+    try { S.games = (await adminApi.games()).games || []; } catch { /* noop */ }
+  }
+  refreshPending();
+  render(location.hash || '#/dashboard');
+}
+
+async function refreshPending() {
+  try {
+    const d = await adminApi.dashboard();
+    S.pending = (d.stats?.pending_requests || 0) + (d.stats?.approved_requests || 0);
+    const badge = app.querySelector('[data-pending-badge]');
+    if (badge) {
+      badge.textContent = String(S.pending);
+      badge.hidden = S.pending === 0;
+    }
+    S.lastStats = d.stats;
+  } catch (e) { if (e instanceof AdminApiError && e.isAuth) onAuthLost(); }
+}
+
+/* ================= 라우터 ================= */
+const ROUTES = {
+  '#/dashboard': viewDashboard,
+  '#/members': viewMembers,
+  '#/settlements': viewSettlements,
+  '#/history': viewHistory,
+  '#/games': viewGames,
+  '#/notices': viewNotices,
+  '#/settings': viewSettings,
+  '#/logs': viewLogs,
+};
+
+async function render(route) {
+  if (!guard()) return;
+  if (!app.querySelector('.admin')) { app.innerHTML = shell(); bindShell(); }
+  const hash = route || '#/dashboard';
+  if (hash === '#/login' || hash === '' ) { location.hash = '#/dashboard'; return; }
+  S.route = hash;
+  const fn = ROUTES[hash] || viewDashboard;
+  setBar(hash in ROUTES ? hash : '#/dashboard');
+  try { await fn(); } catch (e) { handleError(e); }
+}
+
+function loading(rows = 4) {
+  return `<div class="panel"><div class="panel-bd">
+    <div class="col" style="gap:10px">${Array.from({ length: rows }, () => '<div class="skeleton" style="height:42px"></div>').join('')}</div>
+  </div></div>`;
+}
+
+/* ================= 대시보드 ================= */
+async function viewDashboard() {
+  view().innerHTML = loading(6);
+  const [d, logs] = await Promise.all([adminApi.dashboard(), adminApi.logs(1, 6)]);
+  const s = d.stats || {};
+  const maxWager = Math.max(1, ...(s.top_games || []).map((g) => Number(g.wagered) || 0));
+  S.pending = (s.pending_requests || 0) + (s.approved_requests || 0);
+  const badge = app.querySelector('[data-pending-badge]');
+  if (badge) { badge.textContent = String(S.pending); badge.hidden = S.pending === 0; }
+
+  view().innerHTML = `
+    <div class="stat-cards">
+      ${statCard('전체 회원', fmt(s.players), `가입 오늘 ${fmt(s.players_today)} · 7일 ${fmt(s.new_players_7d)}`)}
+      ${statCard('활성 회원', fmt(s.active_players), '정상 이용 중', 'green')}
+      ${statCard('정지 회원', fmt(s.suspended_players), '이용 제한', s.suspended_players ? 'red' : '')}
+      ${statCard('전체 보유 칩', fmt(s.total_balance), '참가자 지갑 합계', 'gold')}
+      ${statCard('총 지급 칩', fmt(s.total_granted), '가입·관리자 지급 누적', 'gold')}
+      ${statCard('오늘 게임', fmt(s.bets_today), `베팅 ${fmt(s.wagered_today)} · 지급 ${fmt(s.payout_today)}`, 'blue')}
+    </div>
+
+    <div class="dash-grid">
+      <div class="dash-col">
+        <div class="panel">
+          <div class="panel-hd"><h2>${icons.trend} 인기 게임 (누적 베팅)</h2><span class="hint">상위 ${Math.min(5, (s.top_games || []).length)}개</span></div>
+          <div class="panel-bd">
+            ${(s.top_games || []).length ? `<div class="chart">${s.top_games.map((g) => `
+              <div class="chart-row">
+                <span class="nm">${esc(g.game_name)}</span>
+                <span class="chart-bar"><i style="width:${Math.max(3, Math.round((Number(g.wagered) / maxWager) * 100))}%"></i></span>
+                <span class="v">${fmt(g.wagered)}</span>
+              </div>`).join('')}</div>` : emptyState({ title: '아직 게임 기록이 없습니다', icon: 'cards' })}
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-hd"><h2>${icons.users} 최근 가입 회원</h2><button class="btn btn--sm btn--ghost" data-go="#/members">전체 보기</button></div>
+          <div class="panel-bd flush">
+            ${(s.recent_signups || []).length ? `<div class="table-wrap"><table class="tbl"><tbody>
+              ${s.recent_signups.map((u) => `<tr class="clickable" data-user="${esc(u.id)}">
+                <td><div class="who"><span class="a" style="background:#6B7280">${esc((u.nickname || u.username || '?').slice(0, 1))}</span><div><b>${esc(u.nickname || '—')}</b><span>@${esc(u.username)}</span></div></div></td>
+                <td class="right muted">${timeAgo(u.created_at)}</td>
+              </tr>`).join('')}
+            </tbody></table></div>` : `<div class="panel-bd">${emptyState({ title: '가입한 회원이 없습니다', icon: 'users' })}</div>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-col">
+        <div class="panel">
+          <div class="panel-hd"><h2>${icons.chip} 정산 현황</h2><button class="btn btn--sm btn--ghost" data-go="#/settlements">관리</button></div>
+          <div class="panel-bd">
+            <div class="detail-grid" style="grid-template-columns:1fr 1fr;margin-top:0">
+              <div><span>처리 대기</span><b style="color:#FCD34D">${fmt(s.pending_requests)}</b></div>
+              <div><span>승인 대기</span><b style="color:#93C5FD">${fmt(s.approved_requests)}</b></div>
+              <div><span>오늘 신청</span><b>${fmt(s.settlements_today)}</b></div>
+              <div><span>보류 칩</span><b>${fmt(s.pending_chips)}</b></div>
+            </div>
+            <div class="hint mt-12">승인된 신청은 실제 정산 처리 후 ‘완료’로 마감해 주세요.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-hd"><h2>${icons.clock} 최근 관리자 활동</h2><button class="btn btn--sm btn--ghost" data-go="#/logs">로그</button></div>
+          <div class="panel-bd">
+            ${(logs.rows || []).length ? `<div class="list-simple">
+              ${logs.rows.map((l) => {
+                const [label, tone] = ACTION[l.action_type] || [l.action_type, ''];
+                return `<div><span class="badge badge--${tone}">${esc(label)}</span><span class="grow">${esc(l.target_username || l.admin_username || '—')}</span><span class="dim">${timeAgo(l.created_at)}</span></div>`;
+              }).join('')}
+            </div>` : emptyState({ title: '활동 기록이 없습니다', icon: 'doc' })}
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  view().querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { location.hash = b.dataset.go; }));
+  view().querySelectorAll('[data-user]').forEach((tr) => tr.addEventListener('click', () => openMember(tr.dataset.user)));
+}
+
+function statCard(label, value, sub, tone = '') {
+  return `<div class="stat-card ${tone}"><div class="lbl">${esc(label)}</div><div class="val">${value}</div><div class="sub">${esc(sub)}</div></div>`;
+}
+
+/* ================= 회원 관리 ================= */
+async function viewMembers() {
+  view().innerHTML = `
+    <div class="admin-page-hd">
+      <div><h1>회원 관리</h1><p>아이디·닉네임으로 검색하고, 상세에서 칩 지급/회수·이용 정지를 처리합니다.</p></div>
+    </div>
+    <div class="toolbar">
+      <div class="searchbox">${icons.search}<input class="input" data-q placeholder="아이디 또는 닉네임 검색" value="${esc(S.memberQuery)}"></div>
+      <select class="select" data-status style="width:150px">
+        <option value="">전체 상태</option>
+        <option value="active">활성</option>
+        <option value="suspended">정지</option>
+      </select>
+      <button class="btn btn--gold" data-search>검색</button>
+      <span class="spacer"></span>
+      <span class="hint" data-total></span>
+    </div>
+    <div class="tbl-wrap" data-table>${loading(5)}</div>
+    <div class="pager" data-pager hidden></div>`;
+
+  const q = view().querySelector('[data-q]');
+  const st = view().querySelector('[data-status]');
+  st.value = S.memberStatus;
+  view().querySelector('[data-q]').addEventListener('input', (e) => { S.memberQuery = e.target.value; });
+  view().querySelector('[data-search]').addEventListener('click', () => { S.memberPage = 1; loadMembers(); });
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { S.memberPage = 1; loadMembers(); } });
+  st.addEventListener('change', () => { S.memberStatus = st.value; S.memberPage = 1; loadMembers(); });
+  loadMembers();
+}
+
+async function loadMembers() {
+  const host = view().querySelector('[data-table]');
+  const pager = view().querySelector('[data-pager]');
+  host.innerHTML = loading(5);
+  try {
+    const res = await adminApi.users(S.memberQuery, S.memberPage, 30);
+    let rows = res.rows || [];
+    if (S.memberStatus) rows = rows.filter((r) => r.status === S.memberStatus);
+    view().querySelector('[data-total]').textContent = `총 ${fmt(res.total)}명`;
+    host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
+      <thead><tr><th>회원</th><th class="t-right">보유 칩</th><th class="t-right">보류</th><th>상태</th><th>가입일</th><th>최근 로그인</th><th class="t-right">관리</th></tr></thead>
+      <tbody>${rows.map((u) => `<tr class="clickable" data-user="${esc(u.id)}">
+        <td data-label="회원"><div class="who"><span class="a" style="background:${esc(u.avatar_color || '#6B7280')}">${esc((u.nickname || u.username || '?').slice(0, 1))}</span>
+          <div><b>${esc(u.nickname || '—')}</b><span>@${esc(u.username)}${u.role === 'admin' ? ' · ADMIN' : ''}</span></div></div></td>
+        <td data-label="보유 칩" class="t-right money">${fmt(u.balance)}</td>
+        <td data-label="보류" class="t-right money dim">${fmt(u.pending_settlement)}</td>
+        <td data-label="상태">${u.status === 'active' ? '<span class="badge badge--green">활성</span>' : '<span class="badge badge--red">정지</span>'}</td>
+        <td data-label="가입일" class="muted">${dt(u.created_at)}</td>
+        <td data-label="최근 로그인" class="muted">${u.last_login_at ? timeAgo(u.last_login_at) : '—'}</td>
+        <td data-label="관리" class="t-right"><button class="btn btn--sm btn--ghost" data-detail="${esc(u.id)}">상세</button></td>
+      </tr>`).join('')}</tbody></table></div>`
+      : emptyState({ title: '조건에 맞는 회원이 없습니다', desc: '검색어를 바꾸거나 상태 필터를 해제해 보세요.', icon: 'users' });
+
+    host.querySelectorAll('[data-user]').forEach((tr) => tr.addEventListener('click', (e) => {
+      if (e.target.closest('[data-detail]')) return;
+      openMember(tr.dataset.user);
+    }));
+    host.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openMember(b.dataset.detail); }));
+
+    pager.hidden = res.total <= 30;
+    pager.innerHTML = `<span>${S.memberPage} 페이지 · 총 ${fmt(res.total)}명</span>
+      <div class="btns"><button class="btn btn--sm btn--ghost" data-prev ${S.memberPage <= 1 ? 'disabled' : ''}>이전</button>
+      <button class="btn btn--sm btn--ghost" data-next ${S.memberPage * 30 >= res.total ? 'disabled' : ''}>다음</button></div>`;
+    pager.querySelector('[data-prev]')?.addEventListener('click', () => { S.memberPage = Math.max(1, S.memberPage - 1); loadMembers(); });
+    pager.querySelector('[data-next]')?.addEventListener('click', () => { S.memberPage += 1; loadMembers(); });
+  } catch (e) {
+    host.innerHTML = emptyState({ title: '회원 목록을 불러오지 못했습니다', desc: e.message, icon: 'users' });
+  }
+}
+
+async function openMember(id) {
+  const m = openModal({ title: '회원 상세', size: '860px', body: `<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>`, footer: `<button class="btn btn--ghost" data-close2>닫기</button>` });
+  m.el.querySelector('[data-close2]').addEventListener('click', m.close);
+  try {
+    const d = await adminApi.user(id);
+    renderMemberModal(m, d);
+  } catch (e) {
+    handleError(e);
+    m.modal.querySelector('.modal-bd').innerHTML = emptyState({ title: '회원 정보를 불러오지 못했습니다', desc: e.message });
+  }
+}
+
+function renderMemberModal(m, d) {
+  const u = d.user; const p = d.profile || {}; const w = d.wallet || {};
+  S.balanceCache.set(u.id, Number(w.balance || 0));
+  const history = d.history || []; const txs = d.transactions || []; const sets = d.settlements || [];
+  const tabs = [['요약', 'sum'], [`게임 기록 ${history.length}`, 'hist'], [`원장 ${txs.length}`, 'tx'], [`정산 ${sets.length}`, 'set']];
+
+  m.modal.querySelector('.modal-hd h2').textContent = `${p.nickname || u.username} · 회원 상세`;
+  const bd = m.modal.querySelector('.modal-bd');
+  bd.innerHTML = `
+    <div class="detail-head">
+      <span class="a" style="background:${esc(p.avatar_color || '#6B7280')}">${esc((p.nickname || u.username).slice(0, 1))}</span>
+      <div class="grow">
+        <div style="font-size:17px;font-weight:800">${esc(p.nickname || '—')}</div>
+        <div class="hint">@${esc(u.username)} · ${u.role === 'admin' ? '관리자' : '참가자'} · 가입 ${dt(u.created_at)}</div>
+      </div>
+      ${u.status === 'active' ? '<span class="badge badge--green">활성</span>' : '<span class="badge badge--red">정지</span>'}
+      <span class="badge ${u.locked_until && new Date(u.locked_until) > new Date() ? 'badge--amber' : 'badge--mute'}">${u.locked_until && new Date(u.locked_until) > new Date() ? '로그인 잠금' : `실패 ${u.failed_attempts}회`}</span>
+    </div>
+    <div class="detail-grid">
+      <div><span>보유 칩</span><b class="gold">${fmt(w.balance)}</b></div>
+      <div><span>정산 보류</span><b>${fmt(w.pending_settlement)}</b></div>
+      <div><span>총 지급</span><b>${fmt(w.total_granted)}</b></div>
+      <div><span>총 베팅 / 획득</span><b style="font-size:13px">${fmt(w.total_wagered)} / ${fmt(w.total_won)}</b></div>
+    </div>
+    <div class="tabs" role="tablist">${tabs.map(([label, key], i) => `<button role="tab" data-tab="${key}" aria-selected="${i === 0}">${label}</button>`).join('')}</div>
+    <div class="tab-body" data-tabbody></div>`;
+
+  const footer = m.modal.querySelector('.modal-ft');
+  footer.innerHTML = `
+    <button class="btn btn--ghost" data-close3>닫기</button>
+    <button class="btn ${u.status === 'active' ? 'btn--danger' : 'btn--green'}" data-status>${u.status === 'active' ? '이용 정지' : '정지 해제'}</button>
+    <button class="btn btn--ghost" data-revoke>${icons.minus} 칩 회수</button>
+    <button class="btn btn--gold" data-grant>${icons.plus} 칩 지급</button>`;
+  footer.querySelector('[data-close3]').addEventListener('click', m.close);
+
+  const body = bd.querySelector('[data-tabbody]');
+  const paint = (tab) => {
+    bd.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    if (tab === 'sum') {
+      body.innerHTML = `<div class="list-simple">
+        ${history.slice(0, 5).map((h) => `<div><span class="badge badge--${outcomeKind(h.payout_amount, h.bet_amount) === 'win' ? 'green' : outcomeKind(h.payout_amount, h.bet_amount) === 'lose' ? 'red' : 'amber'}">${esc(h.game_name)}</span>
+          <span class="grow">${esc(describeResult(h.slug, h.result_summary))}</span>
+          <span class="dim">${fmt(h.net_delta)}</span></div>`).join('') || '<div class="hint">게임 기록 없음</div>'}
+        </div>
+        <div class="hint" style="margin-top:14px">최근 원장</div>
+        <div class="list-simple">${txs.slice(0, 5).map((t) => `<div><span class="grow">${esc(TX_LABEL[t.type] || t.type)}</span><span class="dim">${fmt(t.amount)} → ${fmt(t.balance_after)}</span></div>`).join('') || '<div class="hint">원장 없음</div>'}</div>`;
+    } else if (tab === 'hist') {
+      body.innerHTML = history.length ? `<table class="tbl"><thead><tr><th>게임</th><th>결과</th><th class="t-right">베팅</th><th class="t-right">지급</th><th class="t-right">순손익</th><th class="t-right">시간</th></tr></thead><tbody>
+        ${history.map((h) => `<tr><td>${esc(h.game_name)}</td><td class="muted">${esc(describeResult(h.slug, h.result_summary))}</td>
+          <td class="t-right money">${fmt(h.bet_amount)}</td><td class="t-right money">${fmt(h.payout_amount)}</td>
+          <td class="t-right money ${h.net_delta > 0 ? 'pos' : h.net_delta < 0 ? 'neg' : ''}">${h.net_delta > 0 ? '+' : ''}${fmt(h.net_delta)}</td>
+          <td class="t-right muted">${dt(h.played_at)}</td></tr>`).join('')}</tbody></table>` : emptyState({ title: '게임 기록이 없습니다', icon: 'history' });
+    } else if (tab === 'tx') {
+      body.innerHTML = txs.length ? `<table class="tbl"><thead><tr><th>유형</th><th class="t-right">변동</th><th class="t-right">잔액</th><th>사유</th><th class="t-right">시간</th></tr></thead><tbody>
+        ${txs.map((t) => `<tr><td>${esc(TX_LABEL[t.type] || t.type)}</td>
+          <td class="t-right money ${t.amount > 0 ? 'pos' : t.amount < 0 ? 'neg' : ''}">${t.amount > 0 ? '+' : ''}${fmt(t.amount)}</td>
+          <td class="t-right money dim">${fmt(t.balance_after)}</td>
+          <td class="muted">${esc(t.reason || '—')}</td><td class="t-right muted">${dt(t.created_at)}</td></tr>`).join('')}</tbody></table>` : emptyState({ title: '원장 기록이 없습니다', icon: 'wallet' });
+    } else {
+      body.innerHTML = sets.length ? `<table class="tbl"><thead><tr><th>신청 번호</th><th class="t-right">수량</th><th>상태</th><th class="t-right">신청일</th></tr></thead><tbody>
+        ${sets.map((s) => `<tr><td class="num" style="font-size:12px">${esc(s.request_no)}</td><td class="t-right money">${fmt(s.amount)}</td>
+          <td>${statusBadge(s.status)}</td><td class="t-right muted">${dt(s.created_at)}</td></tr>`).join('')}</tbody></table>` : emptyState({ title: '정산 신청이 없습니다', icon: 'chip' });
+    }
+  };
+  bd.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => paint(b.dataset.tab)));
+  paint('sum');
+
+  footer.querySelector('[data-grant]').addEventListener('click', () => { m.close(); openChips(u, d, 'grant'); });
+  footer.querySelector('[data-revoke]').addEventListener('click', () => { m.close(); openChips(u, d, 'revoke'); });
+  footer.querySelector('[data-status]').addEventListener('click', async () => {
+    const next = u.status === 'active' ? 'suspended' : 'active';
+    const ok = await confirmModal({
+      title: next === 'suspended' ? '이용 정지' : '정지 해제',
+      message: `<b>${esc(p.nickname || u.username)}</b> 회원을 ${next === 'suspended' ? '정지' : '정지 해제'}하시겠습니까?`,
+      detail: next === 'suspended' ? '정지된 회원은 로그인과 게임 플레이가 차단됩니다.' : '다시 로그인하고 게임을 플레이할 수 있습니다.',
+      confirmLabel: next === 'suspended' ? '정지' : '해제',
+      tone: next === 'suspended' ? 'danger' : 'green',
+    });
+    if (!ok) return;
+    try {
+      await adminApi.userStatus(u.id, next);
+      toast(`${p.nickname || u.username} 회원을 ${next === 'suspended' ? '정지' : '해제'}했습니다.`, { type: 'ok' });
+      m.close();
+      if (S.route === '#/members') loadMembers();
+    } catch (e) { handleError(e); }
+  });
+}
+
+/* ================= 칩 지급/회수 ================= */
+function openChips(user, detail, mode) {
+  const isGrant = mode === 'grant';
+  const w = detail.wallet || {};
+  const bal = Number(S.balanceCache.get(user.id) ?? w.balance ?? 0);
+  const max = isGrant ? 100000000 : Math.max(0, bal);
+  const preset = isGrant ? [10000, 50000, 100000, 500000] : [10000, 50000, 100000].filter((v) => v <= bal);
+  const m = openModal({
+    title: isGrant ? '가상 칩 지급' : '가상 칩 회수',
+    body: `
+      <div class="col" style="gap:14px">
+        <div class="bp-result" style="padding:13px 15px;display:flex;justify-content:space-between">
+          <span class="muted">${esc(user.nickname || user.username)} · 현재 잔액</span><b class="num">${fmt(bal)}</b>
+        </div>
+        <div class="field">
+          <label for="ch-amt">${isGrant ? '지급' : '회수'} 수량</label>
+          <input class="input num" id="ch-amt" inputmode="numeric" placeholder="예: 50000" value="${preset[0] || ''}">
+          <span class="hint">${isGrant ? '한 번에 최대 100,000,000 칩' : `보유 잔액(${fmt(bal)})까지 회수할 수 있습니다`}</span>
+        </div>
+        <div class="amount-quick">
+          ${preset.map((v) => `<button class="btn btn--ghost btn--sm" data-amt="${v}">${fmt(v)}</button>`).join('')}
+        </div>
+        <div class="field">
+          <label for="ch-why">사유</label>
+          <input class="input" id="ch-why" maxlength="120" placeholder="${isGrant ? '예: 이벤트 보상 지급' : '예: 잘못 지급된 칩 회수'}">
+        </div>
+        <div class="field-err" data-err></div>
+      </div>`,
+    footer: `<button class="btn btn--ghost" data-cancel>취소</button>
+      <button class="btn ${isGrant ? 'btn--gold' : 'btn--danger'}" data-ok>${isGrant ? '지급 실행' : '회수 실행'}</button>`,
+  });
+  const input = m.el.querySelector('#ch-amt');
+  const reason = m.el.querySelector('#ch-why');
+  const err = m.el.querySelector('[data-err]');
+  m.el.querySelectorAll('[data-amt]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.amt; }));
+  m.el.querySelector('[data-cancel]').addEventListener('click', m.close);
+  m.el.querySelector('[data-ok]').addEventListener('click', async () => {
+    const amount = Number(String(input.value).replace(/[^\d]/g, ''));
+    if (!amount) { err.textContent = '수량을 입력해 주세요.'; return; }
+    if (isGrant && amount > max) { err.textContent = '1회 지급 한도를 넘었습니다.'; return; }
+    if (!isGrant && amount > bal) { err.textContent = '회수할 잔액이 부족합니다.'; return; }
+    const ok = await confirmModal({
+      title: isGrant ? '칩 지급 확인' : '칩 회수 확인',
+      message: `<b>${esc(user.nickname || user.username)}</b> 회원의 칩을 <b>${fmt(amount)}</b> ${isGrant ? '지급' : '회수'}합니다.`,
+      detail: `<div class="row-between"><span class="muted">현재 잔액</span><b class="num">${fmt(bal)}</b></div>
+        <div class="row-between" style="margin-top:6px"><span class="muted">처리 후 잔액</span><b class="num gold">${fmt(isGrant ? bal + amount : bal - amount)}</b></div>
+        ${reason.value ? `<div class="hint" style="margin-top:8px">사유: ${esc(reason.value)}</div>` : ''}`,
+      confirmLabel: isGrant ? '지급' : '회수',
+      tone: isGrant ? 'gold' : 'danger',
+    });
+    if (!ok) return;
+    const btn = m.el.querySelector('[data-ok]');
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 처리 중';
+    try {
+      const res = await adminApi.chips({
+        user_id: user.id,
+        amount: isGrant ? amount : -amount,
+        reason: reason.value.trim(),
+        idempotency_key: randKey('adm-chip'),
+      });
+      S.balanceCache.set(user.id, Number(res.balance));
+      m.close();
+      toast(`${fmt(Math.abs(res.amount))} 칩을 ${isGrant ? '지급' : '회수'}했습니다. 잔액 ${fmt(res.balance)}${res.duplicate ? ' (중복 요청 무시)' : ''}`, { type: 'ok', timeout: 5200 });
+      if (S.route === '#/members') loadMembers();
+      if (S.route === '#/dashboard') viewDashboard();
+    } catch (e) {
+      err.textContent = e.message;
+      btn.disabled = false; btn.textContent = isGrant ? '지급 실행' : '회수 실행';
+      if (e instanceof AdminApiError && e.isAuth) onAuthLost();
+    }
+  });
+}
+
+/* ================= 정산 ================= */
+async function viewSettlements() {
+  view().innerHTML = `
+    <div class="admin-page-hd">
+      <div><h1>정산 신청 관리</h1><p>승인하면 참가자의 보류 칩이 정산 대기로, 거절하면 잔액으로 복구됩니다.</p></div>
+      <button class="btn btn--ghost" data-reload>${icons.refresh} 새로고침</button>
+    </div>
+    <div class="toolbar">
+      <div class="segmented" data-filters>
+        ${[['', '전체'], ['pending', '대기'], ['approved', '승인'], ['completed', '완료'], ['rejected', '거절']].map(([k, l]) => `<button data-status="${k}" aria-pressed="${S.settleStatus === k}">${l}</button>`).join('')}
+      </div>
+      <span class="spacer"></span>
+      <div class="row" data-sums style="gap:16px"></div>
+    </div>
+    <div class="tbl-wrap" data-table>${loading(5)}</div>
+    <div class="pager" data-pager hidden></div>`;
+
+  view().querySelector('[data-reload]').addEventListener('click', () => viewSettlements());
+  view().querySelectorAll('[data-filters] [data-status]').forEach((b) => b.addEventListener('click', () => {
+    S.settleStatus = b.dataset.status;
+    view().querySelectorAll('[data-filters] [data-status]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    loadSettlements(1);
+  }));
+  loadSettlements(1);
+}
+
+let settlePage = 1;
+async function loadSettlements(page = settlePage) {
+  settlePage = page;
+  const host = view().querySelector('[data-table]');
+  const pager = view().querySelector('[data-pager]');
+  const sums = view().querySelector('[data-sums]');
+  host.innerHTML = loading(5);
+  try {
+    const res = await adminApi.settlements(S.settleStatus, page, 30);
+    const rows = res.rows || [];
+    if (sums) sums.innerHTML = `<span class="pill">대기 합계 <b class="num gold">${fmt(res.sums?.pending)}</b></span><span class="pill">승인 합계 <b class="num">${fmt(res.sums?.approved)}</b></span>`;
+
+    host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
+      <thead><tr><th>신청 번호</th><th>회원</th><th class="t-right">수량</th><th class="t-right">현재 잔액</th><th>상태</th><th>신청 시간</th><th class="t-right">처리</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr data-req="${esc(r.id)}">
+        <td data-label="신청 번호"><b class="num" style="font-size:12px">${esc(r.request_no)}</b><div class="hint">${r.processed_at ? `처리 ${dt(r.processed_at)}` : '미처리'}${r.admin_note ? ` · ${esc(r.admin_note)}` : ''}</div></td>
+        <td data-label="회원"><div class="who"><span class="a" style="background:#6B7280">${esc((r.nickname || r.username || '?').slice(0, 1))}</span><div><b>${esc(r.nickname || '—')}</b><span>@${esc(r.username)}</span></div></div></td>
+        <td data-label="수량" class="t-right money gold">${fmt(r.amount)}</td>
+        <td data-label="현재 잔액" class="t-right money dim" data-bal="${esc(r.user_id)}">…</td>
+        <td data-label="상태">${statusBadge(r.status)}</td>
+        <td data-label="신청 시간" class="muted">${dt(r.created_at)}</td>
+        <td data-label="처리" class="t-right"><div class="row" style="justify-content:flex-end;gap:6px">
+          ${r.status === 'pending' ? `<button class="btn btn--sm btn--green" data-act="approve">승인</button><button class="btn btn--sm btn--danger" data-act="reject">거절</button>` : ''}
+          ${r.status === 'approved' ? `<button class="btn btn--sm btn--gold" data-act="complete">완료</button><button class="btn btn--sm btn--danger" data-act="reject">거절</button>` : ''}
+          ${r.status === 'completed' || r.status === 'rejected' ? '<span class="hint">처리 완료</span>' : ''}
+        </div></td>
+      </tr>`).join('')}</tbody></table></div>`
+      : emptyState({ title: '해당 상태의 정산 신청이 없습니다', desc: '참가자가 정산을 신청하면 이곳에서 처리할 수 있습니다.', icon: 'chip' });
+
+    pager.hidden = res.total <= 30;
+    pager.innerHTML = `<span>${page} 페이지 · 총 ${fmt(res.total)}건</span>
+      <div class="btns"><button class="btn btn--sm btn--ghost" data-prev ${page <= 1 ? 'disabled' : ''}>이전</button>
+      <button class="btn btn--sm btn--ghost" data-next ${page * 30 >= res.total ? 'disabled' : ''}>다음</button></div>`;
+    pager.querySelector('[data-prev]')?.addEventListener('click', () => loadSettlements(page - 1));
+    pager.querySelector('[data-next]')?.addEventListener('click', () => loadSettlements(page + 1));
+
+    // 현재 잔액: 회원 상세에서 지연 조회(캐시)
+    const ids = [...new Set(rows.map((r) => r.user_id))];
+    ids.forEach(async (uid) => {
+      let bal = S.balanceCache.get(uid);
+      if (bal === undefined) {
+        try { const d = await adminApi.user(uid); bal = Number(d.wallet?.balance ?? 0); S.balanceCache.set(uid, bal); } catch { bal = null; }
+      }
+      host.querySelectorAll(`[data-bal="${uid}"]`).forEach((el) => { el.textContent = bal === null ? '—' : fmt(bal); });
+    });
+
+    host.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => {
+      const tr = e.target.closest('[data-req]');
+      const row = rows.find((r) => r.id === tr.dataset.req);
+      processSettlement(row, b.dataset.act);
+    }));
+  } catch (e) {
+    host.innerHTML = emptyState({ title: '정산 목록을 불러오지 못했습니다', desc: e.message, icon: 'chip' });
+  }
+}
+
+async function processSettlement(row, action) {
+  const label = { approve: '승인', reject: '거절', complete: '완료' }[action];
+  const desc = {
+    approve: '신청을 승인 상태로 바꿉니다. 칩은 계속 보류로 유지됩니다.',
+    reject: '신청을 거절하고 보류 칩을 참가자 잔액으로 복구합니다.',
+    complete: '정산을 완료 처리합니다. 보류 칩이 정산 완료로 정리됩니다.',
+  }[action];
+  const m = openModal({
+    title: `정산 신청 ${label}`,
+    body: `<div class="col" style="gap:12px">
+      <div class="bp-result" style="display:flex;justify-content:space-between"><span class="muted">신청 번호</span><b class="num" style="font-size:12px">${esc(row.request_no)}</b></div>
+      <div class="bp-result" style="display:flex;justify-content:space-between"><span class="muted">회원</span><b>${esc(row.nickname || row.username)} <span class="dim">@${esc(row.username)}</span></b></div>
+      <div class="bp-result" style="display:flex;justify-content:space-between"><span class="muted">수량</span><b class="num gold">${fmt(row.amount)}</b></div>
+      <p class="hint">${desc}</p>
+      <div class="field"><label for="pn">처리 메모 (선택)</label><input class="input" id="pn" maxlength="200" placeholder="예: 계좌 확인 완료"></div>
+    </div>`,
+    footer: `<button class="btn btn--ghost" data-cancel>취소</button>
+      <button class="btn ${action === 'reject' ? 'btn--danger' : 'btn--gold'}" data-ok>${label} 처리</button>`,
+  });
+  m.el.querySelector('[data-cancel]').addEventListener('click', m.close);
+  m.el.querySelector('[data-ok]').addEventListener('click', async () => {
+    const btn = m.el.querySelector('[data-ok]');
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 처리 중';
+    try {
+      const res = await adminApi.processSettlement(row.id, action, m.el.querySelector('#pn').value.trim());
+      m.close();
+      toast(`${row.request_no} 신청을 ${label}했습니다.${action === 'reject' ? ` 잔액 ${fmt(res.balance)}으로 복구` : ''}`, { type: 'ok', timeout: 5200 });
+      S.balanceCache.delete(row.user_id);
+      loadSettlements(settlePage);
+      refreshPending();
+    } catch (e) {
+      handleError(e);
+      btn.disabled = false; btn.textContent = `${label} 처리`;
+    }
+  });
+}
+
+/* ================= 전체 게임 기록 ================= */
+async function viewHistory() {
+  view().innerHTML = `
+    <div class="admin-page-hd">
+      <div><h1>전체 게임 기록</h1><p>모든 참가자의 베팅과 결과를 최신순으로 조회합니다.</p></div>
+      <span class="hint" data-sums></span>
+    </div>
+    <div class="toolbar">
+      <div class="searchbox">${icons.search}<input class="input" data-q placeholder="회원 아이디 / 닉네임" value="${esc(S.histQuery)}"></div>
+      <select class="select" data-game style="width:170px"><option value="">전체 게임</option>
+        ${S.games.map((g) => `<option value="${esc(g.slug)}" ${S.histGame === g.slug ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
+      </select>
+      <button class="btn btn--gold" data-search>조회</button>
+    </div>
+    <div class="tbl-wrap" data-table>${loading(6)}</div>
+    <div class="pager" data-pager hidden></div>`;
+
+  view().querySelector('[data-q]').addEventListener('input', (e) => { S.histQuery = e.target.value; });
+  view().querySelector('[data-game]').addEventListener('change', (e) => { S.histGame = e.target.value; });
+  view().querySelector('[data-search]').addEventListener('click', () => loadHistory(1));
+  view().querySelector('[data-q]').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadHistory(1); });
+  loadHistory(1);
+}
+
+async function loadHistory(page) {
+  const host = view().querySelector('[data-table]');
+  const pager = view().querySelector('[data-pager]');
+  host.innerHTML = loading(6);
+  try {
+    const res = await adminApi.history(S.histQuery, S.histGame, page, 50);
+    const rows = res.rows || [];
+    view().querySelector('[data-sums]').innerHTML = `총 ${fmt(res.total)}건 · 베팅 ${fmt(res.sums?.bet)} · 지급 ${fmt(res.sums?.payout)}`;
+    host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
+      <thead><tr><th>시간</th><th>회원</th><th>게임</th><th>결과</th><th class="t-right">베팅</th><th class="t-right">지급</th><th class="t-right">순손익</th><th class="t-right">잔액</th></tr></thead>
+      <tbody>${rows.map((h) => `<tr>
+        <td data-label="시간" class="muted nowrap">${dt(h.played_at)}</td>
+        <td data-label="회원"><div class="who"><div><b>${esc(h.nickname || '—')}</b><span>@${esc(h.username)}</span></div></div></td>
+        <td data-label="게임"><b style="font-size:12.5px">${esc(h.game_name)}</b></td>
+        <td data-label="결과" class="muted">${esc(describeResult(h.slug, h.result_summary))}</td>
+        <td data-label="베팅" class="t-right money">${fmt(h.bet_amount)}</td>
+        <td data-label="지급" class="t-right money">${fmt(h.payout_amount)}</td>
+        <td data-label="순손익" class="t-right money ${h.net_delta > 0 ? 'pos' : h.net_delta < 0 ? 'neg' : ''}">${h.net_delta > 0 ? '+' : ''}${fmt(h.net_delta)}</td>
+        <td data-label="잔액" class="t-right money dim">${fmt(h.balance_after)}</td>
+      </tr>`).join('')}</tbody></table></div>`
+      : emptyState({ title: '게임 기록이 없습니다', desc: '조건을 바꿔 다시 조회해 보세요.', icon: 'history' });
+    pager.hidden = res.total <= 50;
+    pager.innerHTML = `<span>${page} 페이지 · 총 ${fmt(res.total)}건</span>
+      <div class="btns"><button class="btn btn--sm btn--ghost" data-prev ${page <= 1 ? 'disabled' : ''}>이전</button>
+      <button class="btn btn--sm btn--ghost" data-next ${page * 50 >= res.total ? 'disabled' : ''}>다음</button></div>`;
+    pager.querySelector('[data-prev]')?.addEventListener('click', () => loadHistory(page - 1));
+    pager.querySelector('[data-next]')?.addEventListener('click', () => loadHistory(page + 1));
+  } catch (e) {
+    host.innerHTML = emptyState({ title: '기록을 불러오지 못했습니다', desc: e.message, icon: 'history' });
+  }
+}
+
+/* ================= 게임 설정 ================= */
+async function viewGames() {
+  view().innerHTML = loading(6);
+  const res = await adminApi.games();
+  S.games = res.games || [];
+  view().innerHTML = `
+    <div class="admin-page-hd">
+      <div><h1>게임 설정</h1><p>게임을 활성화/비활성화하고 최소·최대 베팅 한도를 조정합니다.</p></div>
+      <span class="hint">총 ${S.games.length}개 · 활성 ${S.games.filter((g) => g.is_active).length}개</span>
+    </div>
+    <div class="tbl-wrap"><div class="table-wrap"><table class="tbl tbl--cards">
+      <thead><tr><th>게임</th><th>상태</th><th class="t-right">최소 베팅</th><th class="t-right">최대 베팅</th><th class="t-right">누적 라운드</th><th class="t-right">누적 베팅</th><th class="t-right">저장</th></tr></thead>
+      <tbody>${S.games.map((g) => `<tr data-game="${esc(g.id)}">
+        <td data-label="게임"><div class="who"><span class="a" style="background:${esc(g.accent_color)};color:#0B0C10">${esc(g.name.slice(0, 1))}</span>
+          <div><b>${esc(g.name)}</b><span>${esc(g.slug)} · ${esc(g.category)}</span></div></div></td>
+        <td data-label="상태"><label class="switch"><input type="checkbox" data-active ${g.is_active ? 'checked' : ''}><span class="track"></span><span class="hint" data-active-label>${g.is_active ? '활성' : '중지'}</span></label></td>
+        <td data-label="최소 베팅" class="t-right"><input class="input num" data-min value="${g.min_bet}" style="width:120px;min-height:36px;padding:0 10px;text-align:right"></td>
+        <td data-label="최대 베팅" class="t-right"><input class="input num" data-max value="${g.max_bet}" style="width:140px;min-height:36px;padding:0 10px;text-align:right"></td>
+        <td data-label="누적 라운드" class="t-right money dim">${fmt(g.rounds_total)}</td>
+        <td data-label="누적 베팅" class="t-right money dim">${fmt(g.wagered_total)}</td>
+        <td data-label="저장" class="t-right"><button class="btn btn--sm btn--gold" data-save>저장</button></td>
+      </tr>`).join('')}</tbody></table></div></div>`;
+
+  view().querySelectorAll('[data-game]').forEach((tr) => {
+    const id = tr.dataset.game;
+    const active = tr.querySelector('[data-active]');
+    const label = tr.querySelector('[data-active-label]');
+    active.addEventListener('change', () => { label.textContent = active.checked ? '활성' : '중지'; });
+    tr.querySelector('[data-save]').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const minBet = Number(String(tr.querySelector('[data-min]').value).replace(/[^\d]/g, ''));
+      const maxBet = Number(String(tr.querySelector('[data-max]').value).replace(/[^\d]/g, ''));
+      if (!minBet || !maxBet || maxBet < minBet) { toast('최대 베팅은 최소 베팅보다 커야 합니다.', { type: 'err' }); return; }
+      btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+      try {
+        await adminApi.gameUpdate({ id, is_active: active.checked, min_bet: minBet, max_bet: maxBet });
+        toast('게임 설정을 저장했습니다.', { type: 'ok' });
+        S.games = (await adminApi.games()).games || [];
+      } catch (err) { handleError(err); }
+      finally { btn.disabled = false; btn.textContent = '저장'; }
+    });
+  });
+}
+
+/* ================= 공지사항 ================= */
+async function viewNotices() {
+  view().innerHTML = `
+    <div class="admin-page-hd">
+      <div><h1>공지사항 관리</h1><p>참가자 사이트 로비와 공지 화면에 노출되는 공지입니다.</p></div>
+      <button class="btn btn--gold" data-new>${icons.plus} 새 공지 작성</button>
+    </div>
+    <div class="tbl-wrap" data-list>${loading(4)}</div>`;
+  view().querySelector('[data-new]').addEventListener('click', () => noticeModal(null));
+  loadNotices();
+}
+
+async function loadNotices() {
+  const host = view().querySelector('[data-list]');
+  try {
+    const { announcements } = await adminApi.announcements();
+    const list = announcements || [];
+    host.innerHTML = list.length ? list.map((a) => `<div class="notice-admin">
+      <div class="body">
+        <b>${a.is_pinned ? '<span class="badge badge--gold">고정</span>' : ''}${a.is_active ? '' : '<span class="badge badge--mute">비노출</span>'}${esc(a.title)}</b>
+        <p>${esc(a.content)}</p>
+        <div class="meta">${dt(a.created_at)} · ${esc(a.created_by_username || '—')}${a.updated_at !== a.created_at ? ` · 수정 ${dt(a.updated_at)}` : ''}</div>
+      </div>
+      <div class="acts">
+        <button class="btn btn--sm btn--ghost" data-edit="${esc(a.id)}">수정</button>
+        <button class="btn btn--sm btn--danger" data-del="${esc(a.id)}">삭제</button>
+      </div>
+    </div>`).join('') : emptyState({ title: '등록된 공지가 없습니다', desc: '새 공지를 작성하면 참가자 사이트에 표시됩니다.', icon: 'bell' });
+
+    host.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => noticeModal(list.find((x) => x.id === b.dataset.edit))));
+    host.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      const target = list.find((x) => x.id === b.dataset.del);
+      const ok = await confirmModal({ title: '공지 삭제', message: `<b>${esc(target.title)}</b> 공지를 삭제할까요?`, detail: '삭제한 공지는 복구할 수 없습니다.', confirmLabel: '삭제', tone: 'danger' });
+      if (!ok) return;
+      try { await adminApi.announcementDelete(target.id); toast('공지를 삭제했습니다.', { type: 'ok' }); loadNotices(); }
+      catch (e) { handleError(e); }
+    }));
+  } catch (e) {
+    host.innerHTML = emptyState({ title: '공지를 불러오지 못했습니다', desc: e.message, icon: 'bell' });
+  }
+}
+
+function noticeModal(item) {
+  const m = openModal({
+    title: item ? '공지 수정' : '새 공지 작성',
+    size: '620px',
+    body: `<div class="col" style="gap:14px">
+      <div class="field"><label for="nt-title">제목</label><input class="input" id="nt-title" maxlength="100" value="${esc(item?.title || '')}" placeholder="공지 제목"></div>
+      <div class="field"><label for="nt-body">내용</label><textarea class="textarea" id="nt-body" maxlength="4000" placeholder="공지 내용을 입력하세요">${esc(item?.content || '')}</textarea></div>
+      <div class="row" style="gap:20px">
+        <label class="switch"><input type="checkbox" id="nt-pin" ${item?.is_pinned ? 'checked' : ''}><span class="track"></span><span class="hint">상단 고정</span></label>
+        <label class="switch"><input type="checkbox" id="nt-active" ${item ? (item.is_active ? 'checked' : '') : 'checked'}><span class="track"></span><span class="hint">참가자에게 노출</span></label>
+      </div>
+      <div class="field-err" data-err></div>
+    </div>`,
+    footer: `<button class="btn btn--ghost" data-cancel>취소</button><button class="btn btn--gold" data-ok>${item ? '수정 저장' : '공지 등록'}</button>`,
+  });
+  m.el.querySelector('[data-cancel]').addEventListener('click', m.close);
+  m.el.querySelector('[data-ok]').addEventListener('click', async () => {
+    const title = m.el.querySelector('#nt-title').value.trim();
+    const content = m.el.querySelector('#nt-body').value.trim();
+    const err = m.el.querySelector('[data-err]');
+    if (!title) { err.textContent = '제목을 입력해 주세요.'; return; }
+    if (!content) { err.textContent = '내용을 입력해 주세요.'; return; }
+    const btn = m.el.querySelector('[data-ok]');
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 저장 중';
+    try {
+      await adminApi.announcementSave({
+        id: item?.id, title, content,
+        is_pinned: m.el.querySelector('#nt-pin').checked,
+        is_active: m.el.querySelector('#nt-active').checked,
+      });
+      m.close();
+      toast(item ? '공지를 수정했습니다.' : '공지를 등록했습니다.', { type: 'ok' });
+      loadNotices();
+    } catch (e2) {
+      err.textContent = e2.message;
+      btn.disabled = false; btn.textContent = item ? '수정 저장' : '공지 등록';
+    }
+  });
+}
+
+/* ================= 사이트 설정 ================= */
+async function viewSettings() {
+  view().innerHTML = loading(4);
+  const res = await adminApi.settings();
+  const st = res.settings || {};
+  const val = (k, d = '') => (st[k]?.value ?? d);
+  view().innerHTML = `
+    <div class="admin-page-hd">
+      <div><h1>사이트 설정</h1><p>가입 축하 칩, 정산 한도, 점검 모드 등 플랫폼 운영 값을 관리합니다.</p></div>
+      <span class="hint">변경 즉시 참가자 사이트에 반영됩니다</span>
+    </div>
+    <div class="settings-grid">
+      <div class="panel">
+        <div class="panel-hd"><h2>${icons.settings} 사이트 정보</h2></div>
+        <div class="panel-bd"><div class="form-grid">
+          <div class="field"><label for="s-name">사이트 이름</label><input class="input" id="s-name" value="${esc(val('site_name', 'EVO CASINO'))}" maxlength="40"></div>
+          <div class="field"><label for="s-tag">태그라인</label><input class="input" id="s-tag" value="${esc(val('site_tagline', ''))}" maxlength="80"></div>
+          <div class="field"><label for="s-banner">로비 공지 배너 문구</label><input class="input" id="s-banner" value="${esc(val('notice_banner', ''))}" maxlength="120"><span class="hint">비워 두면 배너가 표시되지 않습니다.</span></div>
+          <div class="save-row"><button class="btn btn--gold" data-save="site">저장</button></div>
+        </div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><h2>${icons.gift} 칩 정책</h2></div>
+        <div class="panel-bd"><div class="form-grid">
+          <div class="field"><label for="s-bonus">가입 축하 칩</label><input class="input num" id="s-bonus" inputmode="numeric" value="${Number(val('signup_bonus', 10000))}"><span class="hint">신규 가입 시 자동 지급되는 가상 칩</span></div>
+          <div class="field"><label for="s-maxround">1회 최대 베팅</label><input class="input num" id="s-maxround" inputmode="numeric" value="${Number(val('max_bet_per_round', 1000000))}"></div>
+          <div class="save-row"><button class="btn btn--gold" data-save="chips">저장</button></div>
+        </div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><h2>${icons.wallet} 정산 설정</h2></div>
+        <div class="panel-bd"><div class="form-grid">
+          <label class="switch"><input type="checkbox" id="s-settle" ${val('settlement_enabled', true) ? 'checked' : ''}><span class="track"></span><span class="hint">정산 신청 받기</span></label>
+          <div class="two">
+            <div class="field"><label for="s-min">최소 신청</label><input class="input num" id="s-min" inputmode="numeric" value="${Number(val('min_settlement', 1000))}"></div>
+            <div class="field"><label for="s-max">최대 신청</label><input class="input num" id="s-max" inputmode="numeric" value="${Number(val('max_settlement', 50000000))}"></div>
+          </div>
+          <div class="save-row"><button class="btn btn--gold" data-save="settle">저장</button></div>
+        </div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd"><h2>${icons.shield} 점검 모드</h2></div>
+        <div class="panel-bd"><div class="form-grid">
+          <label class="switch"><input type="checkbox" id="s-maint" ${val('maintenance', false) ? 'checked' : ''}><span class="track"></span><span class="hint">점검 모드 (게임 플레이 차단)</span></label>
+          <div class="field"><label for="s-maintmsg">점검 안내 문구</label><textarea class="textarea" id="s-maintmsg" maxlength="200" style="min-height:80px">${esc(val('maintenance_message', ''))}</textarea></div>
+          <div class="save-row"><button class="btn btn--gold" data-save="maint">저장</button></div>
+        </div></div>
+      </div>
+    </div>`;
+
+  const save = async (key, value) => adminApi.setting(key, value);
+  const run = async (btn, tasks) => {
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
+    try {
+      for (const [k, v] of tasks) await save(k, v);
+      toast('설정을 저장했습니다.', { type: 'ok' });
+    } catch (e) { handleError(e); }
+    finally { btn.disabled = false; btn.textContent = '저장'; }
+  };
+  const g = (id) => view().querySelector(id);
+  view().querySelector('[data-save="site"]').addEventListener('click', (e) => run(e.currentTarget, [
+    ['site_name', g('#s-name').value.trim()],
+    ['site_tagline', g('#s-tag').value.trim()],
+    ['notice_banner', g('#s-banner').value.trim()],
+  ]));
+  view().querySelector('[data-save="chips"]').addEventListener('click', (e) => run(e.currentTarget, [
+    ['signup_bonus', Number(g('#s-bonus').value.replace(/[^\d]/g, '')) || 0],
+    ['max_bet_per_round', Number(g('#s-maxround').value.replace(/[^\d]/g, '')) || 0],
+  ]));
+  view().querySelector('[data-save="settle"]').addEventListener('click', (e) => run(e.currentTarget, [
+    ['settlement_enabled', g('#s-settle').checked],
+    ['min_settlement', Number(g('#s-min').value.replace(/[^\d]/g, '')) || 0],
+    ['max_settlement', Number(g('#s-max').value.replace(/[^\d]/g, '')) || 0],
+  ]));
+  view().querySelector('[data-save="maint"]').addEventListener('click', (e) => run(e.currentTarget, [
+    ['maintenance', g('#s-maint').checked],
+    ['maintenance_message', g('#s-maintmsg').value.trim()],
+  ]));
+}
+
+/* ================= 로그 ================= */
+async function viewLogs() {
+  view().innerHTML = `
+    <div class="admin-page-hd"><div><h1>관리자 활동 로그</h1><p>지급·회수·정산·설정 변경 등 모든 운영 활동이 기록됩니다.</p></div>
+      <button class="btn btn--ghost" data-reload>${icons.refresh} 새로고침</button></div>
+    <div class="tbl-wrap" data-table>${loading(6)}</div>
+    <div class="pager" data-pager hidden></div>`;
+  view().querySelector('[data-reload]').addEventListener('click', () => viewLogs());
+  loadLogs(1);
+}
+
+async function loadLogs(page = 1) {
+  const host = view().querySelector('[data-table]');
+  const pager = view().querySelector('[data-pager]');
+  host.innerHTML = loading(6);
+  try {
+    const res = await adminApi.logs(page, 50);
+    const rows = res.rows || [];
+    host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
+      <thead><tr><th>시간</th><th>관리자</th><th>활동</th><th>대상</th><th>상세</th></tr></thead>
+      <tbody>${rows.map((l) => {
+        const [label, tone] = ACTION[l.action_type] || [l.action_type, ''];
+        return `<tr>
+          <td data-label="시간" class="muted nowrap">${dt(l.created_at)}</td>
+          <td data-label="관리자">${esc(l.admin_username || '—')}</td>
+          <td data-label="활동"><span class="badge badge--${tone}">${esc(label)}</span></td>
+          <td data-label="대상">${esc(l.target_username || '—')}</td>
+          <td data-label="상세" class="muted" style="font-size:11.5px;word-break:break-all">${esc(detailText(l.detail))}</td>
+        </tr>`;
+      }).join('')}</tbody></table></div>`
+      : emptyState({ title: '활동 기록이 없습니다', icon: 'doc' });
+    pager.hidden = res.total <= 50;
+    pager.innerHTML = `<span>${page} 페이지 · 총 ${fmt(res.total)}건</span>
+      <div class="btns"><button class="btn btn--sm btn--ghost" data-prev ${page <= 1 ? 'disabled' : ''}>이전</button>
+      <button class="btn btn--sm btn--ghost" data-next ${page * 50 >= res.total ? 'disabled' : ''}>다음</button></div>`;
+    pager.querySelector('[data-prev]')?.addEventListener('click', () => loadLogs(page - 1));
+    pager.querySelector('[data-next]')?.addEventListener('click', () => loadLogs(page + 1));
+  } catch (e) {
+    host.innerHTML = emptyState({ title: '로그를 불러오지 못했습니다', desc: e.message, icon: 'doc' });
+  }
+}
+
+function detailText(d) {
+  if (!d || typeof d !== 'object') return '—';
+  const map = { amount: '금액', balance_after: '처리 후 잔액', reason: '사유', status: '상태', previous_status: '이전 상태', previous: '이전', note: '메모', key: '설정', value: '값', title: '제목', slug: '게임', is_active: '활성', min_bet: '최소', max_bet: '최대', role: '권한', request_no: '신청번호' };
+  return Object.entries(d).map(([k, v]) => `${map[k] || k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ');
+}
+
+/* ================= 부팅 ================= */
+async function boot() {
+  window.addEventListener('hashchange', () => { if (adminSession.token) render(location.hash); });
+  if (!adminSession.token) { renderLogin(); return; }
+  try {
+    await adminApi.dashboard();
+  } catch (e) {
+    if (e instanceof AdminApiError && e.isAuth) {
+      adminSession.clear();
+      renderLogin(e.status === 403 ? '관리자 권한이 없는 세션입니다. 다시 로그인해 주세요.' : '관리자 인증이 만료되었습니다. 다시 로그인해 주세요.');
+      return;
+    }
+    // 네트워크 문제: 로그인 화면 대신 재시도 안내
+    renderLogin(e.message);
+    return;
+  }
+  await bootShell();
+}
+
+boot();
