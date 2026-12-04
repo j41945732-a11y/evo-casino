@@ -841,7 +841,9 @@
   .reel{height:92px}
   .reel__cell{height:92px}
   .reel__cell svg{width:52px; height:52px}
-  .sl__lever{right:-8px; width:20px}
+  .sl__lever{right:-11px; width:18px; top:28%}
+  .sl__lever i{width:7px; height:48px}
+  .sl__lever b{width:16px; height:16px}
   .sl__pay{padding:7px 8px; gap:3px 6px}
   .ct{grid-template-columns:1fr; gap:10px}
   .ct__wheel{max-width:230px}

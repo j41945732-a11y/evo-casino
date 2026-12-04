@@ -1,10 +1,10 @@
 /* EVO CASINO · 관리자 콘솔 */
 
-import { adminApi, adminSession, AdminApiError } from './admin-api.js?v=20261205c';
+import { adminApi, adminSession, AdminApiError } from './admin-api.js?v=20261205d';
 import {
   fmt, dt, timeAgo, esc, toast, openModal, confirmModal, statusBadge, icons, emptyState,
   describeResult, outcomeKind, TX_LABEL, randKey,
-} from '../../../assets/js/ui.js?v=20261205c';
+} from '../../../assets/js/ui.js?v=20261205d';
 
 const app = document.getElementById('app');
 const S = {
