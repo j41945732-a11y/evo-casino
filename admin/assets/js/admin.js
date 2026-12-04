@@ -13,6 +13,7 @@ const S = {
   memberQuery: '',
   memberPage: 1,
   memberStatus: '',
+  includeAdmins: false,
   settleStatus: '',
   histQuery: '',
   histGame: '',
@@ -357,6 +358,7 @@ async function viewMembers() {
         <option value="active">활성</option>
         <option value="suspended">정지</option>
       </select>
+      <label class="switch" style="margin-left:4px"><input type="checkbox" data-admins ${S.includeAdmins ? 'checked' : ''}><span class="track"></span><span class="hint">관리자 포함</span></label>
       <button class="btn btn--gold" data-search>검색</button>
       <span class="spacer"></span>
       <span class="hint" data-total></span>
@@ -371,6 +373,7 @@ async function viewMembers() {
   view().querySelector('[data-search]').addEventListener('click', () => { S.memberPage = 1; loadMembers(); });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { S.memberPage = 1; loadMembers(); } });
   st.addEventListener('change', () => { S.memberStatus = st.value; S.memberPage = 1; loadMembers(); });
+  view().querySelector('[data-admins]').addEventListener('change', (e) => { S.includeAdmins = e.target.checked; S.memberPage = 1; loadMembers(); });
   loadMembers();
 }
 
@@ -381,6 +384,7 @@ async function loadMembers() {
   try {
     const res = await adminApi.users(S.memberQuery, S.memberPage, 30);
     let rows = res.rows || [];
+    if (!S.includeAdmins) rows = rows.filter((r) => r.role !== 'admin');
     if (S.memberStatus) rows = rows.filter((r) => r.status === S.memberStatus);
     view().querySelector('[data-total]').textContent = `총 ${fmt(res.total)}명`;
     host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
@@ -395,7 +399,7 @@ async function loadMembers() {
         <td data-label="최근 로그인" class="muted">${u.last_login_at ? timeAgo(u.last_login_at) : '—'}</td>
         <td data-label="관리" class="t-right"><button class="btn btn--sm btn--ghost" data-detail="${esc(u.id)}">상세</button></td>
       </tr>`).join('')}</tbody></table></div>`
-      : emptyState({ title: '조건에 맞는 회원이 없습니다', desc: '검색어를 바꾸거나 상태 필터를 해제해 보세요.', icon: 'users' });
+      : emptyState({ title: '조건에 맞는 회원이 없습니다', desc: '참가자가 가입하면 이곳에 표시됩니다. 관리자 계정은 “관리자 포함”을 켜면 볼 수 있습니다.', icon: 'users' });
 
     host.querySelectorAll('[data-user]').forEach((tr) => tr.addEventListener('click', (e) => {
       if (e.target.closest('[data-detail]')) return;
