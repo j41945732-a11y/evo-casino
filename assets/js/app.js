@@ -543,6 +543,7 @@ function renderGamePage(slug) {
 /* ---------------- 지갑 ---------------- */
 async function renderWallet() {
   document.title = '가상 칩 지갑 — EVO CASINO';
+  try { await refreshMe(); } catch (e) { if (e.isAuth) return onAuthError(); }
   const cfg = state.config || {};
   const w = state.me.wallet;
   const net = Number(w.total_won) - Number(w.total_wagered);
@@ -738,7 +739,7 @@ async function renderHistory() {
       body.innerHTML = rows.length ? rows.map((h) => {
         const kind = outcomeKind(h.payout_amount, h.bet_amount);
         return `<tr>
-          <td data-label="게임"><b>${esc(h.game_name)}</b></td>
+          <td data-label="게임"><b>${esc(h.game_name)}</b><div class="hint" style="font-family:var(--font-num);font-size:10px">#${esc(String(h.id || '').slice(0, 8))}</div></td>
           <td data-label="결과"><div class="res-cell"><span class="result-tag ${kind}">${kind === 'win' ? '승' : kind === 'push' ? '푸시' : '패'}</span><span>${esc(describeResult(h.slug, h.result_summary))}</span></div></td>
           <td data-label="베팅" class="t-right num">${fmt(h.bet_amount)}</td>
           <td data-label="지급" class="t-right num">${fmt(h.payout_amount)}</td>
@@ -786,6 +787,7 @@ async function renderNotices() {
 /* ---------------- 계정 ---------------- */
 async function renderAccount() {
   document.title = '내 계정 — EVO CASINO';
+  try { await refreshMe(); } catch (e) { if (e.isAuth) return onAuthError(); }
   const u = state.me.user;
   const w = state.me.wallet;
   const p = state.me.profile;

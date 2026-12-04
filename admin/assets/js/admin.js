@@ -152,7 +152,7 @@ function shell() {
     </aside>
     <div class="main">
       <header class="admin-bar">
-        <button class="icon-btn menu-btn" data-menu aria-label="메뉴">${icons.home}</button>
+        <button class="icon-btn menu-btn" data-menu aria-label="메뉴">${icons.menu}</button>
         <div><h1 data-title>대시보드</h1><div class="sub" data-sub></div></div>
         <div class="right">
           <span class="clock" data-clock></span>
@@ -251,7 +251,7 @@ function loading(rows = 4) {
 /* ================= 대시보드 ================= */
 async function viewDashboard() {
   view().innerHTML = loading(6);
-  const [d, logs] = await Promise.all([adminApi.dashboard(), adminApi.logs(1, 6)]);
+  const [d, logs, recent] = await Promise.all([adminApi.dashboard(), adminApi.logs(1, 6), adminApi.history('', '', 1, 6)]);
   const s = d.stats || {};
   const maxWager = Math.max(1, ...(s.top_games || []).map((g) => Number(g.wagered) || 0));
   S.pending = (s.pending_requests || 0) + (s.approved_requests || 0);
@@ -279,6 +279,19 @@ async function viewDashboard() {
                 <span class="chart-bar"><i style="width:${Math.max(3, Math.round((Number(g.wagered) / maxWager) * 100))}%"></i></span>
                 <span class="v">${fmt(g.wagered)}</span>
               </div>`).join('')}</div>` : emptyState({ title: '아직 게임 기록이 없습니다', icon: 'cards' })}
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-hd"><h2>${icons.history} 최근 게임</h2><button class="btn btn--sm btn--ghost" data-go="#/history">전체 보기</button></div>
+          <div class="panel-bd flush">
+            ${(recent.rows || []).length ? `<div class="table-wrap"><table class="tbl"><tbody>
+              ${recent.rows.map((h) => `<tr>
+                <td><b style="font-size:12.5px">${esc(h.game_name)}</b><div class="hint">${esc(h.nickname || h.username)} · ${esc(describeResult(h.slug, h.result_summary))}</div></td>
+                <td class="right money ${h.net_delta > 0 ? 'pos' : h.net_delta < 0 ? 'neg' : ''}">${h.net_delta > 0 ? '+' : ''}${fmt(h.net_delta)}</td>
+                <td class="right muted" style="white-space:nowrap">${timeAgo(h.played_at)}</td>
+              </tr>`).join('')}
+            </tbody></table></div>` : `<div class="panel-bd">${emptyState({ title: '아직 게임 기록이 없습니다', icon: 'cards' })}</div>`}
           </div>
         </div>
 

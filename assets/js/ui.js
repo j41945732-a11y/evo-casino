@@ -40,6 +40,7 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* ---------- 아이콘 ---------- */
 const s = (path, extra = '') => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${path}</svg>`;
 export const icons = {
+  menu: s('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   home: s('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V20h14V9.8"/><path d="M9.5 20v-5.5h5V20"/>'),
   wallet: s('<rect x="2.8" y="6" width="18.4" height="13" rx="3"/><path d="M2.8 10h18.4"/><circle cx="17" cy="14.5" r="1.2" fill="currentColor" stroke="none"/>'),
   history: s('<path d="M12 7v5l3.2 2"/><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/>'),

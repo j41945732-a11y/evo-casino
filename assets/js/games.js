@@ -332,6 +332,7 @@ const DEFS = {
     note: '3개 일치 5~50배 · 페어 2~3배 · 체리 2배',
     defaultOpt: 'spin',
     stage: () => `
+      <div class="slot-marquee">EVO SLOTS</div>
       <div class="slot-machine">
         <div class="slot-reels">
           ${[0, 1, 2].map(() => `<div class="reel" data-reel><div class="reel__strip" data-strip>${['cherry', 'lemon', 'bell', 'bar', 'seven', 'diamond'].map((sym) => `<div class="reel__cell">${symbolSVG(sym)}</div>`).join('')}</div></div>`).join('')}
@@ -706,8 +707,8 @@ class GameScreen {
         <div class="betbar__row">
           <div class="betbar__amt"><span>베팅</span><b data-mbet>${fmt(this.bet)}</b></div>
           <div class="betbar__chips grow" data-mchips></div>
-          <button class="btn btn--gold" data-mplay style="min-height:46px;padding:0 18px">${esc(d.action)}</button>
         </div>
+        <button class="btn btn--gold" data-mplay style="width:100%;min-height:48px;margin-top:9px">${esc(d.action)}</button>
       </div>`;
 
     // 옵션 초기 상태
@@ -882,10 +883,11 @@ class GameScreen {
     const kind = net > 0 ? 'win' : net === 0 ? 'push' : 'lose';
     const title = kind === 'win' ? '승리' : kind === 'push' ? '푸시' : '아쉽습니다';
     el.hidden = false;
-    el.innerHTML = `<div class="outcome__title ${kind === 'win' ? 'win' : kind === 'push' ? '' : 'lose'}">${title}</div>
-      <div class="outcome__sub">${esc(describeResult(this.game.slug, res.result))}</div>
-      <div class="outcome__amt ${net >= 0 ? 'plus' : 'minus'}">${net > 0 ? '+' : ''}${fmt(net)} 칩</div>
-      <div class="outcome__sub">보유 ${fmt(res.balance)}</div>`;
+    el.innerHTML = `<div class="outcome__main">
+        <div class="outcome__title ${kind === 'win' ? 'win' : kind === 'push' ? '' : 'lose'}">${title}</div>
+        <div class="outcome__sub">${esc(describeResult(this.game.slug, res.result))} · 보유 ${fmt(res.balance)}</div>
+      </div>
+      <div class="outcome__amt ${net >= 0 ? 'plus' : 'minus'}">${net > 0 ? '+' : ''}${fmt(net)} 칩</div>`;
     clearTimeout(this.outcomeTimer);
     this.outcomeTimer = setTimeout(() => this.clearOutcome(), 3200);
   }
