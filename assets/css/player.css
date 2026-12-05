@@ -896,3 +896,58 @@
   .hdr--game .hdr__in{flex-wrap:nowrap; padding:6px 12px}
   .hdr--game .brand__sub{display:none}
 }
+
+/* ============================================================
+   v10.1 · 게임 기록 상세 (Evolution '게임 기록 - 바카라' 스타일)
+   ============================================================ */
+.gh{display:flex; flex-direction:column; gap:12px}
+.gh-head{padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}
+.gh-head__top{display:flex; justify-content:space-between; gap:12px; align-items:flex-start}
+.gh-head__top+.gh-head__top{margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,.07)}
+.gh-head__top b{display:block; font-size:12.5px; color:var(--text); font-weight:700}
+.gh-head__top--sub b{font-size:11.5px; color:var(--muted)}
+.gh-k{display:block; font-size:9px; letter-spacing:.1em; color:var(--muted-2); text-transform:uppercase; margin-bottom:2px}
+.gh-hands{display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:10px; align-items:center;
+  padding:12px; border-radius:12px; border:1px solid rgba(246,227,163,.18);
+  background:radial-gradient(120% 120% at 50% 0%,rgba(200,162,74,.12),rgba(8,9,12,.5))}
+.gh-hand{display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0}
+.gh-hand__label{font-size:9.5px; letter-spacing:.12em; color:var(--muted-2); font-weight:800}
+.gh-hand__cards{display:flex; gap:4px; flex-wrap:wrap; justify-content:center}
+.gh-hand__score{font-family:var(--font-num); font-size:22px; color:#FFF6D6}
+.gh-card{
+  display:inline-flex; flex-direction:column; align-items:center; justify-content:center;
+  width:34px; height:46px; border-radius:5px; background:linear-gradient(160deg,#FFFEFA,#EFE7D6);
+  color:#15171D; font-family:var(--font-display); box-shadow:0 6px 12px -8px #000, 0 0 0 1px rgba(0,0,0,.3);
+}
+.gh-card.is-red{color:#B3232B}
+.gh-card b{font-size:15px; line-height:1; font-weight:800}
+.gh-card i{font-size:12px; font-style:normal; line-height:1; margin-top:1px}
+.gh-hand--result{align-items:center; padding:0 10px; border-left:1px solid rgba(255,255,255,.08); border-right:1px solid rgba(255,255,255,.08)}
+.gh-winner{font-size:13.5px; color:var(--gold-2); white-space:nowrap}
+.gh-pair{margin-top:4px; font-size:9px; color:#8CF6CF; border:1px solid rgba(55,217,155,.4); border-radius:99px; padding:1px 6px}
+.gh-plain{display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.03); font-size:13px}
+.gh-table{border:1px solid var(--line); border-radius:12px; overflow:hidden}
+.gh-table__hd,.gh-row,.gh-table__sum{display:grid; grid-template-columns:minmax(0,1.5fr) .8fr .6fr .7fr .9fr .9fr; gap:4px; align-items:center; padding:8px 11px; font-size:11.5px}
+.gh-table__hd{background:rgba(255,255,255,.05); color:var(--muted-2); font-size:9.5px; letter-spacing:.06em; font-weight:800}
+.gh-row{border-top:1px solid rgba(255,255,255,.05); color:var(--text-2)}
+.gh-row--win{background:rgba(55,217,155,.08)}
+.gh-row--lose{opacity:.66}
+.gh-table__sum{border-top:1px solid rgba(246,227,163,.28); background:rgba(200,162,74,.1); font-weight:800; color:var(--text)}
+.gh-table__empty{padding:14px; color:var(--muted-2); font-size:11.5px; text-align:center}
+.gh-foot{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}
+.gh-foot>div{padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.03)}
+.gh-foot span{display:block; font-size:9px; color:var(--muted-2); letter-spacing:.06em}
+.gh-foot b{font-size:12.5px; color:var(--text)}
+.gh .pos{color:#6EE7B7}
+.gh .neg{color:#FCA5A5}
+.gh .dim{color:var(--muted-2)}
+.gh tbody tr.gh-row{display:grid}
+@media(max-width:640px){
+  .gh-hands{grid-template-columns:1fr 1fr; gap:8px}
+  .gh-hand--result{grid-column:1/-1; order:-1; border:0; padding:0 0 6px}
+  .gh-table__hd,.gh-row,.gh-table__sum{grid-template-columns:minmax(0,1.4fr) .9fr .6fr .7fr}
+  .gh-table__hd span:nth-child(5),.gh-table__hd span:nth-child(6),
+  .gh-row td:nth-child(5),.gh-row td:nth-child(6),
+  .gh-table__sum span:nth-child(5),.gh-table__sum span:nth-child(6){display:none}
+  .gh-foot{grid-template-columns:1fr 1fr}
+}

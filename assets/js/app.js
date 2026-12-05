@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612107';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612108';
 import {
-  fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
+  fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612107';
-import { gameArt, authArt } from './art.js?v=202612107';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612107';
+} from './ui.js?v=202612108';
+import { gameArt, authArt } from './art.js?v=202612108';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612108';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612107';
-import { sound } from './sound.js?v=202612107';
+} from './rooms.js?v=202612108';
+import { sound } from './sound.js?v=202612108';
 
 const app = document.getElementById('app');
 
@@ -1514,6 +1514,135 @@ function openSettlementModal() {
   });
 }
 
+/* ---------------- 게임 기록 상세 (Evolution '게임 기록 - 바카라' 스타일) ---------------- */
+const SUIT_CHAR = ['♠', '♥', '♦', '♣'];
+const ZONE_LABEL = {
+  player: '플레이어', banker: '뱅커', tie: '타이',
+  player_pair: '플레이어 페어', banker_pair: '뱅커 페어', perfect_pair: '퍼펙트 페어', either_pair: '이더 페어',
+  player_bonus: '플레이어 보너스', banker_bonus: '뱅커 보너스', super_six: '극상의 6',
+  dragon: '드래곤', tiger: '타이거',
+  color: '색상', parity: '홀짝', half: '하프', dozen: '구간', column: '컬럼', number: '넘버',
+  big: '빅', small: '스몰', odd: '홀', even: '짝', any_triple: '애니 트리플',
+  specific_triple: '스페시픽 트리플', sum: '합계', single: '싱글',
+  '1x': '1배', '2x': '2배', '5x': '5배', '10x': '10배',
+  cash_hunt: '캐시 헌트', coin_flip: '코인 플립', pachinko: '파친코', heads: '앞면', tails: '뒷면',
+};
+const VALUE_LABEL = { red: '레드', black: '블랙', odd: '홀', even: '짝', low: '1–18', high: '19–36' };
+function zoneLabel(type, value) {
+  const base = ZONE_LABEL[type] || type;
+  if (!value) return base;
+  if (['color', 'parity', 'half'].includes(type)) return `${base} · ${VALUE_LABEL[value] || value}`;
+  return `${base} ${value}`;
+}
+function histCard(card, suit) {
+  const s = SUIT_CHAR[(Number(suit) || 0) % 4];
+  const red = s === '♥' || s === '♦';
+  return `<span class="gh-card${red ? ' is-red' : ''}"><b>${esc(rankLabel(card))}</b><i>${s}</i></span>`;
+}
+function histHand(cards, suits, total, label) {
+  const list = cards || [];
+  return `<div class="gh-hand">
+    <span class="gh-hand__label">${esc(label)}</span>
+    <div class="gh-hand__cards">${list.length ? list.map((c, i) => histCard(c, suits?.[i])).join('') : '<span class="hint">카드 정보 없음</span>'}</div>
+    <b class="gh-hand__score">${total === undefined || total === null ? '—' : esc(String(total))}</b>
+  </div>`;
+}
+
+async function openHistoryDetail(id) {
+  const m = openModal({ title: '게임 기록', size: '620px', body: '<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>' });
+  const bd = m.modal.querySelector('.modal-bd');
+
+  const paint = (rec) => {
+    const r = rec.result || {};
+    const isBac = rec.slug === 'baccarat';
+    const winnerKo = { player: '플레이어', banker: '뱅커', tie: '타이', dragon: '드래곤', tiger: '타이거' }[r.winner];
+    const settledAt = dt(rec.played_at);
+    const startedAt = rec.round_started_at ? dt(rec.round_started_at) : null;
+    const zones = Array.isArray(r.bets) ? r.bets : [];
+    const rows = zones.map((z) => {
+      const bet = Number(z.bet) || 0;
+      const pay = Number(z.payout) || 0;
+      const net = pay - bet;
+      const ratio = bet > 0 && pay > 0 ? (pay / bet).toFixed(2) : null;
+      const state = pay === 0 ? 'lose' : pay === bet ? 'push' : 'win';
+      return `<tr class="gh-row gh-row--${state}">
+        <td>${esc(zoneLabel(z.bet_type, z.value))}</td>
+        <td class="t-right num">${fmt(bet)}</td>
+        <td class="t-center">${state === 'win' ? '승' : state === 'push' ? '반환' : '패'}</td>
+        <td class="t-right num">${ratio ? `×${ratio}` : '—'}</td>
+        <td class="t-right num">${fmt(pay)}</td>
+        <td class="t-right num ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'dim'}">${net > 0 ? '+' : ''}${fmt(net)}</td>
+      </tr>`;
+    }).join('');
+
+    bd.innerHTML = `
+      <div class="gh">
+        <div class="gh-head">
+          <div class="gh-head__top">
+            <div><span class="gh-k">테이블</span><b>${esc(rec.game_name)}</b></div>
+            <div class="t-right"><span class="gh-k">게임 해결됨</span><b>${esc(settledAt)}</b></div>
+          </div>
+          <div class="gh-head__top gh-head__top--sub">
+            <div><span class="gh-k">게임 번호</span><b class="num">${rec.round_no ? `#${esc(String(rec.round_no))}` : `#${esc(String(rec.id).slice(0, 8))}`}</b></div>
+            <div class="t-right"><span class="gh-k">${startedAt ? '게임 시작' : '기록 번호'}</span><b class="num">${esc(startedAt || String(rec.id).slice(0, 8))}</b></div>
+          </div>
+        </div>
+
+        ${isBac ? `
+        <div class="gh-hands">
+          ${histHand(r.player_cards, r.player_suits, r.player_total, '플레이어')}
+          <div class="gh-hand gh-hand--result">
+            <span class="gh-k">결과</span>
+            <b class="gh-winner">${esc(winnerKo || '—')}</b>
+            ${r.player_pair || r.banker_pair ? `<span class="gh-pair">${[r.player_pair ? 'P페어' : '', r.banker_pair ? 'B페어' : ''].filter(Boolean).join(' · ')}</span>` : ''}
+          </div>
+          ${histHand(r.banker_cards, r.banker_suits, r.banker_total, '뱅커')}
+        </div>` : `
+        <div class="gh-plain"><span class="gh-k">결과</span><b>${esc(describeResult(rec.slug, r))}</b></div>`}
+
+        <div class="gh-table">
+          <div class="gh-table__hd"><span>베팅 유형</span><span class="t-right">베팅</span><span class="t-center">결과</span><span class="t-right">배당</span><span class="t-right">지급</span><span class="t-right">순손익</span></div>
+          ${rows || '<div class="gh-table__empty">구역별 베팅 기록이 없습니다.</div>'}
+          <div class="gh-table__sum">
+            <span>합계</span><span class="t-right num">${fmt(rec.bet_amount)}</span><span></span><span></span>
+            <span class="t-right num">${fmt(rec.payout_amount)}</span>
+            <span class="t-right num ${rec.net_delta > 0 ? 'pos' : rec.net_delta < 0 ? 'neg' : 'dim'}">${rec.net_delta > 0 ? '+' : ''}${fmt(rec.net_delta)}</span>
+          </div>
+        </div>
+
+        <div class="gh-foot">
+          <div><span>총 베팅</span><b class="num">${fmt(rec.bet_amount)}</b></div>
+          <div><span>총 지급</span><b class="num">${fmt(rec.payout_amount)}</b></div>
+          <div><span>순손익</span><b class="num ${rec.net_delta > 0 ? 'pos' : rec.net_delta < 0 ? 'neg' : ''}">${rec.net_delta > 0 ? '+' : ''}${fmt(rec.net_delta)}</b></div>
+          <div><span>최종 잔액</span><b class="num">${fmt(rec.balance_after)}</b></div>
+        </div>
+      </div>`;
+
+    const ft = m.modal.querySelector('.modal-ft');
+    if (ft) {
+      ft.innerHTML = `
+        <button class="btn btn--ghost" data-prev ${rec.prev_id ? '' : 'disabled'}>‹ 이전 게임</button>
+        <button class="btn btn--gold" data-back>게임 기록으로 돌아가기</button>
+        <button class="btn btn--ghost" data-next ${rec.next_id ? '' : 'disabled'}>다음 게임 ›</button>`;
+      ft.querySelector('[data-back]').addEventListener('click', m.close);
+      ft.querySelector('[data-prev]')?.addEventListener('click', () => rec.prev_id && load(rec.prev_id));
+      ft.querySelector('[data-next]')?.addEventListener('click', () => rec.next_id && load(rec.next_id));
+    }
+  };
+
+  const load = async (rid) => {
+    bd.innerHTML = '<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>';
+    try {
+      const res = await api.historyDetail(rid);
+      paint(res.record);
+    } catch (e) {
+      if (e.isAuth) { m.close(); return onAuthError(); }
+      bd.innerHTML = emptyState({ title: '기록을 불러오지 못했습니다', desc: e.message, icon: 'history' });
+    }
+  };
+  load(id);
+}
+
 /* ---------------- 게임 기록 ---------------- */
 async function renderHistory() {
   document.title = '게임 기록 — EVO CASINO';
@@ -1521,7 +1650,7 @@ async function renderHistory() {
   app.innerHTML = shell('#/history', `
     <div class="wrap">
       <div class="page-hd">
-        <div><span class="eyebrow">History</span><h1>게임 기록</h1><p>내가 플레이한 모든 게임의 베팅·결과·지급·잔액을 확인하세요.</p></div>
+        <div><span class="eyebrow">History</span><h1>게임 기록</h1><p>내가 플레이한 모든 게임의 베팅·결과·지급·잔액을 확인하세요. 행을 누르면 라운드 상세가 열립니다.</p></div>
         <a class="btn btn--ghost" href="#/lobby">${icons.arrowLeft} 로비로</a>
       </div>
       <div class="filter-row" data-filters>
@@ -1545,16 +1674,18 @@ async function renderHistory() {
       const rows = history || [];
       body.innerHTML = rows.length ? rows.map((h) => {
         const kind = outcomeKind(h.payout_amount, h.bet_amount);
-        return `<tr>
-          <td data-label="게임"><b>${esc(h.game_name)}</b><div class="hint" style="font-family:var(--font-num);font-size:9.5px">#${esc(String(h.id || '').slice(0, 8))}</div></td>
+        const rn = h.result_summary?.round_no;
+        return `<tr class="clickable" data-hist="${esc(h.id)}" title="라운드 상세 보기">
+          <td data-label="게임"><b>${esc(h.game_name)}</b><div class="hint" style="font-family:var(--font-num);font-size:9.5px">${rn ? `#${esc(String(rn))}` : `#${esc(String(h.id || '').slice(0, 8))}`}</div></td>
           <td data-label="결과"><div class="res-cell"><span class="result-tag ${kind}">${kind === 'win' ? '승' : kind === 'push' ? '푸시' : '패'}</span><span>${esc(describeResult(h.slug, h.result_summary))}</span></div></td>
           <td data-label="베팅" class="t-right num">${fmt(h.bet_amount)}</td>
           <td data-label="지급" class="t-right num">${fmt(h.payout_amount)}</td>
           <td data-label="순손익" class="t-right num tone-${kind === 'win' ? 'green' : kind === 'lose' ? 'red' : 'muted'}">${h.net_delta > 0 ? '+' : ''}${fmt(h.net_delta)}</td>
           <td data-label="잔액" class="t-right num muted">${fmt(h.balance_after)}</td>
-          <td data-label="플레이 시간" class="t-right muted">${dt(h.played_at)}</td>
+          <td data-label="플레이 시간" class="t-right muted">${dt(h.played_at)} ${icons.arrowRight}</td>
         </tr>`;
       }).join('') : `<tr><td colspan="7">${emptyState({ title: '게임 기록이 없습니다', desc: '로비에서 게임을 시작하면 기록이 쌓입니다.', icon: 'history' })}</td></tr>`;
+      body.querySelectorAll('[data-hist]').forEach((tr) => tr.addEventListener('click', () => openHistoryDetail(tr.dataset.hist)));
       app.querySelector('[data-count]').textContent = `총 ${rows.length}건 표시`;
       app.querySelector('[data-more]').hidden = rows.length < limit;
     } catch (e) {

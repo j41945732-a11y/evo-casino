@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612107';
+import { api } from './api.js?v=202612108';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612107';
+} from './ui.js?v=202612108';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612107';
-import { sound } from './sound.js?v=202612107';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612107';
+} from './art.js?v=202612108';
+import { sound } from './sound.js?v=202612108';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612108';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -439,6 +439,9 @@ class TableBase {
     this.pending = null;
     this.shared = [];             // 서버 공유 라운드 결과 [{no, outcome}]
     this.myRounds = {};           // round_no -> {net, bet, payout}
+    this.roadUpTo = null;         // 그림장에 반영된 마지막 라운드(카드 공개 연출이 끝난 뒤에만 올린다)
+    this.shoe = null;            // 바카라 슈 상태 {no, used, remaining, total, cut}
+    this.betOrigin = '';          // '' | 'rebet'
     this.road = null;
     this.wheel = null;
     this.roundNo = null;
@@ -527,8 +530,8 @@ class TableBase {
             </button>
           </div>
           <div class="lvctl__grp lvctl__grp--r">
-            <button type="button" class="cbtn cbtn--x2" data-double aria-label="현재 베팅 2배"><b>×2</b></button>
-            <span class="clabel">2배로 하다</span>
+            <button type="button" class="cbtn cbtn--x2" data-double aria-label="현재 베팅 2배"><b data-redouble>×2</b></button>
+            <span class="clabel" data-redouble-cap>2배로 하다</span>
             <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
           </div>
         </section>
@@ -736,7 +739,7 @@ class TableBase {
     this.q('[data-undo]')?.addEventListener('click', () => this.undo());
     this.q('[data-clear]')?.addEventListener('click', () => this.clearBets(true));
     this.q('[data-rebet]')?.addEventListener('click', () => this.rebet());
-    this.q('[data-double]')?.addEventListener('click', () => this.doubleBets());
+    this.q('[data-double]')?.addEventListener('click', () => this.rebetOrDouble());
     this.q('[data-action]')?.addEventListener('click', () => this.runAction());
     this.$$('[data-fold]').forEach((card) => {
       const btn = card.querySelector('[data-fold-toggle]');
@@ -784,6 +787,7 @@ class TableBase {
     const prev = this.bets.get(key);
     this.bets.set(key, { type, value, label, amount: (prev?.amount || 0) + this.chip });
     this.order.push({ key, amount: this.chip });
+    this.betOrigin = '';
     this.paintSpot(el, this.bets.get(key).amount);
     this.renderTotal();
     sound.chip();
@@ -797,7 +801,7 @@ class TableBase {
     }));
   }
 
-  applyBetList(list) {
+  applyBetList(list, origin = '') {
     this.clearBets(false);
     for (const b of list) {
       const key = `${b.type}|${b.value || ''}`;
@@ -807,39 +811,47 @@ class TableBase {
       const el = this.zoneEl(key);
       if (el) this.paintSpot(el, this.bets.get(key).amount);
     }
+    this.betOrigin = origin;
     this.renderTotal();
   }
 
+  /* 2× 자리 하나로: 베팅이 없으면 '이전 베팅', 있으면 '2배' */
+  rebetOrDouble() {
+    if (this.totalBet() > 0) { this.doubleBets(); return; }
+    this.rebet();
+  }
+
   rebet() {
-    if (this.phase !== 'betting') { toast('베팅 시간에만 재베팅할 수 있습니다.', { type: 'info', timeout: 1800 }); return; }
+    if (this.phase !== 'betting') { toast('베팅 시간에만 이전 베팅을 불러올 수 있습니다.', { type: 'info', timeout: 1800 }); return; }
+    if (this.totalBet() > 0) { toast('이미 베팅이 있습니다. 초기화한 뒤 이전 베팅을 불러오세요.', { type: 'info', timeout: 1800 }); return; }
     const list = this.lastBets;
-    if (!list || !list.length) { toast('재베팅할 직전 베팅이 없습니다.', { type: 'info', timeout: 1800 }); return; }
+    if (!list || !list.length) { toast('불러올 직전 라운드 베팅이 없습니다.', { type: 'info', timeout: 1800 }); return; }
     const total = list.reduce((s, b) => s + b.amount, 0);
     if (total > this.max) { toast(`직전 베팅(${fmt(total)})이 이 테이블 최대 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
     if (total > this.ctx.balance()) { toast(`보유 칩이 부족합니다. 필요 ${fmt(total)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
-    this.applyBetList(list);
+    this.applyBetList(list, 'rebet');
     sound.chip();
-    toast(`${fmt(total)} 칩을 다시 걸었습니다.`, { type: 'ok', timeout: 1500 });
+    toast(`이전 라운드 베팅 ${fmt(total)} 칩을 불러왔습니다.`, { type: 'ok', timeout: 2000 });
   }
 
   doubleBets() {
     if (this.phase !== 'betting') { toast('베팅 시간에만 사용할 수 있습니다.', { type: 'info', timeout: 1800 }); return; }
     const total = this.totalBet();
     if (!total) { toast('먼저 칩을 걸어 주세요.', { type: 'info', timeout: 1800 }); return; }
-    const cap = Math.min(this.max, this.ctx.balance());
-    let allow = Math.max(0, Math.min(total * 2, cap) - total);
-    if (allow < 1) { toast('보유 칩 또는 테이블 최대 베팅 한도에 도달했습니다.', { type: 'err' }); return; }
+    const need = total * 2;
+    if (need > this.max) { toast(`두 배로 늘리면 ${fmt(need)} 로 테이블 최대 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
+    if (need > this.ctx.balance()) { toast(`보유 칩이 부족해 두 배로 늘릴 수 없습니다. 필요 ${fmt(need)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
     for (const [key, b] of [...this.bets.entries()]) {
-      if (allow <= 0) break;
-      const add = Math.min(b.amount, allow);
+      const add = b.amount;
       b.amount += add;
-      allow -= add;
       this.order.push({ key, amount: add });
       const el = this.zoneEl(key);
       if (el) this.paintSpot(el, b.amount);
     }
+    this.betOrigin = '';
     this.renderTotal();
     sound.chip();
+    toast(`베팅을 두 배(${fmt(need)})로 늘렸습니다.`, { type: 'ok', timeout: 1500 });
   }
 
   undo() {
@@ -928,9 +940,24 @@ class TableBase {
     const t = this.q('[data-total]');
     if (t) t.textContent = `₩${fmt(total)}`;
     const cnt = this.q('[data-betcount]');
-    if (cnt) cnt.textContent = this.bets.size ? ` · ${this.bets.size}구역` : '';
+    if (cnt) cnt.textContent = this.bets.size ? ` · ${this.bets.size}구역${this.betOrigin === 'rebet' ? ' · 이전 라운드' : ''}` : '';
     const bal = this.q('[data-bal]');
     if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
+    this.paintRedouble();
+  }
+
+  /* 이전 베팅 ↔ 2배 버튼 상태 */
+  paintRedouble() {
+    const doubling = this.totalBet() > 0;
+    const btn = this.q('[data-double]');
+    const lbl = this.q('[data-redouble]');
+    const cap = this.q('[data-redouble-cap]');
+    if (lbl) lbl.textContent = doubling ? '×2' : '이전';
+    if (cap) cap.textContent = doubling ? '2배로 하다' : '이전 베팅';
+    if (btn) {
+      btn.classList.toggle('is-rebet', !doubling);
+      btn.setAttribute('aria-label', doubling ? '현재 베팅을 두 배로' : '직전 라운드 베팅을 그대로 불러오기');
+    }
   }
 
   syncBalance(balance) {
@@ -997,7 +1024,7 @@ class TableBase {
     this.setStatus('SYNC', '서버 라운드를 확인하는 중입니다');
     await this.syncLive({ initial: true });
     if (this.destroyed) return;
-    this.livePoll = setInterval(() => this.syncLive({}), 1000);
+    this.livePoll = setInterval(() => this.syncLive({}), 700);
     this.liveTick = setInterval(() => this.tickLive(), 100);
   }
 
@@ -1030,6 +1057,7 @@ class TableBase {
     if (this.phase === 'playing' && this.roundNo !== r.no) { this.deferred = st; return; }
     this.liveBetMs = Number(st.bet_ms) || 15000;
     this.livePeriodMs = Number(st.period_ms) || 30000;
+    if (st.shoe) this.applyShoe(st.shoe);
 
     const isNew = this.roundNo !== r.no;
     if (isNew) {
@@ -1037,10 +1065,12 @@ class TableBase {
       this.roundId += 1;
       this.roundEnds = new Date(r.ends_at).getTime() - this.clockSkew;
       this.closesAt = new Date(r.closes_at).getTime() - this.clockSkew;
-      /* 마감 2초 전에 베팅을 잠그고 그 즉시 서버로 제출 */
+      /* 마감 직전에 베팅을 잠그고 그 즉시 서버로 제출 */
       this.deadline = this.closesAt - LOCK_MS;
       this.roundStarted = new Date(r.started_at).getTime() - this.clockSkew;
       this.phase = 'betting';
+      /* 처음 화면에 들어왔을 때: 지난 라운드까지만 그림장에 보인다 */
+      if (this.roadUpTo === null || this.roadUpTo > this.roundNo - 1) this.roadUpTo = this.roundNo - 1;
       this.clearStage();
       this.clearResult();
       this.clearHighlights();
@@ -1070,11 +1100,47 @@ class TableBase {
     if (sig === this.historySig) return;
     this.historySig = sig;
     this.shared = history.slice();
-    if (this.road && this.cfg.roadEntry) {
-      this.road.set(this.shared.map((h) => this.cfg.roadEntry(h.outcome)).filter(Boolean));
-    }
+    this.renderRoad();
     this.renderRecent();
     this.renderTrend();
+  }
+
+  /* 슈 상태 — 새 슈로 바뀌면 그림장을 새 슈 기준으로 다시 그린다 */
+  applyShoe(shoe) {
+    if (!shoe) return;
+    const prev = this.shoe?.no;
+    this.shoe = shoe;
+    if (prev != null && Number(shoe.no) !== Number(prev)) {
+      this.roadUpTo = Math.min(this.roadUpTo ?? this.roundNo - 1, this.roundNo - 1);
+      toast(`새 슈 #${shoe.no} 로 교체했습니다 (${shoe.cut_pct}% 사용 시 교체)`, { type: 'info', timeout: 2200, title: 'SHOE' });
+    }
+    this.renderRoadMeta();
+    this.syncShoe?.();
+  }
+
+  /* 카드 공개 연출이 끝난(roadUpTo) 라운드만, 이번 슈의 기록만 */
+  roadEntries() {
+    const upTo = this.roadUpTo;
+    if (upTo === null || upTo === undefined) return [];
+    let list = (this.shared || []).filter((h) => h.no <= upTo);
+    const cur = this.shoe?.no;
+    if (cur !== undefined && cur !== null) {
+      const tagged = list.filter((h) => h.outcome && h.outcome.shoe_no !== undefined && h.outcome.shoe_no !== null);
+      if (tagged.length) list = tagged.filter((h) => Number(h.outcome.shoe_no) === Number(cur));
+    }
+    return list;
+  }
+
+  renderRoad() {
+    if (!this.road || !this.cfg.roadEntry) return;
+    this.road.set(this.roadEntries().map((h) => this.cfg.roadEntry(h.outcome)).filter(Boolean));
+    this.renderRoadMeta();
+  }
+
+  renderRoadMeta() {
+    const el = this.q('[data-road-meta]');
+    if (!el) return;
+    el.textContent = this.shoe ? `SHOE #${this.shoe.no} · ${this.shoe.used}/${this.shoe.total}장` : 'AUTO';
   }
 
   tickLive() {
@@ -1113,8 +1179,8 @@ class TableBase {
     if (!bets.length || total < this.min) {
       this.setStatus('RESULT', '결과를 기다리고 있습니다');
       // 공개 시점에 맞춰 빠르게 결과를 확인한다
-      for (let i = 0; i < 6; i += 1) {
-        await this.wait(420);
+      for (let i = 0; i < 10; i += 1) {
+        await this.wait(240);
         if (this.destroyed || this.shownRound === this.roundNo) return;
         if (this.phase !== 'locked') return;
         await this.syncLive({});
@@ -1155,6 +1221,9 @@ class TableBase {
         this.phase = 'playing';
         await this.animateRound(res);
         if (this.destroyed) return;
+        this.roadUpTo = Math.max(this.roadUpTo ?? 0, Number(res.round_no ?? round));
+        this.renderRoad();
+        this.renderRecent();
         this.showResult(res);
         this.pushRecent(res);
         this.phase = 'result';
@@ -1195,6 +1264,9 @@ class TableBase {
     const round = this.roundNo;
     await this.animateRound({ result: outcome, bet: 0, payout: 0, net: 0, balance: this.ctx.balance(), spectator: true });
     if (this.destroyed) return;
+    this.roadUpTo = Math.max(this.roadUpTo ?? 0, Number(round));
+    this.renderRoad();
+    this.renderRecent();
     if (this.roundNo !== round) { this.phase = 'result'; return; }
     if (res) this.showResult(res); else this.showSpectatorResult(outcome);
     this.phase = 'result';
@@ -1586,7 +1658,7 @@ class BaccaratTable extends TableBase {
         '타이(T)가 나오면 플레이어·뱅커 베팅은 반환되고 타이 베팅만 8:1로 지급됩니다.',
         '통계 바의 0% 버튼으로 수수료를 끄면(OFF=5%) 뱅커 1.95배·극상의 6 숨김, 켜면(ON) 뱅커 2.00배·극상의 6(15:1) 사용.',
         '플레이어·뱅커 보너스 베팅은 본 베팅(플레이어+뱅커+타이) 합계의 50%까지만 걸 수 있습니다.',
-        '그림장의 BEB·SR·CP 중국점을 누르면 3종 중국점을 크게 볼 수 있습니다. 그림장은 가로로 밀어 2페이지(확대 비드플레이트·상세 통계)로 전환됩니다.',
+        '그림장의 BEB·SR·CP은 빅아이보이·스몰로드·바퀴벌레 중국점입니다. 그림장은 가로로 밀어 2페이지(확대 비드플레이트)로 전환됩니다.',
       ],
       tip: '사이드 베팅은 서버가 카드·무늬로 판정합니다. 타이에서 플레이어·뱅커 베팅은 반환됩니다.',
       init: (s) => s.initBoard(),
@@ -1651,6 +1723,7 @@ class BaccaratTable extends TableBase {
             </div>
           </div>
           <div class="bct__shoe" data-shoe aria-hidden="true">
+            <span class="bct__shoe-meter" data-shoe-meter>312</span>
             <span class="bct__shoe-cards"><i></i><i></i><i></i></span>
             <span class="bct__shoe-body"><span class="bct__shoe-lamp"></span><span class="bct__shoe-label">SHOE</span></span>
           </div>
@@ -1684,7 +1757,7 @@ class BaccaratTable extends TableBase {
             <div class="bct__bead"><div class="bct__beadscroll" data-beadscroll><div class="bd" data-bead></div></div></div>
           </div>
           <div class="bct__china" data-chinawrap>
-            <span class="bct__china-hint">눌러서 크게 보기</span>
+            <span class="bct__china-hint">BEB · SR · CP</span>
             <div class="cg cg--beb"><span class="bct__china-tag">BEB</span><div class="cgscroll"><div class="cg__cells" data-china="beb"></div></div></div>
             <div class="cg cg--sm"><span class="bct__china-tag">SR</span><div class="cgscroll"><div class="cg__cells" data-china="small"></div></div></div>
             <div class="cg cg--pig"><span class="bct__china-tag">CP</span><div class="cgscroll"><div class="cg__cells" data-china="pig"></div></div></div>
@@ -1692,13 +1765,9 @@ class BaccaratTable extends TableBase {
           </div>
           <div class="bct__page" data-page="1">
             <div class="bct__p2">
-              <div class="bct__p2box">
+              <div class="bct__p2box bct__p2box--bead">
                 <div class="bct__p2hd"><span>BEAD PLATE · 6줄</span><b data-beadcount>0수</b></div>
                 <div class="bct__beadgrid" data-beadgrid></div>
-              </div>
-              <div class="bct__p2box">
-                <div class="bct__p2hd"><span>상세 통계</span><b>최근 <i data-detail-n>0</i>수</b></div>
-                <div class="dstat" data-detail-body></div>
               </div>
             </div>
           </div>
@@ -1777,8 +1846,8 @@ class BaccaratTable extends TableBase {
             </button>
           </div>
           <div class="bct__cgrp bct__cgrp--r">
-            <button type="button" class="cbtn cbtn--x2" data-double aria-label="현재 베팅 2배"><b>×2</b></button>
-            <span class="clabel">2배로 하다</span>
+            <button type="button" class="cbtn cbtn--x2" data-double aria-label="현재 베팅 2배"><b data-redouble>×2</b></button>
+            <span class="clabel" data-redouble-cap>2배로 하다</span>
             <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
             </button>
@@ -1811,12 +1880,7 @@ class BaccaratTable extends TableBase {
     this.q('[data-pred-b]')?.addEventListener('click', (e) => { e.stopPropagation(); sound.click(); this.setPredict('b'); });
     /* 그림장 좌우 스와이프 · 도트 전환 */
     this.bindPager();
-    /* 중국점 영역 누르면 확대 모달 */
-    this.q('[data-chinawrap]')?.addEventListener('click', (e) => {
-      if (this._pagerDragged) return;
-      if (e.target.closest('button')) return;
-      this.openChinaModal();
-    });
+    /* 중국점 영역은 확대 없이 그대로 보여 준다(기록은 계속 쌓인다) */
     /* 그림장 접기/펼치기 */
     this.q('[data-roadfold]')?.addEventListener('click', (e) => {
       const wrap = this.q('[data-chinawrap]');
@@ -1910,7 +1974,7 @@ class BaccaratTable extends TableBase {
         d.setAttribute('aria-selected', String(on));
       });
       const nm = this.q('[data-pgname]');
-      if (nm) nm.textContent = this.page ? '비드플레이트 · 상세 통계' : '빅로드 · 중국점';
+      if (nm) nm.textContent = this.page ? '비드플레이트 · 확대' : '빅로드 · 중국점';
       host?.setAttribute('data-page-on', String(this.page));
     };
     this.applyPage = apply;
@@ -1988,13 +2052,13 @@ class BaccaratTable extends TableBase {
     }
   }
 
-  /* 2페이지 — 확대 비드플레이트(6줄) + P/B/T·페어·내추럴·승률 상세 통계 */
+  /* 2페이지 — 확대 비드플레이트(6줄) */
   renderDetail() {
-    const outs = this.shared.map((h) => h.outcome).filter(Boolean);
+    const outs = this.roadEntries().map((h) => h.outcome).filter(Boolean);
     const n = outs.length;
     const grid = this.q('[data-beadgrid]');
     if (grid) {
-      const list = outs.slice(-60);
+      const list = outs.slice(-120);
       grid.innerHTML = list.length
         ? list.map((o) => {
           const k = o.winner === 'player' ? 'p' : o.winner === 'banker' ? 'b' : 't';
@@ -2005,36 +2069,6 @@ class BaccaratTable extends TableBase {
     }
     const bcEl = this.q('[data-beadcount]');
     if (bcEl) bcEl.textContent = `${n}수`;
-    const dn = this.q('[data-detail-n]');
-    if (dn) dn.textContent = String(n);
-    const cnt = (fn) => outs.filter(fn).length;
-    const pct = (v) => (n ? `${Math.round((v / n) * 100)}%` : '—');
-    const pc = cnt((o) => o.winner === 'player');
-    const bcn = cnt((o) => o.winner === 'banker');
-    const tc = cnt((o) => o.winner === 'tie');
-    const pp = cnt((o) => o.player_pair);
-    const bp = cnt((o) => o.banker_pair);
-    const perf = cnt((o) => o.perfect_pair);
-    const either = cnt((o) => o.either_pair);
-    const pnat = cnt((o) => o.player_natural);
-    const bnat = cnt((o) => o.banker_natural);
-    const mine = Object.values(this.myRounds || {});
-    const wins = mine.filter((r) => r.net > 0).length;
-    const rows = [
-      ['P 플레이어', `${pc} · ${pct(pc)}`],
-      ['B 뱅커', `${bcn} · ${pct(bcn)}`],
-      ['T 타이', `${tc} · ${pct(tc)}`],
-      ['P 페어', `${pp} · ${pct(pp)}`],
-      ['B 페어', `${bp} · ${pct(bp)}`],
-      ['퍼펙트 페어', `${perf} · ${pct(perf)}`],
-      ['이더 페어', `${either} · ${pct(either)}`],
-      ['내추럴', `P ${pnat} · B ${bnat}`],
-      ['내 승률', mine.length ? `${wins}/${mine.length} · ${Math.round((wins / mine.length) * 100)}%` : '—'],
-    ];
-    const body = this.q('[data-detail-body]');
-    if (body) {
-      body.innerHTML = rows.map(([k, v]) => `<div class="dstat__row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
-    }
   }
 
   destroy() {
@@ -2091,9 +2125,10 @@ class BaccaratTable extends TableBase {
     const t = this.q('[data-total]');
     if (t) t.textContent = `₩${fmt(total)}`;
     const cnt = this.q('[data-betcount]');
-    if (cnt) cnt.textContent = this.bets.size ? ` · ${this.bets.size}구역` : '';
+    if (cnt) cnt.textContent = this.bets.size ? ` · ${this.bets.size}구역${this.betOrigin === 'rebet' ? ' · 이전 라운드' : ''}` : '';
     const bal = this.q('[data-bal]');
     if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
+    this.paintRedouble();
     this.paintZoneAmounts();
   }
 
@@ -2119,8 +2154,15 @@ class BaccaratTable extends TableBase {
     if (sig === this.historySig) return;
     this.historySig = sig;
     this.shared = (history || []).slice();
-    this.road?.set(this.shared.map((h) => h.outcome));
+    this.renderRoad();
     this.renderStats();
+  }
+
+  /* 그림장은 카드 공개 연출이 끝난 라운드까지만, 이번 슈 기록만 그린다 */
+  renderRoad() {
+    if (!this.road) return;
+    this.road.set(this.roadEntries().map((h) => h.outcome).filter(Boolean));
+    this.renderRoadMeta();
   }
 
   renderStats() {
@@ -2149,7 +2191,7 @@ class BaccaratTable extends TableBase {
     if (rc) rc.textContent = n ? `${n}수` : '—';
     const list = this.q('[data-recent]');
     if (list) {
-      list.innerHTML = this.shared.slice(-12).reverse().map((h) => {
+      list.innerHTML = this.roadEntries().slice(-12).reverse().map((h) => {
         const o = h.outcome || {};
         const k = o.winner === 'player' ? 'p' : o.winner === 'banker' ? 'b' : 't';
         const w = { p: '플레이어', b: '뱅커', t: '타이' }[k];
@@ -2232,6 +2274,12 @@ class BaccaratTable extends TableBase {
   syncShoe() {
     const shoe = this.q('[data-shoe]');
     if (shoe) shoe.classList.toggle('is-live', this.phase === 'betting');
+    const meter = this.q('[data-shoe-meter]');
+    if (meter && this.shoe) {
+      meter.textContent = String(this.shoe.remaining);
+      meter.title = `슈 #${this.shoe.no} · ${this.shoe.used}/${this.shoe.total}장 사용 · ${this.shoe.cut_pct}%에서 교체`;
+      meter.classList.toggle('is-low', Number(this.shoe.remaining) <= 60);
+    }
   }
 
   slotFor(side, i) {
@@ -2464,35 +2512,6 @@ class BaccaratTable extends TableBase {
   applyBetList(list) {
     super.applyBetList(list);
     this.clampBonus();
-  }
-
-  /* ============================================================
-     중국점 크게 보기 — 그림장을 누르면 3종 중국점을 크게
-     ============================================================ */
-  openChinaModal() {
-    if (!this.road) return;
-    const { heights } = bacRoadLayout(this.road.outcomes);
-    const marks = bacChinaMarks(heights);
-    const row = (tag, name, list, cls) => `
-      <div class="cmrow">
-        <span class="cmrow__tag ${cls}">${tag}</span>
-        <div class="cmrow__body">
-          <b class="cmrow__nm">${name}</b>
-          <div class="cmrow__cells">${list.length
-    ? list.map((m) => `<span class="cm__c${m.red ? ' is-r' : ''}"><i></i></span>`).join('')
-    : '<span class="hint">아직 완성된 열이 없습니다</span>'}</div>
-        </div>
-      </div>`;
-    const body = `
-      <div class="cm">
-        <p class="cm__legend"><span><i class="is-r"></i>빨강 = k열 전과 높이 같음</span><span><i></i>파랑 = 다름</span></p>
-        ${row('BEB', '빅아이보이 · 2열 주기', marks.beb, 'is-beb')}
-        ${row('SR', '스몰로드 · 3열 주기', marks.sm, 'is-sm')}
-        ${row('CP', '바퀴벌레 · 4열 주기', marks.pig, 'is-pig')}
-        <p class="cm__tip">중국점은 앞서 나온 열의 높이와 같은지(빨강) 다른지(파랑)를 이어 붙인 패턴입니다. 기록이 쌓일수록 오른쪽에 칸이 추가됩니다.</p>
-      </div>`;
-    openModal({ title: '중국점 크게 보기', body, size: '760px' });
-    sound.click();
   }
 
   /* ---------------- 결과 배너 ---------------- */

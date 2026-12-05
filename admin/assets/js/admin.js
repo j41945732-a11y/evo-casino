@@ -18,6 +18,7 @@ const S = {
   histQuery: '',
   histGame: '',
   histPage: 1,
+  histSel: new Set(),
   logPage: 1,
   balanceCache: new Map(),
   pending: 0,
@@ -59,6 +60,7 @@ const ACTION = {
   announcement_create: ['공지 작성', 'gold'], announcement_update: ['공지 수정', 'gold'],
   announcement_delete: ['공지 삭제', 'red'],
   setting_update: ['설정 변경', 'blue'], game_update: ['게임 설정', 'blue'],
+  user_delete: ['회원 삭제', 'red'], participants_reset: ['참가자 초기화', 'red'], history_delete: ['기록 삭제', 'red'],
 };
 
 const view = () => document.getElementById('view');
@@ -397,15 +399,34 @@ async function loadMembers() {
         <td data-label="상태">${u.status === 'active' ? '<span class="badge badge--green">활성</span>' : '<span class="badge badge--red">정지</span>'}</td>
         <td data-label="가입일" class="muted">${dt(u.created_at)}</td>
         <td data-label="최근 로그인" class="muted">${u.last_login_at ? timeAgo(u.last_login_at) : '—'}</td>
-        <td data-label="관리" class="t-right"><button class="btn btn--sm btn--ghost" data-detail="${esc(u.id)}">상세</button></td>
+        <td data-label="관리" class="t-right"><div class="row" style="gap:5px;justify-content:flex-end">
+          <button class="btn btn--sm btn--ghost" data-detail="${esc(u.id)}">상세</button>
+          ${u.role === 'admin' ? '' : `<button class="btn btn--sm btn--danger" data-del="${esc(u.id)}" data-name="${esc(u.nickname || u.username)}" data-user="${esc(u.username)}">삭제</button>`}
+        </div></td>
       </tr>`).join('')}</tbody></table></div>`
       : emptyState({ title: '조건에 맞는 회원이 없습니다', desc: '참가자가 가입하면 이곳에 표시됩니다. 관리자 계정은 “관리자 포함”을 켜면 볼 수 있습니다.', icon: 'users' });
 
     host.querySelectorAll('[data-user]').forEach((tr) => tr.addEventListener('click', (e) => {
-      if (e.target.closest('[data-detail]')) return;
+      if (e.target.closest('[data-detail]') || e.target.closest('[data-del]')) return;
       openMember(tr.dataset.user);
     }));
     host.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); openMember(b.dataset.detail); }));
+    host.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const ok = await confirmModal({
+        title: '참가자 계정 삭제',
+        message: `<b>${esc(b.dataset.name)}</b> (@${esc(b.dataset.user)}) 계정을 완전히 삭제합니다.`,
+        detail: '계정·프로필·칩 잔액·원장·베팅/게임 기록·정산 신청·세션이 모두 삭제되며 <b>되돌릴 수 없습니다</b>.<br>관리자 계정과 사이트 설정은 삭제되지 않습니다.',
+        confirmLabel: '계정 삭제', tone: 'danger',
+      });
+      if (!ok) return;
+      try {
+        const res = await adminApi.userDelete(b.dataset.del);
+        const d = res.deleted || {};
+        toast(`@${esc(res.username || b.dataset.user)} 계정을 삭제했습니다. (기록 ${fmt(d.game_history || 0)}건 · 원장 ${fmt(d.wallet_transactions || 0)}건)`, { type: 'ok', timeout: 4000 });
+        loadMembers();
+      } catch (err) { handleError(err); }
+    }));
 
     pager.hidden = res.total <= 30;
     pager.innerHTML = `<span>${S.memberPage} 페이지 · 총 ${fmt(res.total)}명</span>
@@ -460,10 +481,27 @@ function renderMemberModal(m, d) {
   const footer = m.modal.querySelector('.modal-ft');
   footer.innerHTML = `
     <button class="btn btn--ghost" data-close3>닫기</button>
+    ${u.role === 'admin' ? '' : '<button class="btn btn--ghost" data-delete style="color:#FCA5A5;border-color:rgba(248,113,113,.4)">계정 삭제</button>'}
     <button class="btn ${u.status === 'active' ? 'btn--danger' : 'btn--green'}" data-status>${u.status === 'active' ? '이용 정지' : '정지 해제'}</button>
     <button class="btn btn--ghost" data-revoke>${icons.minus} 칩 회수</button>
     <button class="btn btn--gold" data-grant>${icons.plus} 칩 지급</button>`;
   footer.querySelector('[data-close3]').addEventListener('click', m.close);
+  footer.querySelector('[data-delete]')?.addEventListener('click', async () => {
+    const ok = await confirmModal({
+      title: '참가자 계정 삭제',
+      message: `<b>${esc(p.nickname || u.username)}</b> (@${esc(u.username)}) 계정을 완전히 삭제합니다.`,
+      detail: `보유 칩 <b>${fmt(w.balance)}</b> · 게임 기록 <b>${fmt(history.length)}</b>건 · 원장 <b>${fmt(txs.length)}</b>건이 함께 삭제되며 <b>되돌릴 수 없습니다</b>.<br>관리자 계정과 사이트 설정은 삭제되지 않습니다.`,
+      confirmLabel: '계정 삭제', tone: 'danger',
+    });
+    if (!ok) return;
+    try {
+      const res = await adminApi.userDelete(u.id);
+      const dd = res.deleted || {};
+      toast(`@${esc(res.username || u.username)} 계정을 삭제했습니다. (기록 ${fmt(dd.game_history || 0)}건 · 원장 ${fmt(dd.wallet_transactions || 0)}건 정리)`, { type: 'ok', timeout: 4000 });
+      m.close();
+      if (S.route === '#/members') loadMembers();
+    } catch (err) { handleError(err); }
+  });
 
   const body = bd.querySelector('[data-tabbody]');
   const paint = (tab) => {
@@ -714,7 +752,7 @@ async function processSettlement(row, action) {
 async function viewHistory() {
   view().innerHTML = `
     <div class="admin-page-hd">
-      <div><h1>전체 게임 기록</h1><p>모든 참가자의 베팅과 결과를 최신순으로 조회합니다.</p></div>
+      <div><h1>전체 게임 기록</h1><p>모든 참가자의 베팅과 결과를 최신순으로 조회하고, 기록을 선택·개별·참가자별·전체로 삭제합니다.</p></div>
       <span class="hint" data-sums></span>
     </div>
     <div class="toolbar">
@@ -723,28 +761,93 @@ async function viewHistory() {
         ${S.games.map((g) => `<option value="${esc(g.slug)}" ${S.histGame === g.slug ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}
       </select>
       <button class="btn btn--gold" data-search>조회</button>
+      <span class="spacer"></span>
+      <button class="btn btn--ghost" data-del-sel disabled>선택 삭제</button>
+      <button class="btn btn--danger" data-del-all>전체 기록 삭제</button>
     </div>
     <div class="tbl-wrap" data-table>${loading(6)}</div>
     <div class="pager" data-pager hidden></div>`;
 
+  S.histSel = new Set();
   view().querySelector('[data-q]').addEventListener('input', (e) => { S.histQuery = e.target.value; });
   view().querySelector('[data-game]').addEventListener('change', (e) => { S.histGame = e.target.value; });
   view().querySelector('[data-search]').addEventListener('click', () => loadHistory(1));
   view().querySelector('[data-q]').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadHistory(1); });
+  view().querySelector('[data-del-sel]').addEventListener('click', () => deleteSelectedHistory());
+  view().querySelector('[data-del-all]').addEventListener('click', () => deleteAllHistory());
   loadHistory(1);
+}
+
+function updateHistSel() {
+  const btn = view().querySelector('[data-del-sel]');
+  if (!btn) return;
+  const n = S.histSel?.size || 0;
+  btn.disabled = n === 0;
+  btn.textContent = n ? `선택 ${fmt(n)}건 삭제` : '선택 삭제';
+}
+
+async function deleteSelectedHistory() {
+  const ids = [...(S.histSel || [])];
+  if (!ids.length) return;
+  const ok = await confirmModal({
+    title: '게임 기록 삭제',
+    message: `선택한 게임 기록 <b>${fmt(ids.length)}건</b>을 삭제하시겠습니까?`,
+    detail: '기록과 연결된 세션 행이 함께 정리됩니다. 참가자의 칩 잔액과 원장(입출금 기록)은 바뀌지 않습니다.',
+    confirmLabel: '삭제', tone: 'danger',
+  });
+  if (!ok) return;
+  try {
+    const res = await adminApi.historyDelete({ ids });
+    toast(`게임 기록 ${fmt(res.deleted_history || 0)}건 · 세션 ${fmt(res.deleted_sessions || 0)}건을 삭제했습니다.`, { type: 'ok' });
+    S.histSel.clear();
+    loadHistory(S.histPage || 1);
+  } catch (e) { handleError(e); }
+}
+
+async function deleteHistoryOfUser(userId, name, username) {
+  const ok = await confirmModal({
+    title: '참가자 게임 기록 전체 삭제',
+    message: `<b>${esc(name)}</b> (@${esc(username)}) 님의 게임 기록을 <b>모두</b> 삭제하시겠습니까?`,
+    detail: '그 참가자의 기록·세션만 지우며 다른 참가자의 기록과 잔액, 원장에는 영향이 없습니다. <b>되돌릴 수 없습니다.</b>',
+    confirmLabel: '기록 전체 삭제', tone: 'danger',
+  });
+  if (!ok) return;
+  try {
+    const res = await adminApi.historyDelete({ user_id: userId });
+    toast(`@${esc(username)} 게임 기록 ${fmt(res.deleted_history || 0)}건을 삭제했습니다.`, { type: 'ok' });
+    loadHistory(S.histPage || 1);
+  } catch (e) { handleError(e); }
+}
+
+async function deleteAllHistory() {
+  const ok = await confirmModal({
+    title: '전체 게임 기록 삭제',
+    message: '모든 참가자의 게임 기록을 <b>전부</b> 삭제하시겠습니까?',
+    detail: '참가자 계정·칩 잔액·관리자 계정·사이트 설정은 그대로 유지됩니다. 게임 기록과 연결 세션만 삭제되며 <b>되돌릴 수 없습니다.</b>',
+    confirmLabel: '전체 삭제', tone: 'danger',
+  });
+  if (!ok) return;
+  try {
+    const res = await adminApi.historyDelete({ all: true });
+    toast(`전체 게임 기록 ${fmt(res.deleted_history || 0)}건 · 세션 ${fmt(res.deleted_sessions || 0)}건을 삭제했습니다.`, { type: 'ok' });
+    S.histSel.clear();
+    loadHistory(1);
+  } catch (e) { handleError(e); }
 }
 
 async function loadHistory(page) {
   const host = view().querySelector('[data-table]');
   const pager = view().querySelector('[data-pager]');
+  S.histPage = page;
   host.innerHTML = loading(6);
   try {
     const res = await adminApi.history(S.histQuery, S.histGame, page, 50);
     const rows = res.rows || [];
     view().querySelector('[data-sums]').innerHTML = `총 ${fmt(res.total)}건 · 베팅 ${fmt(res.sums?.bet)} · 지급 ${fmt(res.sums?.payout)}`;
     host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
-      <thead><tr><th>시간</th><th>회원</th><th>게임</th><th>결과</th><th class="t-right">베팅</th><th class="t-right">지급</th><th class="t-right">순손익</th><th class="t-right">잔액</th></tr></thead>
+      <thead><tr><th style="width:28px"><input type="checkbox" data-check-all aria-label="전체 선택"></th><th>시간</th><th>회원</th><th>게임</th><th>결과</th><th class="t-right">베팅</th><th class="t-right">지급</th><th class="t-right">순손익</th><th class="t-right">잔액</th><th class="t-right">삭제</th></tr></thead>
       <tbody>${rows.map((h) => `<tr>
+        <td><input type="checkbox" data-check="${esc(h.id)}" aria-label="선택"></td>
         <td data-label="시간" class="muted nowrap">${dt(h.played_at)}</td>
         <td data-label="회원"><div class="who"><div><b>${esc(h.nickname || '—')}</b><span>@${esc(h.username)}</span></div></div></td>
         <td data-label="게임"><b style="font-size:12.5px">${esc(h.game_name)}</b></td>
@@ -753,8 +856,42 @@ async function loadHistory(page) {
         <td data-label="지급" class="t-right money">${fmt(h.payout_amount)}</td>
         <td data-label="순손익" class="t-right money ${h.net_delta > 0 ? 'pos' : h.net_delta < 0 ? 'neg' : ''}">${h.net_delta > 0 ? '+' : ''}${fmt(h.net_delta)}</td>
         <td data-label="잔액" class="t-right money dim">${fmt(h.balance_after)}</td>
+        <td data-label="삭제" class="t-right nowrap">
+          <button class="btn btn--sm btn--ghost" data-del-one="${esc(h.id)}" title="이 기록 삭제">삭제</button>
+          <button class="btn btn--sm btn--ghost" data-del-user="${esc(h.user_id)}" data-name="${esc(h.nickname || '')}" data-uname="${esc(h.username)}" title="이 참가자의 기록 전체 삭제">회원 전체</button>
+        </td>
       </tr>`).join('')}</tbody></table></div>`
       : emptyState({ title: '게임 기록이 없습니다', desc: '조건을 바꿔 다시 조회해 보세요.', icon: 'history' });
+
+    const all = host.querySelector('[data-check-all]');
+    all?.addEventListener('change', () => {
+      host.querySelectorAll('[data-check]').forEach((cb) => {
+        cb.checked = all.checked;
+        if (all.checked) S.histSel.add(cb.dataset.check); else S.histSel.delete(cb.dataset.check);
+      });
+      updateHistSel();
+    });
+    host.querySelectorAll('[data-check]').forEach((cb) => cb.addEventListener('change', () => {
+      if (cb.checked) S.histSel.add(cb.dataset.check); else S.histSel.delete(cb.dataset.check);
+      updateHistSel();
+    }));
+    host.querySelectorAll('[data-del-one]').forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmModal({
+        title: '게임 기록 삭제', message: '이 게임 기록 1건을 삭제하시겠습니까?',
+        detail: '연결된 세션이 함께 정리됩니다. 칩 잔액과 원장은 바뀌지 않습니다.', confirmLabel: '삭제', tone: 'danger',
+      });
+      if (!ok) return;
+      try {
+        const res = await adminApi.historyDelete({ ids: [b.dataset.delOne] });
+        toast(`게임 기록 ${fmt(res.deleted_history || 0)}건을 삭제했습니다.`, { type: 'ok' });
+        S.histSel.delete(b.dataset.delOne);
+        loadHistory(S.histPage || 1);
+      } catch (e) { handleError(e); }
+    }));
+    host.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', () =>
+      deleteHistoryOfUser(b.dataset.delUser, b.dataset.name || b.dataset.uname, b.dataset.uname)));
+
+    updateHistSel();
     pager.hidden = res.total <= 50;
     pager.innerHTML = `<span>${page} 페이지 · 총 ${fmt(res.total)}건</span>
       <div class="btns"><button class="btn btn--sm btn--ghost" data-prev ${page <= 1 ? 'disabled' : ''}>이전</button>
@@ -943,9 +1080,25 @@ async function viewSettings() {
           <div class="save-row"><button class="btn btn--gold" data-save="maint">저장</button></div>
         </div></div>
       </div>
-    </div>`;
+      <div class="panel">
+        <div class="panel-hd"><h2>${icons.cards} 바카라 슈</h2></div>
+        <div class="panel-bd"><div class="form-grid">
+          <div class="field"><label for="s-cut">슈 교체 비율 (%)</label>
+            <input class="input num" id="s-cut" inputmode="numeric" min="80" max="90" value="${Number(val('baccarat_cut_pct', 85))}">
+            <span class="hint">6덱 312장 중 이 비율(80~90%)을 사용하면 새 슈로 교체합니다. 현재 ${Number(val('baccarat_cut_pct', 85))}% = ${Math.floor(312 * Number(val('baccarat_cut_pct', 85)) / 100)}장 사용 시.</span>
+          </div>
+          <div class="save-row"><button class="btn btn--gold" data-save="shoe">저장</button></div>
+        </div></div>
+      </div>
 
-  const save = async (key, value) => adminApi.setting(key, value);
+      <div class="panel">
+        <div class="panel-hd"><h2>${icons.shield} 위험 구역</h2></div>
+        <div class="panel-bd"><div class="form-grid">
+          <p class="hint" style="margin:0">모든 참가자 계정·프로필·칩 잔액·원장·게임 기록·정산 신청을 삭제합니다. <b style="color:#FCA5A5">되돌릴 수 없습니다.</b> 관리자 계정·게임/사이트 설정은 그대로 유지됩니다.</p>
+          <div class="save-row"><button class="btn btn--danger" data-reset>전체 참가자 및 데이터 초기화</button></div>
+        </div></div>
+      </div>
+    </div>`;
   const run = async (btn, tasks) => {
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span>';
     try {
@@ -973,6 +1126,50 @@ async function viewSettings() {
     ['maintenance', g('#s-maint').checked],
     ['maintenance_message', g('#s-maintmsg').value.trim()],
   ]));
+  view().querySelector('[data-save="shoe"]').addEventListener('click', async (e) => {
+    const v = Number(g('#s-cut').value.replace(/[^\d]/g, ''));
+    if (!(v >= 80 && v <= 90)) { toast('슈 교체 비율은 80~90% 사이로 입력해 주세요.', { type: 'err' }); return; }
+    await run(e.currentTarget, [['baccarat_cut_pct', v]]);
+    viewSettings();
+  });
+  view().querySelector('[data-reset]').addEventListener('click', () => resetParticipantsModal());
+}
+
+function resetParticipantsModal() {
+  const m = openModal({
+    title: '전체 참가자 및 데이터 초기화',
+    body: `
+      <div class="col" style="gap:12px">
+        <p style="font-size:13px;color:var(--text-2);line-height:1.65;margin:0">
+          모든 <b>참가자</b>의 계정·프로필·칩 잔액·원장·베팅/게임 기록·정산 신청·세션이 삭제됩니다.<br>
+          <b>관리자 계정, 관리자 권한, 게임/사이트 설정, 게임 코드는 유지됩니다.</b>
+        </p>
+        <div class="bp-result" style="padding:11px 13px;color:#FCA5A5;border-color:rgba(248,113,113,.35)">이 작업은 되돌릴 수 없습니다. 먼저 백업을 받아 두세요.</div>
+        <div class="field"><label for="rs-confirm">계속하려면 <b>RESET</b> 을 입력하세요</label>
+          <input class="input" id="rs-confirm" placeholder="RESET" autocomplete="off"></div>
+        <div class="field-err" data-err></div>
+      </div>`,
+    footer: `<button class="btn btn--ghost" data-cancel>취소</button><button class="btn btn--danger" data-go disabled>초기화 실행</button>`,
+  });
+  const input = m.modal.querySelector('#rs-confirm');
+  const go = m.modal.querySelector('[data-go]');
+  m.modal.querySelector('[data-cancel]').addEventListener('click', m.close);
+  input.addEventListener('input', () => { go.disabled = input.value.trim().toUpperCase() !== 'RESET'; });
+  go.addEventListener('click', async () => {
+    go.disabled = true; go.textContent = '초기화 중…';
+    try {
+      const res = await adminApi.participantsReset('RESET');
+      const d = res.deleted || {};
+      m.close();
+      toast(`참가자 ${fmt(res.participants_before)}명과 데이터 ${fmt((d.users || 0) + (d.game_history || 0) + (d.wallet_transactions || 0))}건을 삭제했습니다. 관리자 ${fmt(res.admins)}명은 유지됩니다.`, { type: 'ok', timeout: 6000 });
+      viewSettings();
+    } catch (e) {
+      go.disabled = false; go.textContent = '초기화 실행';
+      const err = m.modal.querySelector('[data-err]');
+      if (err) err.textContent = e.message;
+      else handleError(e);
+    }
+  });
 }
 
 /* ================= 로그 ================= */

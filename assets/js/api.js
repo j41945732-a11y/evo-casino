@@ -110,6 +110,7 @@ export const api = {
   bjSplit: (handId) => request('blackjack/split', { method: 'POST', body: { hand_id: handId } }),
   bjActive: () => request('blackjack/active'),
   history: (limit = 30, game = '') => request('history', { query: { limit, game } }),
+  historyDetail: (id) => request(`history/${encodeURIComponent(id)}`),
   transactions: (limit = 30) => request('transactions', { query: { limit } }),
   settlements: (limit = 30) => request('settlements', { query: { limit } }),
   requestSettlement: (amount, key) => request('settlements', { method: 'POST', body: { amount, idempotency_key: key } }),

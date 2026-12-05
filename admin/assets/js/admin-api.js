@@ -82,4 +82,8 @@ export const adminApi = {
   gameUpdate: (payload) => request('game-update', { method: 'POST', body: payload }),
   logs: (page = 1, limit = 50) => request('logs', { query: { page, limit } }),
   history: (q, game, page = 1, limit = 50) => request('history', { query: { q, game, page, limit } }),
+  historyDelete: (payload) => request('history-delete', { method: 'POST', body: payload }),
+  userDelete: (user_id) => request('user-delete', { method: 'POST', body: { user_id } }),
+  participantsReset: (confirm) => request('participants-reset', { method: 'POST', body: { confirm } }),
+  pruneRounds: (keep = 400) => request('prune-rounds', { method: 'POST', body: { keep } }),
 };

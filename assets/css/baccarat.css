@@ -908,3 +908,34 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
 .cmrow:nth-child(4) .cm__c i{width:18px; height:3px; border:0; border-radius:1px; background:#2F6BDE; transform:rotate(-40deg)}
 .cmrow:nth-child(4) .cm__c.is-r i{background:#E23B3B}
 .cm__tip{font-size:11px; color:var(--muted-2); line-height:1.6}
+
+/* ============================================================
+   v10.1 · 상세 통계 제거 · 그림장 확장 · 이전 베팅/2배 · 슈 미터 (2026-12-05)
+   ============================================================ */
+/* 페이지 2는 비드플레이트 하나만 — 남는 폭을 모두 쓴다 */
+.bct__p2 { grid-template-columns: 1fr; }
+.bct__p2box--bead { height: 100%; display: flex; flex-direction: column; }
+.bct__p2box--bead .bct__beadgrid { flex: 1 1 auto; }
+
+/* 중국점은 확대 없이 그대로 — 커서·힌트 제거 */
+.bct__china { cursor: default; }
+.bct__china-hint { cursor: default; }
+
+/* 이전 베팅 ↔ 2배 (2× 자리 하나) */
+.cbtn.is-rebet { border-color: rgba(246, 227, 163, .55); }
+.cbtn.is-rebet b { font-size: 11px; letter-spacing: .02em; }
+
+/* 슈 남은 장수 미터 */
+.bct__shoe-meter {
+  position: absolute; left: 50%; top: -12px; transform: translateX(-50%);
+  font-family: var(--font-num); font-size: 8.5px; font-weight: 800;
+  color: #F6E3A3; background: rgba(12, 10, 8, .84);
+  border: 1px solid rgba(246, 227, 163, .34); border-radius: 99px;
+  padding: 1px 6px; z-index: 4; white-space: nowrap;
+}
+.bct__shoe-meter.is-low { color: #FFC9BF; border-color: rgba(248, 114, 114, .6); }
+
+/* 그림장 확장: 6줄을 유지하되 폭을 끝까지 쓰고 빈 칸 없이 이어 붙인다 */
+@media (min-width: 760px) {
+  .bct__p2box--bead .bct__beadgrid { grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); }
+}
