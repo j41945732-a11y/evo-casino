@@ -1084,3 +1084,23 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
 }
 .bct__ctrl .bct__cgrp{flex:0 0 auto}
 .bct__ctrl .bct__cgrp--r{margin-left:6px}
+
+/* 그림장 — 빅로드+중국점 / 비드플레이트 2페이지 (고정 높이, 옆으로 밀기) */
+.bct__board{--pg-h:calc(var(--rdh) * 6 + var(--cdh) * 3 + 30px);display:flex;flex-direction:column;gap:4px}
+.bct__pgclip{height:var(--pg-h);overflow:hidden;border-radius:8px}
+.bct__pages{display:flex;height:100%;transition:transform .32s cubic-bezier(.2,.8,.2,1);touch-action:pan-y;will-change:transform}
+.bct__page{flex:0 0 100%;min-width:0;height:100%;display:flex;flex-direction:column}
+.bct__page--bead{justify-content:center}
+.bct__page .bct__roadcard{display:flex;flex-direction:column;height:100%;border-radius:8px}
+.bct__page--bead .bct__roadcard{height:auto}
+.bct__china{display:grid;gap:1px;padding:3px 6px 5px;border-top:1px solid #E2E6EC;background:#FBFCFD}
+.bct__pager{display:flex;align-items:center;gap:4px;height:18px;padding:0 1px}
+.bct__ptab{height:18px;padding:0 9px;border-radius:99px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:rgba(255,255,255,.6);font-size:8px;font-weight:800;font-family:inherit;cursor:pointer}
+.bct__ptab.is-on{background:#F3D24B;border-color:#F3D24B;color:#2A1F00}
+.bct__pghint{margin-left:auto;font-size:7.5px;color:rgba(255,255,255,.32)}
+.bct__page--bead .bct__beadscroll{flex:0 0 auto;height:calc(var(--rdw) * 6 + 8px);align-items:center}
+.bct__page--bead .bd{margin:0 auto}
+@media (max-width:999px){
+  .bct__stage{height:clamp(150px,26vh,225px)}
+  .bct__pghint{display:none}
+}

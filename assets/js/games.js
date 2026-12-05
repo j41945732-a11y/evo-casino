@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612121';
+import { api } from './api.js?v=202612122';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612121';
+} from './ui.js?v=202612122';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612121';
-import { sound } from './sound.js?v=202612121';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612121';
+} from './art.js?v=202612122';
+import { sound } from './sound.js?v=202612122';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612122';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1788,18 +1788,32 @@ class BaccaratTable extends TableBase {
           <div class="bct__result" data-result hidden></div>
         </section>
 
-        <section class="bct__board" aria-label="그림장">
-          <div class="bct__roadcard">
-            <div class="bct__roadhd"><span>BIG ROAD</span><b data-road-meta>AUTO</b></div>
-            <div class="bct__bigscroll" data-bigscroll><div class="rd" data-bigroad></div></div>
-            <div class="bct__roadhd bct__roadhd--sub"><span>BEAD PLATE</span><b data-beadcount>0수</b></div>
-            <div class="bct__beadscroll" data-beadscroll><div class="bd" data-bead></div></div>
-            <button type="button" class="bct__chinatoggle" data-chinatoggle aria-expanded="false">중국점 BEB · SR · CP</button>
-            <div class="bct__chinawrap" data-chinawrap hidden>
-              <div class="cg cg--beb"><span class="bct__china-tag">BEB</span><div class="cgscroll"><div class="cg__cells" data-china="beb"></div></div></div>
-              <div class="cg cg--sm"><span class="bct__china-tag">SR</span><div class="cgscroll"><div class="cg__cells" data-china="small"></div></div></div>
-              <div class="cg cg--pig"><span class="bct__china-tag">CP</span><div class="cgscroll"><div class="cg__cells" data-china="pig"></div></div></div>
+        <section class="bct__board" aria-label="그림장" data-pages-host data-page-on="0">
+          <div class="bct__pgclip">
+            <div class="bct__pages" data-pages>
+              <div class="bct__page" data-page="0">
+                <div class="bct__roadcard">
+                  <div class="bct__roadhd"><span>BIG ROAD</span><b data-road-meta>AUTO</b></div>
+                  <div class="bct__bigscroll" data-bigscroll><div class="rd" data-bigroad></div></div>
+                  <div class="bct__china">
+                    <div class="cg cg--beb"><span class="bct__china-tag">BEB</span><div class="cgscroll"><div class="cg__cells" data-china="beb"></div></div></div>
+                    <div class="cg cg--sm"><span class="bct__china-tag">SR</span><div class="cgscroll"><div class="cg__cells" data-china="small"></div></div></div>
+                    <div class="cg cg--pig"><span class="bct__china-tag">CP</span><div class="cgscroll"><div class="cg__cells" data-china="pig"></div></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="bct__page bct__page--bead" data-page="1">
+                <div class="bct__roadcard">
+                  <div class="bct__roadhd"><span>BEAD PLATE</span><b data-beadcount>0수</b></div>
+                  <div class="bct__beadscroll" data-beadscroll><div class="bd" data-bead></div></div>
+                </div>
+              </div>
             </div>
+          </div>
+          <div class="bct__pager" role="tablist" aria-label="그림장 페이지">
+            <button type="button" class="bct__ptab is-on" data-goto="0" role="tab" aria-selected="true">빅로드 · 중국점</button>
+            <button type="button" class="bct__ptab" data-goto="1" role="tab" aria-selected="false">비드플레이트</button>
+            <span class="bct__pghint">옆으로 밀어 전환</span>
           </div>
           <div class="bct__statline">
             <button type="button" class="bst__fee is-on" data-fee-toggle aria-pressed="true" title="뱅커 수수료 토글 · 0% = 노커미션(극상의 6 사용)">
