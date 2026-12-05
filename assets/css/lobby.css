@@ -443,7 +443,7 @@ body.is-locked{overflow:hidden}
 }
 @media(min-width:1080px){
   .lgrid{grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px}
-  .gcard2__road{--cell:8px}
+  .gcard2__road{--cell:7px}
   .gcard2__name{font-size:13.5px}
   .gcard2__min{font-size:14px}
   .gcard2__foot{font-size:10px}
