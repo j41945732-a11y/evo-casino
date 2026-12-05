@@ -105,6 +105,9 @@
 .trend__empty{font-size:9.5px; color:var(--muted-2)}
 
 /* ---------------- 재베팅 / 2× ---------------- */
+.lvstatus__track.is-closing i{background:linear-gradient(90deg,#F6BF4A,#F87272); animation:closingPulse 1s ease-in-out infinite}
+.lvstatus__track.is-closing{box-shadow:0 0 0 1px rgba(248,114,114,.35)}
+@keyframes closingPulse{0%,100%{opacity:1}50%{opacity:.55}}
 .lvbtn--mini{min-width:auto; height:32px; padding:0 9px; font-size:10.5px; border-radius:8px; color:var(--gold-2); border-color:rgba(208,169,75,.32); background:rgba(208,169,75,.08)}
 .lvbtn--mini:hover{background:rgba(208,169,75,.18); color:#FFF6D6}
 
@@ -187,6 +190,7 @@
 
 /* 모바일 */
 @media(max-width:860px){
+  .lv{padding-bottom:92px}
   .lvstudio{min-height:64px; gap:10px; padding:8px 10px}
   .lvstudio__dealer{width:42px; height:42px}
   .lvstudio__name{font-size:13.5px}
@@ -196,10 +200,23 @@
   .cts__win{width:104px; height:30px}
   .cts__cell{height:30px; font-size:11px}
 }
-@media(max-width:520px){
+@media(max-width:560px){
+  .lvstudio{flex-wrap:wrap; min-height:0; row-gap:6px}
   .lvstudio__dealer{display:none}
-  .lvstudio__trend{display:none}
-  .lvstudio{min-height:52px}
+  .lvstudio__copy{flex:1 1 100%}
+  .lvstudio__trend{margin-left:0; flex:1 1 100%; min-width:0}
+  .trend__bar{height:5px}
   .lvbar{gap:8px; padding:8px 10px}
   .lvbtn--mini{height:30px; padding:0 7px; font-size:10px}
+  /* 게임 화면 헤더: 탭바와 중복되는 아이콘을 숨겨 칩·제목 공간 확보 */
+  .hdr--game .hdr__ico{display:none}
+  .hdr--game .hdr__game-live{display:none}
+  .hdr--game .hdr__game{gap:4px; min-width:0; flex:1 1 auto; overflow:hidden; margin-left:2px}
+  .hdr--game .hdr__game b{font-size:12px; max-width:104px; overflow:hidden; text-overflow:ellipsis}
+  .hdr--game .chips{padding:0 8px}
+  .hdr--game .chips .lbl{display:none}
+}
+@media(max-width:400px){
+  .hdr--game .hdr__game b{max-width:78px}
+  .hdr--game .brand__txt{display:none}
 }

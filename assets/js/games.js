@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=20261206a';
+import { api } from './api.js?v=20261206b';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=20261206a';
+} from './ui.js?v=20261206b';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=20261206a';
-import { sound } from './sound.js?v=20261206a';
-import { roomCrowd, roomsFor } from './rooms.js?v=20261206a';
+} from './art.js?v=20261206b';
+import { sound } from './sound.js?v=20261206b';
+import { roomCrowd, roomsFor } from './rooms.js?v=20261206b';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -2015,6 +2015,7 @@ class BlackjackTable extends TableBase {
       this.bj = res.hand;
       if (res.status === 'settled') {
         await this.wait(180);
+        this.dealerTurn();
         await this.revealDealer(res.hand);
         await this.finishBj(res);
       } else {
@@ -2031,6 +2032,7 @@ class BlackjackTable extends TableBase {
   async stand() {
     if (!this.bj || this.phase !== 'playing' || this.bjBusy) return;
     this.setBjBusy(true);
+    this.dealerTurn();
     try {
       const res = await api.bjStand(this.bj.id);
       this.syncBalance(res.balance);
@@ -2041,6 +2043,15 @@ class BlackjackTable extends TableBase {
       toast(err.message, { type: 'err' });
       this.setBjBusy(false);
     }
+  }
+
+  /* 딜러 차례 연출: 결정 버튼을 닫고 배너를 바꿔 '결정 화면'으로 오해하지 않게 함 */
+  dealerTurn() {
+    const decision = this.q('[data-bj-decision]');
+    if (decision) decision.hidden = true;
+    const banner = this.q('[data-bj-banner]');
+    if (banner) banner.textContent = 'DEALER PLAYS…';
+    this.setStatus('DEALER', '');
   }
 
   async revealDealer(hand) {

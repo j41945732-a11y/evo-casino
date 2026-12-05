@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=20261206a';
+import { api, session, store, RECENT_KEY } from './api.js?v=20261206b';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
-} from './ui.js?v=20261206a';
-import { gameArt, heroArt, authArt } from './art.js?v=20261206a';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261206a';
+} from './ui.js?v=20261206b';
+import { gameArt, heroArt, authArt } from './art.js?v=20261206b';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261206b';
 import {
   ROOM_CATEGORIES, roomsFor, roomById, roomHref, roomCrowd, categoryOf, parseGameHash,
-} from './rooms.js?v=20261206a';
-import { sound } from './sound.js?v=20261206a';
+} from './rooms.js?v=20261206b';
+import { sound } from './sound.js?v=20261206b';
 
 const app = document.getElementById('app');
 
@@ -76,6 +76,8 @@ async function refreshMe() {
 
 function paintBalance() {
   document.querySelectorAll('[data-balance-pill]').forEach((el) => { el.textContent = fmt(balance()); });
+  const chips = document.querySelector('.hdr .chips');
+  if (chips) chips.setAttribute('aria-label', `보유 가상 칩 ${fmt(balance())}`);
 }
 
 function onBalance(next) {
