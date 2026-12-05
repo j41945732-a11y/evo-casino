@@ -43,8 +43,7 @@ body.is-evo-table .page { padding: 0; }
 .bct__stage {
   position: relative;
   flex: 0 0 auto;
-  height: min(31vh, 262px);
-  min-height: 168px;
+  height: clamp(170px, 30vh, 262px);
   overflow: hidden;
   background:
     radial-gradient(58% 78% at 50% 6%, #4A2E4E 0%, #2A1830 46%, #140C1E 74%, #0A0612 100%);
@@ -385,8 +384,8 @@ body.is-evo-table .page { padding: 0; }
 /* ============================================================
    3. 아치형 메인 베팅 + 사이드 베팅
    ============================================================ */
-.bct__bets { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; padding: 4px 5px 0; }
-.bct__main { position: relative; flex: 0 1 auto; height: clamp(132px, 21vh, 182px); display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.bct__bets { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 4px 5px 0; }
+.bct__main { position: relative; flex: 1 1 auto; min-height: 128px; max-height: 210px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 
 .zb {
   position: relative; display: block; overflow: hidden; padding: 0;
@@ -674,7 +673,7 @@ body.is-evo-table .page { padding: 0; }
   .bct__recent-row:first-child { border-top: 0; }
   .bct__recent-row em { font-style: normal; font-family: var(--font-num); color: rgba(255, 255, 255, .4); font-size: 10px; }
   .bct__bets { grid-column: 1; grid-row: 2; padding: 0; justify-content: flex-start; }
-  .bct__main { height: 168px; }
+  .bct__main { flex: 0 0 auto; height: 168px; max-height: none; }
   .bct__ctrl { grid-column: 1 / -1; grid-row: 3; padding: 0 2px; height: 64px; }
   .bct__bar { grid-column: 1 / -1; grid-row: 4; border-radius: 10px 10px 0 0; padding: 8px 14px 10px; }
   .bct__cgrp { flex: 1 1 0; gap: 10px; }
