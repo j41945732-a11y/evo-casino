@@ -133,19 +133,20 @@ function feltTable(id, { top = 62, skew = 26, label = '', sub = '' }) {
 
 /* ---------- 게임 썸네일 ---------- */
 const cache = new Map();
-export function gameArt(slug) {
-  if (cache.has(slug)) return cache.get(slug);
+export function gameArt(slug, opts = {}) {
+  const key = `${slug}|${opts.sub || ''}`;
+  if (cache.has(key)) return cache.get(key);
   const id = `${slug.replace(/[^a-z0-9]/g, '')}${++artSeq}`;
-  const body = artBody(slug, id);
+  const body = artBody(slug, id, opts);
   const svg = `<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${slug} 테이블">${body}</svg>`;
-  cache.set(slug, svg);
+  cache.set(key, svg);
   return svg;
 }
 
-function artBody(slug, id) {
+function artBody(slug, id, opts = {}) {
   switch (slug) {
     /* ================= 바카라 ================= */
-    case 'baccarat': return `${defs(id)}${feltTable(id, { top: 58, skew: 30, label: 'B A C C A R A T', sub: 'EVO LIVE STUDIO · TABLE 01' })}
+    case 'baccarat': return `${defs(id)}${feltTable(id, { top: 58, skew: 30, label: 'B A C C A R A T', sub: opts.sub || 'EVO LIVE STUDIO · TABLE 01' })}
       <ellipse cx="128" cy="196" rx="54" ry="24" fill="none" stroke="url(#goldH${id})" stroke-opacity=".38" stroke-width="1.2"/>
       <text x="128" y="192" text-anchor="middle" font-family="Georgia,serif" font-size="11" letter-spacing="2.4" fill="#F6E3A3" opacity=".5">PLAYER</text>
       <text x="128" y="205" text-anchor="middle" font-family="monospace" font-size="8" fill="#DCF3E8" opacity=".38">2.00×</text>
