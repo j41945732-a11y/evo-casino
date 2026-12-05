@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612114';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612115';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612114';
-import { gameArt, authArt } from './art.js?v=202612114';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612114';
+} from './ui.js?v=202612115';
+import { gameArt, authArt } from './art.js?v=202612115';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612115';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612114';
-import { sound } from './sound.js?v=202612114';
+} from './rooms.js?v=202612115';
+import { sound } from './sound.js?v=202612115';
 
 const app = document.getElementById('app');
 
@@ -49,7 +49,7 @@ const GAME_DESC = {
   sicbo: '주사위 3개의 합·트리플·싱글에 베팅',
   'dragon-tiger': '카드 한 장으로 겨루는 스피드 테이블',
   slots: '3릴 심볼 매치 · 최대 50배',
-  'crazy-time': '멀티 컬러 휠 게임쇼 · 최대 25배',
+  'crazy-time': 'Evolution 54칸 휠 · 보너스 4종 게임쇼',
   'coin-flip': '앞면 아니면 뒷면 · 적중 1.97배',
 };
 const GAME_KEYWORDS = {
@@ -645,11 +645,11 @@ const POPULAR_GAMES = ['baccarat', 'blackjack', 'roulette', 'slots'];
 const LIVE_SLUGS = ['baccarat', 'roulette', 'sicbo', 'dragon-tiger', 'crazy-time'];
 /* 서버 배당(ui.js 의 MUL · README)과 동일한 값만 표기 */
 const PAY_FACTS = {
-  baccarat: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['플레이어/뱅커 페어', '12.00×']],
+  baccarat: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['플레이어/뱅커 페어', '12.00×'], ['노커미션 뱅커 6', '1.50×']],
   roulette: [['스트레이트', '36×'], ['컬럼 · 더즌', '3×'], ['레드 · 블랙', '2×'], ['홀 · 짝', '2×']],
   blackjack: [['블랙잭', '3:2'], ['일반 승', '2.00×'], ['푸시', '1.00×'], ['6덱 · HIT/STAND', '']],
   sicbo: [['빅 · 스몰', '2×'], ['애니 트리플', '31×'], ['스페시픽 트리플', '181×'], ['홀 · 짝', '2×']],
-  'dragon-tiger': [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '9.00×'], ['카드 1장 승부', '']],
+  'dragon-tiger': [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '12.00×'], ['수티드 타이', '51.00×'], ['타이 시 D/T', '절반 반환']],
   slots: [['다이아 3', '50×'], ['세븐 3', '35×'], ['바 3', '20×'], ['체리 3', '5×']],
   'crazy-time': [['1배', '2×'], ['10배', '11×'], ['캐시 헌트', '20×'], ['파친코', '25×']],
   'coin-flip': [['앞면', '1.97×'], ['뒷면', '1.97×']],

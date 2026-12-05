@@ -188,10 +188,10 @@ const MUL = {
   baccarat: { player: 2, banker: 1.95, tie: 9 },
   roulette: { color: 2, parity: 2, half: 2, dozen: 3, column: 3, number: 36 },
   blackjack: { blackjack: 2.5, win: 2, push: 1 },
-  sicbo: { big: 2, small: 2, odd: 2, even: 2, any_triple: 31, specific_triple: 181, sum: 0, single: 0 },
-  'dragon-tiger': { dragon: 2, tiger: 2, tie: 9 },
+  sicbo: { big: 2, small: 2, odd: 2, even: 2, any_triple: 31, specific_triple: 181, sum: 0, single: 0, double: 12, combination: 6 },
+  'dragon-tiger': { dragon: 2, tiger: 2, tie: 12, suited_tie: 51, even: 1.95, odd: 1.95 },
   slots: {},
-  'crazy-time': { '1x': 2, '2x': 3, '5x': 6, '10x': 11, cash_hunt: 20, coin_flip: 15, pachinko: 25 },
+  'crazy-time': { '1x': 2, '2x': 3, '5x': 6, '10x': 11 },
   'coin-flip': { heads: 1.97, tails: 1.97 },
 };
 export const multiplierOf = (slug, key) => MUL[slug]?.[key] ?? 0;
@@ -210,11 +210,11 @@ export function describeResult(slug, r) {
       return `${r.number} ${c} · ${r.parity === 'odd' ? '홀' : r.parity === 'even' ? '짝' : '제로'}`;
     }
     case 'blackjack': {
-      const map = { blackjack: '블랙잭!', win: '승리', push: '푸시', lose: '패배', bust: '버스트', dealer_bust: '딜러 버스트' };
+      const map = { blackjack: '블랙잭!', win: '승리', push: '푸시', lose: '패배', bust: '버스트', dealer_bust: '딜러 버스트', dealer_blackjack: '딜러 블랙잭' };
       return `${map[r.outcome] || r.outcome} · ${r.player_total} vs ${r.dealer_total}`;
     }
     case 'sicbo': return `주사위 ${(r.dice || []).join(' · ')} · 합 ${r.total}${r.triple ? ' · 트리플' : ''}`;
-    case 'dragon-tiger': return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${pickKo[r.winner] || r.winner} 승`;
+    case 'dragon-tiger': return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${pickKo[r.winner] || r.winner} 승${r.suited_tie ? ' (수티드)' : ''}`;
     case 'slots': return `${(r.reels || []).map(slotKo).join(' · ')}${r.multiplier ? ` · ${r.multiplier}배` : ''}`;
     case 'crazy-time': {
       const best = (Array.isArray(r.bets) ? r.bets : [])
@@ -228,7 +228,7 @@ export function describeResult(slug, r) {
   }
 }
 export const slotKo = (s2) => ({ cherry: '체리', lemon: '레몬', bell: '벨', bar: '바', seven: '세븐', diamond: '다이아' }[s2] || s2 || '—');
-export const segmentKo = (s2) => ({ '1x': '1배', '2x': '2배', '5x': '5배', '10x': '10배', cash_hunt: '캐시헌트', coin_flip: '코인플립', pachinko: '파친코', loss: '꽝' }[s2] || s2 || '—');
+export const segmentKo = (s2) => ({ '1x': '1배', '2x': '2배', '5x': '5배', '10x': '10배', cash_hunt: '캐시헌트', coin_flip: '코인플립', pachinko: '파친코', crazy_time: '크레이지 타임', loss: '꽝' }[s2] || s2 || '—');
 
 /* 결과 승/패 판정 (기록 색상용) */
 export const outcomeKind = (payout, bet) => (payout > bet ? 'win' : payout === bet ? 'push' : 'lose');

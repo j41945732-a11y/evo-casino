@@ -969,3 +969,17 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct__china { margin-top: 4px; }
   .bct__big { border-radius: 5px; }
 }
+
+/* ============================================================
+   v10.3 · 비드플레이트 6줄 좌→우 (2026-12-06)
+   ============================================================ */
+.bct__roadwrap{display:flex; flex-direction:column; gap:2px; height:auto}
+.bct__bigscroll{height:calc(var(--rdh) * 6)}
+.bct__bead{height:auto; min-height:calc(var(--rdw) * 6 + 6px); flex:none}
+.bct__beadscroll{height:auto; overflow-x:auto; overflow-y:hidden; display:flex; justify-content:center}
+.bd{display:grid; grid-template-columns:repeat(12,var(--rdw)); grid-template-rows:repeat(6,var(--rdw));
+  grid-auto-flow:row; gap:1px; padding:3px; width:max-content; align-items:center; justify-items:center}
+.bd__c{width:calc(var(--rdw) - 1px); height:calc(var(--rdw) - 1px); font-size:calc(var(--rdw) * .46)}
+.bct__beadgrid{grid-template-columns:repeat(12,1fr); grid-template-rows:repeat(6,1fr); grid-auto-flow:row}
+@media(min-width:760px){ .bct__p2box--bead .bct__beadgrid{grid-template-columns:repeat(12,1fr)} }
+@media(max-height:720px){ .bct__bead{min-height:calc(14px * 6 + 6px)} }

@@ -109,6 +109,10 @@ export const api = {
   bjDouble: (handId) => request('blackjack/double', { method: 'POST', body: { hand_id: handId } }),
   bjSplit: (handId) => request('blackjack/split', { method: 'POST', body: { hand_id: handId } }),
   bjActive: () => request('blackjack/active'),
+  bjInsurance: (handId, accept) => request('blackjack/insurance', { method: 'POST', body: { hand_id: handId, accept } }),
+  /* 크레이지 타임 보너스 */
+  bonusGet: () => request('crazy-time/bonus'),
+  bonusPlay: (id, pick = {}) => request('crazy-time/bonus/play', { method: 'POST', body: { bonus_id: id, pick } }),
   history: (limit = 30, game = '') => request('history', { query: { limit, game } }),
   historyDetail: (id) => request(`history/${encodeURIComponent(id)}`),
   transactions: (limit = 30) => request('transactions', { query: { limit } }),
