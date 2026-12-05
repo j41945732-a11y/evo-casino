@@ -112,6 +112,7 @@
 .lvbtn--mini:hover{background:rgba(208,169,75,.18); color:#FFF6D6}
 
 /* ---------------- 크레이지 타임: TOP SLOT ---------------- */
+.ct2 .cts{grid-column:1 / -1; justify-self:center; margin-bottom:-6px}
 .cts{display:flex; align-items:center; gap:10px; align-self:center}
 .cts__hd{
   display:flex; flex-direction:column; font-family:var(--font-display); font-size:10px;
