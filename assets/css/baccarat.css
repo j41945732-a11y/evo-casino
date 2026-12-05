@@ -939,3 +939,33 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
 @media (min-width: 760px) {
   .bct__p2box--bead .bct__beadgrid { grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); }
 }
+
+/* ============================================================
+   v10.2 · 데스크톱 그림장 확장 — 빅로드 크게 + 비드플레이트 6줄 전체 폭
+   (상세 통계 자리를 그림장이 대신 쓴다)
+   ============================================================ */
+@media (min-width: 1000px) {
+  .bct { --rdh: 26px; --rdw: 26px; --cdh: 21px; --cdw: 21px; }
+  .bct__roadwrap {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 4px;
+    height: auto;
+  }
+  .bct__bigscroll { max-height: calc(var(--rdh) * 6); }
+  .bct__bead {
+    height: calc(18px * 6 + 8px);
+    background: #fff;
+  }
+  .bct__beadscroll { overflow-x: auto; overflow-y: hidden; }
+  .bct__beadscroll::-webkit-scrollbar { display: none; }
+  .bd {
+    display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 18px);
+    grid-auto-columns: 18px; gap: 1px; padding: 3px; width: max-content;
+    flex-direction: row; align-items: initial;
+  }
+  .bd__c { width: 16px; height: 16px; font-size: 8px; justify-self: center; align-self: center; }
+  .bct__bead::after { display: none; }
+  .bct__china { margin-top: 4px; }
+  .bct__big { border-radius: 5px; }
+}

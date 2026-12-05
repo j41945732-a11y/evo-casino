@@ -1611,7 +1611,7 @@ class BacRoads {
         }).join('')
         : '<span class="bd__empty">—</span>';
       const sc = this.beads.parentElement;
-      if (sc) sc.scrollTop = sc.scrollHeight;
+      if (sc) { sc.scrollTop = sc.scrollHeight; sc.scrollLeft = sc.scrollWidth; }
     }
 
     const marks = bacChinaMarks(heights);
@@ -1775,7 +1775,7 @@ class BaccaratTable extends TableBase {
           </div>
           <div class="bct__pager" role="tablist" aria-label="그림장 페이지">
             <button type="button" class="pdot is-on" data-goto="0" role="tab" aria-selected="true" aria-label="빅로드·중국점"></button>
-            <button type="button" class="pdot" data-goto="1" role="tab" aria-selected="false" aria-label="비드플레이트·상세통계"></button>
+            <button type="button" class="pdot" data-goto="1" role="tab" aria-selected="false" aria-label="비드플레이트"></button>
             <span class="bct__pgname" data-pgname>빅로드 · 중국점</span>
             <span class="bct__pghint">밀어서 전환</span>
           </div>
