@@ -863,3 +863,48 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bst__fee small { font-size: 8px; }
   .bct .lvctl__menu { bottom: 76px; right: 16px; }
 }
+
+/* ============================================================
+   페어 점 · 중국점 확대 (v10)
+   ============================================================ */
+.rd__dot{position:absolute; width:5px; height:5px; border-radius:50%; z-index:2; pointer-events:none}
+.rd__dot--p{right:1px; bottom:1px; background:#2F6BDE; box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+.rd__dot--b{left:1px; top:1px; background:#E23B3B; box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+.bd__c{position:relative}
+.bd__c .rd__dot{width:4px; height:4px}
+.bd__c .rd__dot--p{right:-1px; bottom:-1px}
+.bd__c .rd__dot--b{left:-1px; top:-1px}
+.bdg{position:relative}
+.bdg .rd__dot{width:4px; height:4px}
+.bdg .rd__dot--p{right:0; bottom:0}
+.bdg .rd__dot--b{left:0; top:0}
+
+.bct__china{cursor:zoom-in}
+.bct__china-hint{
+  position:absolute; right:6px; top:-7px; z-index:3;
+  font-size:8px; letter-spacing:.04em; font-weight:800; color:#7A6120;
+  background:#FBF3D2; border:1px solid #E2CC85; border-radius:99px; padding:1px 7px;
+  pointer-events:none;
+}
+
+/* 중국점 확대 모달 */
+.cm{display:flex; flex-direction:column; gap:12px}
+.cm__legend{display:flex; flex-wrap:wrap; gap:12px; font-size:11px; color:var(--text-2)}
+.cm__legend span{display:inline-flex; align-items:center; gap:5px}
+.cm__legend i{width:8px; height:8px; border-radius:50%; border:1.6px solid #2F6BDE; box-sizing:border-box}
+.cm__legend i.is-r{border-color:#E23B3B}
+.cmrow{display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:11px; padding:10px 12px; background:rgba(255,255,255,.02)}
+.cmrow__tag{flex:0 0 auto; font-size:9.5px; font-weight:900; letter-spacing:.08em; color:#5C4A12; background:#F6E7B4; border-radius:6px; padding:3px 7px}
+.cmrow__tag.is-sm{background:#D9E7FF; color:#1F3F86}
+.cmrow__tag.is-pig{background:#F3DDF0; color:#7A2C6B}
+.cmrow__body{flex:1 1 auto; min-width:0}
+.cmrow__nm{display:block; font-size:12px; margin-bottom:6px}
+.cmrow__cells{display:flex; gap:10px; overflow-x:auto; padding:6px 2px 8px; scrollbar-width:thin}
+.cm__c{position:relative; flex:0 0 auto; width:30px; height:30px; display:grid; place-items:center; border-radius:6px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07)}
+.cm__c i{width:14px; height:14px; border-radius:50%; border:2.4px solid #2F6BDE; box-sizing:border-box}
+.cm__c.is-r i{border-color:#E23B3B}
+.cmrow:nth-child(3) .cm__c i{width:12px; height:12px; background:#2F6BDE; border:0}
+.cmrow:nth-child(3) .cm__c.is-r i{background:#E23B3B}
+.cmrow:nth-child(4) .cm__c i{width:18px; height:3px; border:0; border-radius:1px; background:#2F6BDE; transform:rotate(-40deg)}
+.cmrow:nth-child(4) .cm__c.is-r i{background:#E23B3B}
+.cm__tip{font-size:11px; color:var(--muted-2); line-height:1.6}

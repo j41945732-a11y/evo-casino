@@ -1215,3 +1215,73 @@
 /* 게임 화면 — 토스트가 하단 컨트롤 바를 가리지 않게 위로 올린다 */
 body.is-game .toasts { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 640px) { body.is-game .toasts { left: 12px; right: 12px; bottom: calc(132px + env(safe-area-inset-bottom, 0px)); } }
+
+/* ============================================================
+   블랙잭 — 사이드 베팅 · 더블/스플릿 (v10)
+   ============================================================ */
+.bj2{grid-template-rows:auto auto auto; gap:6px; min-height:300px; padding-top:10px}
+.lv--blackjack{--cw:44px}
+.lv--blackjack .lv__scene{padding:10px 14px; min-height:clamp(300px,40vh,430px)}
+.bj2__dealer .c3d{--cw:44px}
+.bj2__decision{grid-template-columns:repeat(4,minmax(0,1fr)); max-width:520px; gap:6px}
+.bj2__hit,.bj2__stand,.bj2__double,.bj2__split{
+  height:48px; border-radius:10px; border:0; cursor:pointer; font-size:13px; font-weight:900;
+  letter-spacing:.06em; color:#fff; font-family:inherit;
+  box-shadow:0 14px 26px -14px #000, inset 0 2px 0 rgba(255,255,255,.28);
+}
+.bj2__double{background:linear-gradient(180deg,#C99A2E,#8A6414)}
+.bj2__split{background:linear-gradient(180deg,#3C6FD1,#1F3F86)}
+.bj2__hit:hover,.bj2__stand:hover,.bj2__double:hover,.bj2__split:hover{filter:brightness(1.1)}
+.bj2__hit:disabled,.bj2__stand:disabled,.bj2__double:disabled,.bj2__split:disabled{opacity:.35; cursor:not-allowed; filter:none}
+
+/* 사이드 베팅 2구역 — 중앙(BET) 영역 안에 배치해 테이블 높이를 늘리지 않는다 */
+.bj2__center{gap:6px; margin:0}
+.bj2__side{display:grid; grid-template-columns:1fr 1fr; gap:6px; width:100%; max-width:380px; z-index:1}
+.bjs{
+  position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:1px;
+  min-height:36px; padding:4px 9px 11px; border-radius:9px; cursor:pointer; text-align:left; font-family:inherit;
+  border:1px solid rgba(246,227,163,.28); background:linear-gradient(180deg,rgba(246,227,163,.1),rgba(0,0,0,.24));
+  color:#F6EFD8;
+}
+.bjs:hover{background:linear-gradient(180deg,rgba(246,227,163,.18),rgba(0,0,0,.26))}
+.bjs__nm{display:flex; flex-direction:column; font-size:11px; font-weight:900; letter-spacing:.03em; line-height:1.15}
+.bjs__nm small{font-size:7px; letter-spacing:.14em; color:rgba(246,227,163,.5); font-weight:700}
+.bjs__odds{font-family:var(--font-num); font-size:9px; color:rgba(246,227,163,.78)}
+.bjs .betspot{position:absolute; right:5px; bottom:4px}
+.bjs.has-bet{border-color:rgba(246,227,163,.65); box-shadow:0 0 0 1px rgba(246,227,163,.28) inset}
+.bjs.is-locked{opacity:.55; pointer-events:none}
+.bj2__betzone{height:52px}
+
+/* 사이드 판정 결과 */
+.bj2__sideres{display:flex; flex-wrap:wrap; gap:5px; justify-content:center; width:100%; z-index:1}
+.bj2__sideres[hidden]{display:none}
+.bj2__sr{font-size:10px; font-weight:800; color:rgba(255,255,255,.62); background:rgba(0,0,0,.34); border:1px solid rgba(255,255,255,.1); border-radius:99px; padding:2px 9px}
+.bj2__sr b{color:rgba(255,255,255,.8); font-family:var(--font-num); font-size:9.5px; margin-left:3px}
+.bj2__sr.is-win{border-color:rgba(246,227,163,.6); background:rgba(246,227,163,.14); color:#FFF3C9}
+.bj2__sr.is-win b{color:#FFE9A3}
+
+/* 스플릿 — 다른 손패 */
+.bj2__other{position:absolute; right:8px; top:28px; display:flex; flex-direction:column; align-items:flex-end; gap:4px; z-index:3}
+.bj2__other[hidden]{display:none}
+@media(max-width:640px){ .bj2__other{right:2px; top:24px} }
+.bj2__oh{
+  display:flex; align-items:center; gap:5px; padding:3px 7px; border-radius:8px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(0,0,0,.3);
+}
+.bj2__oh.is-on{border-color:rgba(246,227,163,.6)}
+.bj2__oh.is-win{border-color:rgba(88,214,141,.6); background:rgba(37,169,107,.16)}
+.bj2__oh-lb{font-size:8px; letter-spacing:.12em; font-weight:800; color:rgba(255,255,255,.5); display:flex; flex-direction:column}
+.bj2__oh-lb b{font-size:7.5px; letter-spacing:0; color:rgba(246,227,163,.78)}
+.bj2__oh-cards{display:flex}
+.bj2__oh-cards .c3d{--cw:22px}
+.bj2__oh-cards .c3d+.c3d{margin-left:-9px}
+.bj2__oh-total{font-family:var(--font-num); font-size:11px; font-weight:900; color:#FFF6D6; min-width:18px; text-align:right}
+
+@media(max-width:920px){
+  .bj2{min-height:290px; gap:7px; padding-top:10px}
+  .bj2__decision{grid-template-columns:repeat(2,minmax(0,1fr)); max-width:330px}
+  .bj2__hit,.bj2__stand,.bj2__double,.bj2__split{height:44px; font-size:12.5px}
+  .bj2__side{max-width:100%}
+  .bjs{min-height:38px; padding:4px 9px 11px}
+  .bj2__betzone{height:50px}
+}

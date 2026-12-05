@@ -100,10 +100,14 @@ export const api = {
   }),
   /* 서버 공유 라이브 라운드 (모든 접속자가 같은 라운드·같은 결과) */
   live: (slug, history = 60) => request('live', { query: { game: slug, history } }),
-  /* 블랙잭 수동 HIT / STAND */
-  bjStart: (bet, key) => request('blackjack/start', { method: 'POST', body: { bet, idempotency_key: key } }),
+  /* 블랙잭 수동 HIT / STAND / DOUBLE / SPLIT (+ 사이드 베팅) */
+  bjStart: (bet, key, side = null) => request('blackjack/start', {
+    method: 'POST', body: { bet, idempotency_key: key, ...(side && Object.keys(side).length ? { side_bets: side } : {}) },
+  }),
   bjHit: (handId) => request('blackjack/hit', { method: 'POST', body: { hand_id: handId } }),
   bjStand: (handId) => request('blackjack/stand', { method: 'POST', body: { hand_id: handId } }),
+  bjDouble: (handId) => request('blackjack/double', { method: 'POST', body: { hand_id: handId } }),
+  bjSplit: (handId) => request('blackjack/split', { method: 'POST', body: { hand_id: handId } }),
   bjActive: () => request('blackjack/active'),
   history: (limit = 30, game = '') => request('history', { query: { limit, game } }),
   transactions: (limit = 30) => request('transactions', { query: { limit } }),
