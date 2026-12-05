@@ -970,15 +970,25 @@
 
 /* ---- 모바일: Evolution 포트레이트 화면 ---- */
 @media(max-width:640px){
-  .lv--baccarat .lv__scene{padding:0}
+  .lv--baccarat .lv__scene{padding:0; min-height:0}
   .lv--baccarat{--cw:40px}
+  /* 상단 스튜디오 스트립을 Evolution처럼 한 줄로 압축 */
+  .lvstudio{min-height:42px; padding:6px 10px; gap:8px; flex-wrap:nowrap}
+  .lvstudio__dealer,.lvstudio__eyebrow{display:none}
+  .lvstudio__copy{flex:1 1 auto; flex-direction:row; align-items:center; gap:7px}
+  .lvstudio__name{font-size:12.5px}
+  .lvstudio__players{margin-top:0; font-size:9px}
+  .lvstudio__trend{flex:0 0 96px; min-width:0; gap:3px}
+  .trend__hd{font-size:7.5px; letter-spacing:.08em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .trend__lg{display:none}
   .bac2{--shoe-w:44px; --shoe-h:76px; gap:8px; max-width:none}
   .bac2__table{
     grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);
     gap:2px; min-height:0; border-radius:0; border-top:0; border-left:0; border-right:0;
     padding:8px calc(var(--shoe-w) + 10px) 8px 6px;
   }
-  .bac2__side{min-height:0; padding:4px 2px; gap:3px; border:0; background:none; flex-direction:column}
+  .bac2__side{min-height:0; padding:6px 3px; gap:3px; flex-direction:column;
+    border:1px solid rgba(246,227,163,.12); background:rgba(0,0,0,.14)}
   .bac2__row{flex-direction:row; align-items:center; min-width:0; gap:5px}
   .bac2__slots{gap:4px; min-height:calc(var(--cw) * 1.42)}
   .bac2__score{font-size:23px; min-height:26px; min-width:0; text-align:center}
