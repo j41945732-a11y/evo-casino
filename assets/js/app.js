@@ -1534,7 +1534,7 @@ function zoneLabel(type, value) {
   if (['color', 'parity', 'half'].includes(type)) return `${base} · ${VALUE_LABEL[value] || value}`;
   return `${base} ${value}`;
 }
-function histCard(card, suit) {
+function ghCard(card, suit) {
   const s = SUIT_CHAR[(Number(suit) || 0) % 4];
   const red = s === '♥' || s === '♦';
   return `<span class="gh-card${red ? ' is-red' : ''}"><b>${esc(rankLabel(card))}</b><i>${s}</i></span>`;
@@ -1543,7 +1543,7 @@ function histHand(cards, suits, total, label) {
   const list = cards || [];
   return `<div class="gh-hand">
     <span class="gh-hand__label">${esc(label)}</span>
-    <div class="gh-hand__cards">${list.length ? list.map((c, i) => histCard(c, suits?.[i])).join('') : '<span class="hint">카드 정보 없음</span>'}</div>
+    <div class="gh-hand__cards">${list.length ? list.map((c, i) => ghCard(c, suits?.[i])).join('') : '<span class="hint">카드 정보 없음</span>'}</div>
     <b class="gh-hand__score">${total === undefined || total === null ? '—' : esc(String(total))}</b>
   </div>`;
 }
