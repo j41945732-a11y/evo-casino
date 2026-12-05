@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612111';
+import { api } from './api.js?v=202612112';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612111';
+} from './ui.js?v=202612112';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612111';
-import { sound } from './sound.js?v=202612111';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612111';
+} from './art.js?v=202612112';
+import { sound } from './sound.js?v=202612112';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612112';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1109,10 +1109,14 @@ class TableBase {
   applyShoe(shoe) {
     if (!shoe) return;
     const prev = this.shoe?.no;
+    const rotated = prev != null && Number(shoe.no) !== Number(prev);
     this.shoe = shoe;
-    if (prev != null && Number(shoe.no) !== Number(prev)) {
+    if (rotated) {
       this.roadUpTo = Math.min(this.roadUpTo ?? this.roundNo - 1, this.roundNo - 1);
       toast(`새 슈 #${shoe.no} 로 교체했습니다 (${shoe.cut_pct}% 사용 시 교체)`, { type: 'info', timeout: 2200, title: 'SHOE' });
+      /* 새 슈 = 새 그림장: 이전 슈 기록을 즉시 지운다 */
+      this.renderRoad();
+      this.renderStats?.();
     }
     this.renderRoadMeta();
     this.syncShoe?.();
@@ -2168,12 +2172,13 @@ class BaccaratTable extends TableBase {
   renderStats() {
     const outs = this.shared.map((h) => h.outcome).filter(Boolean);
     const st = this.stats || null;
-    const n = st && Number.isFinite(Number(st.total)) ? Number(st.total) : outs.length;
-    const pc = st && Number.isFinite(Number(st.p)) ? Number(st.p) : outs.filter((o) => o.winner === 'player').length;
-    const bc = st && Number.isFinite(Number(st.b)) ? Number(st.b) : outs.filter((o) => o.winner === 'banker').length;
-    const tc = st && Number.isFinite(Number(st.t)) ? Number(st.t) : outs.filter((o) => o.winner === 'tie').length;
+    /* P/B/T 분포는 이번 슈(shoe) 기준 — 새 슈가 열리면 0부터 다시 센다 */
+    const sh = this.shoe || null;
+    const pc = sh && Number.isFinite(Number(sh.p)) ? Number(sh.p) : outs.filter((o) => o.winner === 'player').length;
+    const bc = sh && Number.isFinite(Number(sh.b)) ? Number(sh.b) : outs.filter((o) => o.winner === 'banker').length;
+    const tc = sh && Number.isFinite(Number(sh.t)) ? Number(sh.t) : outs.filter((o) => o.winner === 'tie').length;
     const setTxt = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
-    setTxt('[data-hands]', `#${n}`);
+    setTxt('[data-hands]', sh ? `S${sh.no}` : '—');
     setTxt('[data-cnt-p]', pc);
     setTxt('[data-cnt-b]', bc);
     setTxt('[data-cnt-t]', tc);
@@ -2188,7 +2193,7 @@ class BaccaratTable extends TableBase {
     const rn = this.q('[data-roundno]');
     if (rn && this.roundNo) rn.textContent = `# ${this.roundNo}`;
     const rc = this.q('[data-recentcount]');
-    if (rc) rc.textContent = n ? `${n}수` : '—';
+    if (rc) rc.textContent = st && Number.isFinite(Number(st.total)) ? `${Number(st.total)}수` : (outs.length ? `${outs.length}수` : '—');
     const list = this.q('[data-recent]');
     if (list) {
       list.innerHTML = this.roadEntries().slice(-12).reverse().map((h) => {
