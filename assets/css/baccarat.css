@@ -1184,3 +1184,11 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct{height:100dvh;min-height:100vh}
   .bct__ctrl{margin-top:auto}
 }
+@media (max-width:999px){
+  .bct__bets{flex:0 0 auto}
+  .bct__board{flex:0 0 auto;margin-top:2px}
+  .bct__sidecard{display:none}
+  .bct__sidecard:first-of-type{display:block;margin-top:2px}
+  .bct__recent{max-height:none}
+  .bct__recent-row{font-size:9.5px}
+}
