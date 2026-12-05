@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612092';
+import { api } from './api.js?v=202612093';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=202612092';
+} from './ui.js?v=202612093';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612092';
-import { sound } from './sound.js?v=202612092';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612092';
+} from './art.js?v=202612093';
+import { sound } from './sound.js?v=202612093';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612093';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1484,6 +1484,10 @@ class BaccaratTable extends TableBase {
             <span class="bst__pred bst__pred--p" data-pred-p title="다음 판 예측(최근 기록 기반 참고)">P${'<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.4"></circle></svg>'.repeat(3)}</span>
             <span class="bst__pred bst__pred--b" data-pred-b title="다음 판 예측(최근 기록 기반 참고)">B${'<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.4"></circle></svg>'.repeat(3)}</span>
           </div>
+          <div class="bct__recent" data-recentbox>
+            <div class="bct__recent-hd"><span>최근 결과</span><b data-recentcount>—</b></div>
+            <div data-recent></div>
+          </div>
         </section>
 
         <section class="bct__bets" aria-label="베팅 구역">
@@ -1768,6 +1772,22 @@ class BaccaratTable extends TableBase {
     paint('[data-pred-b]', pred.b);
     const rn = this.q('[data-roundno]');
     if (rn && this.roundNo) rn.textContent = `# ${this.roundNo}`;
+    const rc = this.q('[data-recentcount]');
+    if (rc) rc.textContent = n ? `${n}수` : '—';
+    const list = this.q('[data-recent]');
+    if (list) {
+      list.innerHTML = this.shared.slice(-12).reverse().map((h) => {
+        const o = h.outcome || {};
+        const k = o.winner === 'player' ? 'p' : o.winner === 'banker' ? 'b' : 't';
+        const w = { p: '플레이어', b: '뱅커', t: '타이' }[k];
+        const score = `P ${o.player_total ?? '—'} : ${o.banker_total ?? '—'} B`;
+        return `<div class="bct__recent-row">
+          <span class="bd__c bd__c--${k}">${k.toUpperCase()}</span>
+          <span>${esc(score)}</span>
+          <em>${esc(w)} · #${String(h.no).slice(-5)}</em>
+        </div>`;
+      }).join('') || '<div class="bct__recent-row">기록을 모으는 중…</div>';
+    }
   }
 
   /* ---------------- 카운트다운 링 ---------------- */
