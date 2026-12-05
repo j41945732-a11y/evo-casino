@@ -838,3 +838,166 @@
 .rtag{min-width:20px; padding:0 5px; white-space:nowrap}
 .ctz .betspot{right:7px; bottom:7px}
 .ctz .betspot__chips .chip{--cs:19px}
+
+/* ============================================================
+   v5.0 · 바카라 — 슈(카드 케이스) + 오른쪽에서 한 장씩 딜 + 까기(필) 연출
+   Evolution 라이브 바카라 모바일 UI 정렬 (portrait 390×844)
+   ============================================================ */
+.bac2{--shoe-w:58px; --shoe-h:98px; max-width:760px}
+.bac2__table{
+  display:grid; grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);
+  align-items:center; gap:8px; min-height:220px;
+  padding:14px calc(var(--shoe-w) + 12px) 14px 14px;
+  overflow:visible;
+}
+.bac2__side{
+  flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  min-height:150px; padding:10px 6px 8px; border-radius:10px;
+  border:1px solid rgba(246,227,163,.13);
+  background:radial-gradient(120% 130% at 50% 0%,rgba(255,255,255,.055),transparent 64%);
+}
+.bac2__slots{gap:6px; min-height:calc(var(--cw) * 1.42)}
+.bac2__slot{border:0; background:none}
+.bac2__score{font-size:30px; min-height:32px}
+.bac2__zones{
+  display:grid; gap:7px;
+  grid-template-columns:1.14fr .8fr 1.14fr;
+  grid-template-areas:"pp t bp" "p t b";
+}
+.bz--player_pair{grid-area:pp; min-height:46px}
+.bz--banker_pair{grid-area:bp; min-height:46px}
+.bz--player{grid-area:p}
+.bz--banker{grid-area:b}
+.bz--tie{grid-area:t; grid-column:auto; order:0; min-height:0}
+.bz--player,.bz--banker{min-height:76px}
+
+/* ---- 슈 ---- */
+.bac2__shoe{
+  position:absolute; right:7px; top:50%; z-index:3;
+  width:var(--shoe-w); height:var(--shoe-h); transform:translateY(-50%);
+  pointer-events:none;
+}
+.bac2__shoe-body{
+  position:absolute; inset:0; border-radius:7px 5px 5px 7px; overflow:hidden;
+  background:linear-gradient(150deg,#3C3020 0%,#241C13 46%,#0F0B07 100%);
+  border:1px solid rgba(246,227,163,.34);
+  box-shadow:0 14px 26px -14px #000, inset 0 1px 0 rgba(255,255,255,.16), inset -8px 0 16px rgba(0,0,0,.6);
+}
+.bac2__shoe-body::before{
+  content:""; position:absolute; left:0; top:10%; width:7px; height:56%;
+  background:linear-gradient(90deg,rgba(0,0,0,.9),rgba(0,0,0,0));
+}
+.bac2__shoe-body::after{
+  content:""; position:absolute; inset:5px; border-radius:4px;
+  border:1px solid rgba(246,227,163,.15); pointer-events:none;
+}
+.bac2__shoe-label{
+  position:absolute; left:50%; bottom:8px; transform:translateX(-50%);
+  font-family:var(--font-num); font-size:7px; letter-spacing:.22em;
+  color:rgba(246,227,163,.5);
+}
+.bac2__shoe-lamp{
+  position:absolute; left:9px; top:10px; width:6px; height:6px; border-radius:50%;
+  background:#F0A33C; box-shadow:0 0 8px rgba(240,163,60,.9);
+}
+.bac2__shoe.is-live .bac2__shoe-lamp{background:#37D99B; box-shadow:0 0 10px rgba(55,217,155,.95)}
+.bac2__shoe-cards{
+  position:absolute; left:-14px; top:16%; width:24px; height:56%;
+  transform:rotate(-4deg);
+}
+.bac2__shoe-cards i{
+  position:absolute; inset:0; border-radius:3px;
+  background:
+    repeating-linear-gradient(45deg,rgba(246,227,163,.15) 0 3px,transparent 3px 6px),
+    linear-gradient(145deg,#332A5E,#171130);
+  border:1px solid rgba(208,169,75,.5);
+  box-shadow:-2px 2px 5px rgba(0,0,0,.65);
+}
+.bac2__shoe-cards i:nth-child(2){transform:translate(2px,-3px)}
+.bac2__shoe-cards i:nth-child(3){transform:translate(4px,-6px)}
+.bac2__shoe.is-dealing .bac2__shoe-cards i:nth-child(3){animation:shoePull .34s ease-out}
+@keyframes shoePull{
+  0%{transform:translate(4px,-6px); opacity:1}
+  100%{transform:translate(-16px,-3px) rotate(-9deg); opacity:0}
+}
+
+/* ---- 까기(필) 카드 ---- */
+.pcard{
+  position:relative; width:var(--cw); height:calc(var(--cw) * 1.42);
+  border-radius:6px; overflow:hidden; flex:none; z-index:2;
+  box-shadow:0 10px 20px -10px rgba(0,0,0,.85), 0 0 0 1px rgba(0,0,0,.35);
+  will-change:transform;
+}
+.pcard__face{
+  position:absolute; inset:0; border-radius:6px;
+  display:flex; flex-direction:column; justify-content:space-between;
+  padding:4px 5px;
+  background:linear-gradient(160deg,#FFFEFA,#F2EBDB 68%,#DFD6C2);
+  color:#15171D; font-family:var(--font-display);
+}
+.pcard__face.is-red{color:#B3232B}
+.pcard__face.is-red .pcard__pip{color:#C22B34}
+.pcard__corner{display:flex; flex-direction:column; align-items:center; line-height:1; gap:1px}
+.pcard__corner b{font-size:calc(var(--cw) * .28); font-weight:800}
+.pcard__corner i{font-size:calc(var(--cw) * .2); font-style:normal; opacity:.85}
+.pcard__corner--br{align-self:flex-end; transform:rotate(180deg)}
+.pcard__pip{
+  position:absolute; left:50%; top:52%; transform:translate(-50%,-50%);
+  font-size:calc(var(--cw) * .6); line-height:1; opacity:.9;
+}
+.pcard__back{
+  position:absolute; inset:0; z-index:2; border-radius:6px;
+  background:
+    repeating-linear-gradient(45deg,rgba(246,227,163,.14) 0 4px,transparent 4px 8px),
+    linear-gradient(145deg,#2E2358,#171130 62%,#0D0A1C 100%);
+  border:1px solid rgba(208,169,75,.5);
+  box-shadow:inset 0 0 0 4px rgba(13,10,28,.55), inset 0 0 0 5px rgba(208,169,75,.22);
+  clip-path:polygon(0% 0%,100% 0%,100% 100%,0% 100%,0% 0%);
+  will-change:clip-path;
+}
+.pcard.is-open .pcard__back,
+.pcard.is-open .pcard__curl{opacity:0}
+.pcard.is-open{box-shadow:0 6px 14px -8px rgba(0,0,0,.8), 0 0 0 1px rgba(0,0,0,.3)}
+.pcard__curl{
+  position:absolute; left:0; top:0; z-index:3; width:30%; height:30%;
+  background:linear-gradient(135deg,#FFFDF4 0 40%,#EFE9DA 40% 58%,#CFC6B0 58% 100%);
+  clip-path:polygon(0 0,100% 0,0 100%);
+  transform-origin:0 0; opacity:0; pointer-events:none;
+  filter:drop-shadow(2px 3px 4px rgba(0,0,0,.55));
+}
+
+/* ---- 모바일: Evolution 포트레이트 화면 ---- */
+@media(max-width:640px){
+  .lv--baccarat .lv__scene{padding:0}
+  .lv--baccarat{--cw:40px}
+  .bac2{--shoe-w:44px; --shoe-h:76px; gap:8px; max-width:none}
+  .bac2__table{
+    grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);
+    gap:2px; min-height:0; border-radius:0; border-top:0; border-left:0; border-right:0;
+    padding:8px calc(var(--shoe-w) + 6px) 8px 6px;
+  }
+  .bac2__side{min-height:0; padding:4px 2px; gap:3px; border:0; background:none; flex-direction:column}
+  .bac2__row{flex-direction:row; align-items:center; min-width:0; gap:5px}
+  .bac2__slots{gap:4px; min-height:calc(var(--cw) * 1.42)}
+  .bac2__score{font-size:23px; min-height:26px; min-width:0; text-align:center}
+  .bac2__label{font-size:8.5px; letter-spacing:.18em}
+  .bac2__watermark{font-size:9px; letter-spacing:.32em; top:6px}
+  .bac2__seal{width:20px; height:20px; font-size:9px}
+  .bac2__shoe{right:6px}
+  .bac2__shoe-label{font-size:6px; bottom:6px}
+  .bac2__zones{gap:5px; grid-template-columns:1.1fr .78fr 1.1fr}
+  .bz{padding:7px 8px}
+  .bz--player,.bz--banker{min-height:62px}
+  .bz--pair{min-height:40px; padding:5px 7px}
+  .bz--player_pair{border-left-width:2px}
+  .bz--banker_pair{border-right-width:2px}
+  .bz__name{font-size:10.5px}
+  .bz__name small{font-size:7px}
+  .bz__odds{font-size:8.5px; right:7px; top:6px}
+}
+@media(max-width:400px){
+  .lv--baccarat{--cw:36px}
+  .bac2{--shoe-w:40px; --shoe-h:70px}
+  .bac2__score{font-size:21px}
+  .bz__name{font-size:9.5px}
+}

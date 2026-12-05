@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=20261206d';
+import { api } from './api.js?v=20261206e';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=20261206d';
+} from './ui.js?v=20261206e';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=20261206d';
-import { sound } from './sound.js?v=20261206d';
-import { roomCrowd, roomsFor } from './rooms.js?v=20261206d';
+} from './art.js?v=20261206e';
+import { sound } from './sound.js?v=20261206e';
+import { roomCrowd, roomsFor } from './rooms.js?v=20261206e';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -45,6 +45,23 @@ function cardHTML(rank, suit = 's', { open = false, delay = 0, cls = '' } = {}) 
         <span class="c3d__s c3d__s--br">${SUIT[suit]}</span>
       </div>
     </div>
+  </div>`;
+}
+
+/* 까기(필) 카드 — 바카라 전용.
+   슈에서 날아와 슬롯에 놓인 뒤, 뒷면이 모서리에서 대각선으로 벗겨지며 앞면이 드러난다.
+   (뒷면 .pcard__back 은 clip-path 로 잘리고, 접힌 모서리 .pcard__curl 이 종이 느낌을 만든다) */
+function peelCardHTML(rank, suit = 's', { cls = '' } = {}) {
+  const red = RED_SUIT.has(suit);
+  const corner = `<span class="pcard__corner"><b>${rankLabel(rank)}</b><i>${SUIT[suit]}</i></span>`;
+  return `<div class="pcard ${cls}">
+    <div class="pcard__face${red ? ' is-red' : ''}">
+      ${corner}
+      <span class="pcard__pip">${SUIT[suit]}</span>
+      <span class="pcard__corner pcard__corner--br"><b>${rankLabel(rank)}</b><i>${SUIT[suit]}</i></span>
+    </div>
+    <div class="pcard__back"></div>
+    <span class="pcard__curl"></span>
   </div>`;
 }
 
@@ -890,6 +907,7 @@ class TableBase {
 
   tickLive() {
     if (this.destroyed || !this.roundNo) return;
+    this.syncShoe?.();
     const now = this.serverNow();
     const bar = this.q('[data-timerbar]');
     const clock = this.q('[data-clock]');
@@ -1244,27 +1262,34 @@ class BaccaratTable extends TableBase {
               </div>
               <div class="bac2__score" data-score="banker">—</div>
             </div>
+            <div class="bac2__shoe" data-shoe aria-hidden="true">
+              <span class="bac2__shoe-cards"><i></i><i></i><i></i></span>
+              <span class="bac2__shoe-body">
+                <span class="bac2__shoe-lamp"></span>
+                <span class="bac2__shoe-label">SHOE</span>
+              </span>
+            </div>
           </div>
           <div class="bac2__zones">
+            <button type="button" class="bz bz--pair bz--player_pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
+              <span class="bz__name">P 페어<small>PAIR · 11:1</small></span>
+              <span class="betspot" data-betspot></span>
+            </button>
             <button type="button" class="bz bz--player" data-bet-type="player" data-bet-label="플레이어">
               <span class="bz__name">플레이어<small>PLAYER</small></span>
               <span class="bz__odds">2.00×</span><span class="betspot" data-betspot></span>
-            </button>
-            <button type="button" class="bz bz--pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
-              <span class="bz__name">플레이어 페어<small>PAIR · 11:1</small></span>
-              <span class="betspot" data-betspot></span>
             </button>
             <button type="button" class="bz bz--tie" data-bet-type="tie" data-bet-label="타이">
               <span class="bz__name">타이<small>TIE</small></span>
               <span class="bz__odds">9.00×</span><span class="betspot" data-betspot></span>
             </button>
-            <button type="button" class="bz bz--pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
-              <span class="bz__name">뱅커 페어<small>PAIR · 11:1</small></span>
-              <span class="betspot" data-betspot></span>
-            </button>
             <button type="button" class="bz bz--banker" data-bet-type="banker" data-bet-label="뱅커">
               <span class="bz__name">뱅커<small>BANKER</small></span>
               <span class="bz__odds">1.95×</span><span class="betspot" data-betspot></span>
+            </button>
+            <button type="button" class="bz bz--pair bz--banker_pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
+              <span class="bz__name">B 페어<small>PAIR · 11:1</small></span>
+              <span class="betspot" data-betspot></span>
             </button>
           </div>
         </div>`,
@@ -1272,7 +1297,7 @@ class BaccaratTable extends TableBase {
         ['player', 'banker'].forEach((k) => {
           const box = s.q(`[data-cards="${k}"]`);
           if (box) {
-            [...box.querySelectorAll('.c3d')].forEach((c) => c.remove());
+            [...box.querySelectorAll('.c3d, .pcard')].forEach((c) => c.remove());
             box.classList.remove('is-dealt');
           }
           const sc = s.q(`[data-score="${k}"]`);
@@ -1282,6 +1307,7 @@ class BaccaratTable extends TableBase {
         });
         s.$$('.bz').forEach((z) => z.classList.remove('is-win', 'is-lose'));
         s.revealed = { player: [], banker: [] };
+        s.syncShoe?.();
       },
       async animate(s, res) {
         const r = res.result || {};
@@ -1296,34 +1322,25 @@ class BaccaratTable extends TableBase {
         const pSlots = [...pBox.querySelectorAll('.bac2__slot')];
         const bSlots = [...bBox.querySelectorAll('.bac2__slot')];
 
-        // 1) 딜 순서: P1 → B1 → P2 → B2 → P3? → B3?
+        // 딜 순서: P1 → B1 → P2 → B2 → P3? → B3?  (한 장씩 슈에서 꺼내 바로 깐다)
         const seq = [];
         const maxLen = Math.max(p.length, b.length);
         for (let i = 0; i < maxLen; i += 1) {
           if (p[i] !== undefined) seq.push({ side: 'player', i, card: p[i] });
           if (b[i] !== undefined) seq.push({ side: 'banker', i, card: b[i] });
         }
-        // 2) 뒷면 배치 (고정 슬롯 → 카드끼리 겹치지 않음)
+
+        const profile = s.squeezeProfile();
         for (const it of seq) {
           const slot = (it.side === 'player' ? pSlots : bSlots)[it.i];
           if (!slot) continue;
-          slot.innerHTML = cardHTML(it.card, s.suitFor(it.side, it.i, it.card), { open: false, cls: 'is-dealt' });
-          await s.wait(150);
-        }
-        await s.wait(180);
-
-        // 3) 한 장씩 완전히 공개 → 그때마다 점수 갱신
-        for (const it of seq) {
-          const slot = (it.side === 'player' ? pSlots : bSlots)[it.i];
-          const card = slot?.querySelector('.c3d');
-          if (!card) continue;
-          sound.card();
-          card.classList.add('c3d--open');
-          await s.wait(540);
+          await s.dealFromShoe(it, slot, profile);      // 1) 오른쪽 슈에서 슬롯으로 날아온다
+          await s.peelCard(slot.querySelector('.pcard'), profile); // 2) 모서리에서 까서 공개
+          if (s.destroyed) return;
           s.revealed[it.side].push(it.card);
-          s.syncScore(it.side);
+          s.syncScore(it.side);                          // 3) 깐 카드만으로 실시간 점수
           s.syncPair(it.side);
-          await s.wait(120);
+          await s.wait(110);
         }
         await s.wait(120);
         s.syncScore('player', true);
@@ -1345,6 +1362,90 @@ class BaccaratTable extends TableBase {
     });
     this.revealed = { player: [], banker: [] };
     this.scoreEl = {};
+  }
+
+  /* 까기 강도: 스피드(quick) · 그랜드/VIP/살롱(drama) · 기본(standard) */
+  squeezeProfile() {
+    const q = this.room?.squeeze;
+    if (q) return q;
+    if (this.room?.vip) return 'drama';
+    return this.pace < 1 ? 'quick' : 'standard';
+  }
+
+  /* 슈 불빛 — 베팅 중이면 초록, 그 외에는 호박색 */
+  syncShoe() {
+    const shoe = this.q('[data-shoe]');
+    if (shoe) shoe.classList.toggle('is-live', this.phase === 'betting');
+  }
+
+  /* 1) 오른쪽 슈에서 카드 한 장이 슬롯으로 날아와 놓인다 */
+  async dealFromShoe(it, slot, profile) {
+    slot.innerHTML = peelCardHTML(it.card, this.suitFor(it.side, it.i, it.card));
+    const card = slot.querySelector('.pcard');
+    if (!card) return;
+    const shoe = this.q('[data-shoe]');
+    const cardBox = card.getBoundingClientRect();
+    const shoeBox = shoe ? shoe.getBoundingClientRect() : null;
+    /* 출발점: 슈 입구(카드가 나오는 왼쪽 아래) */
+    const ox = shoeBox ? (shoeBox.left + 2) - cardBox.left : (cardBox.width + 180);
+    const oy = shoeBox ? (shoeBox.top + shoeBox.height * 0.44) - cardBox.top : -20;
+    shoe?.classList.add('is-dealing');
+    setTimeout(() => shoe?.classList.remove('is-dealing'), 360);
+    const base = profile === 'drama' ? 520 : profile === 'quick' ? 300 : 400;
+    const ms = Math.max(220, Math.round(base * this.pace));
+    /* 첫 페인트에서 제자리에 보이지 않도록 시작 상태를 먼저 박아 둔다 */
+    card.style.opacity = '0';
+    card.style.transform = `translate(${ox}px, ${oy}px) rotate(19deg) scale(.84)`;
+    const anim = card.animate([
+      { transform: `translate(${ox}px, ${oy}px) rotate(19deg) scale(.84)`, opacity: 0 },
+      { opacity: 1, offset: 0.12 },
+      { transform: `translate(${ox * 0.4}px, ${oy * 0.4 - 18}px) rotate(6deg) scale(1.03)`, offset: 0.62 },
+      { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
+    ], { duration: ms, easing: 'cubic-bezier(.33,.72,.22,1)', fill: 'forwards' });
+    try { await anim.finished; } catch { /* 취소됨 */ }
+    anim.cancel();
+    card.style.opacity = '';
+    card.style.transform = '';
+    if (this.destroyed) return;
+    sound.tick();
+  }
+
+  /* 2) 뒷면을 모서리에서 대각선으로 벗겨 앞면을 드러낸다 (까기) */
+  async peelCard(card, profile) {
+    if (!card) return;
+    const back = card.querySelector('.pcard__back');
+    const curl = card.querySelector('.pcard__curl');
+    if (!back) return;
+    const dur = { quick: 620, standard: 1040, drama: 1560 }[profile] || 1040;
+    const keys = {
+      quick: [[0, 0], [58, 96], [100, 210]],
+      standard: [[0, 0], [40, 62], [58, 74], [100, 210]],
+      drama: [[0, 0], [26, 40], [46, 60], [68, 72], [100, 210]],
+    }[profile] || [[0, 0], [40, 62], [58, 74], [100, 210]];
+    const mask = keys.map(([off, p]) => ({
+      offset: off / 100,
+      clipPath: `polygon(${p}% 0%, 100% 0%, 100% 100%, 0% 100%, 0% ${p}%)`,
+    }));
+    card.classList.add('is-peeling');
+    sound.card();
+    const backAnim = back.animate(mask, { duration: dur, easing: 'cubic-bezier(.42,.06,.3,1)', fill: 'forwards' });
+    const curlAnim = curl?.animate([
+      { opacity: 0, transform: 'scale(.35)' },
+      { opacity: 1, transform: 'scale(1)', offset: 0.14 },
+      { opacity: 1, offset: 0.78 },
+      { opacity: 0, transform: 'translate(5%,5%) scale(1.04)' },
+    ], { duration: dur, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
+    const cardAnim = card.animate([
+      { transform: 'none' },
+      { transform: 'translateY(-3px) rotate(-1.2deg) scale(1.02)', offset: 0.32 },
+      { transform: 'translateY(0) rotate(-.4deg) scale(1)', offset: 0.72 },
+      { transform: 'none' },
+    ], { duration: dur, easing: 'ease-out' });
+    const all = [backAnim, cardAnim, curlAnim].filter(Boolean);
+    try { await Promise.all(all.map((a) => a.finished)); } catch { /* 취소됨 */ }
+    card.classList.add('is-open');
+    card.classList.remove('is-peeling');
+    all.forEach((a) => { try { a.cancel(); } catch { /* noop */ } });
   }
 
   syncScore(side, final = false) {

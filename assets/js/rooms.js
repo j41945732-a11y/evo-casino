@@ -12,19 +12,19 @@ const R = (slug, id, no, name, sub, min, max, accent, extra = {}) => ({
 export const ROOMS = {
   baccarat: [
     R('baccarat', 'table-1', '01', '스피드 바카라', 'SPEED', 1000, 100000, '#2ED3A0', {
-      pace: 'fast', hero: '빠른 딜링 연출 · 낮은 최소 베팅',
+      pace: 'fast', squeeze: 'quick', hero: '빠른 딜링 연출 · 낮은 최소 베팅',
     }),
     R('baccarat', 'table-2', '02', '그랜드 바카라', 'GRAND', 5000, 500000, '#D0A94B', {
-      hero: '메인 스튜디오 테이블 · 표준 한도',
+      squeeze: 'drama', hero: '메인 스튜디오 테이블 · 표준 한도',
     }),
     R('baccarat', 'table-3', '03', 'VIP 바카라', 'VIP', 50000, 1000000, '#A78BFA', {
-      vip: true, hero: '고액 전용 · 최소 50,000 칩',
+      vip: true, squeeze: 'drama', hero: '고액 전용 · 최소 50,000 칩',
     }),
     R('baccarat', 'table-4', '04', '네온 바카라', 'NEON', 1000, 200000, '#22D3EE', {
-      hero: '네온 조명 연출 · 1,000 칩부터',
+      squeeze: 'standard', hero: '네온 조명 연출 · 1,000 칩부터',
     }),
     R('baccarat', 'table-5', '05', '살롱 프라이베', 'SALON', 100000, 1000000, '#F472B6', {
-      vip: true, pace: 'fast', hero: '프라이빗 살롱 · 최소 100,000 칩',
+      vip: true, pace: 'fast', squeeze: 'drama', hero: '프라이빗 살롱 · 최소 100,000 칩',
     }),
   ],
   blackjack: [
