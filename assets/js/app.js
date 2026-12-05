@@ -839,7 +839,7 @@ async function fillRoadPreviews() {
   if (!hosts.length) return;
   try {
     const st = await api.live('baccarat', 24);
-    const hist = (st.history || []).slice(-10);
+    const hist = (st.history || []).slice(-6);
     if (!hist.length) return;
     const cells = hist.map((h) => {
       const w = h.outcome?.winner;
