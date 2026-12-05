@@ -983,10 +983,12 @@
   .trend__lg{display:none}
   .bac2{--shoe-w:44px; --shoe-h:76px; gap:8px; max-width:none}
   .bac2__table{
-    grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);
-    gap:2px; min-height:0; border-radius:0; border-top:0; border-left:0; border-right:0;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    column-gap:10px; row-gap:2px;
+    min-height:0; border-radius:0; border-top:0; border-left:0; border-right:0;
     padding:8px calc(var(--shoe-w) + 10px) 8px 6px;
   }
+  .bac2__mid{display:none}
   .bac2__side{min-height:0; padding:6px 3px; gap:3px; flex-direction:column;
     border:1px solid rgba(246,227,163,.12); background:rgba(0,0,0,.14)}
   .bac2__row{flex-direction:row; align-items:center; min-width:0; gap:5px}
