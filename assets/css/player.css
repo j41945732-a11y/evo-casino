@@ -732,7 +732,7 @@
   .search{flex:0 0 100%; max-width:none; margin:0 0 2px}
   .search__box{height:38px}
   .search__kbd{display:none}
-  .search__panel{left:14px; right:14px; top:calc(100% + 4px); max-height:64vh}
+  .search__panel{left:14px; right:14px; top:calc(100% + 4px); max-height:44vh}
   .app{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
   .tabbar{
     display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; z-index:70;

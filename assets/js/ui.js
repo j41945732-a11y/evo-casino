@@ -87,6 +87,10 @@ export const icons = {
   soundOff: s('<path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4Z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   seats: s('<circle cx="8" cy="8.4" r="2.8"/><path d="M2.6 19c.7-3 2.9-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><circle cx="16.6" cy="9.2" r="2.2"/><path d="M14.4 14.6c1.9.2 3.4 1.6 4 4"/>'),
   trophy: s('<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 5.5H5.5a2.5 2.5 0 0 0 2.5 4"/><path d="M16 5.5h2.5a2.5 2.5 0 0 1-2.5 4"/><path d="M12 13v4"/><path d="M8.5 20h7"/>'),
+
+  suit: s('<path d="M12 3.6c3 3.6 6.4 6.2 6.4 9.2a3.55 3.55 0 0 1-6 2.55c.25 2.05.9 3.45 1.65 4.25h-4.1c.75-.8 1.4-2.2 1.65-4.25a3.55 3.55 0 0 1-6-2.55c0-3 3.4-5.6 6.4-9.2Z"/>'),
+  wheel: s('<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/><path d="M12 3.4v3.2M12 17.4v3.2M3.4 12h3.2M17.4 12h3.2M5.9 5.9l2.3 2.3M15.8 15.8l2.3 2.3M18.1 5.9l-2.3 2.3M8.2 15.8l-2.3 2.3"/>'),
+  reels: s('<rect x="3.4" y="5" width="17.2" height="14" rx="3"/><path d="M9.1 5v14M14.9 5v14"/><circle cx="6.2" cy="9.6" r=".95" fill="currentColor" stroke="none"/><circle cx="12" cy="9.6" r=".95" fill="currentColor" stroke="none"/><circle cx="17.8" cy="9.6" r=".95" fill="currentColor" stroke="none"/><circle cx="6.2" cy="14.4" r=".95" fill="currentColor" stroke="none"/><circle cx="12" cy="14.4" r=".95" fill="currentColor" stroke="none"/><circle cx="17.8" cy="14.4" r=".95" fill="currentColor" stroke="none"/>'),
 };
 
 /* ---------- 토스트 ---------- */

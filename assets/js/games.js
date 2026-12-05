@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612074';
+import { api } from './api.js?v=202612076';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=202612074';
+} from './ui.js?v=202612076';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612074';
-import { sound } from './sound.js?v=202612074';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612074';
+} from './art.js?v=202612076';
+import { sound } from './sound.js?v=202612076';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612076';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1271,26 +1271,35 @@ class BaccaratTable extends TableBase {
             </div>
           </div>
           <div class="bac2__zones">
-            <button type="button" class="bz bz--pair bz--player_pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
-              <span class="bz__name">P 페어<small>PAIR · 11:1</small></span>
-              <span class="betspot" data-betspot></span>
-            </button>
-            <button type="button" class="bz bz--player" data-bet-type="player" data-bet-label="플레이어">
-              <span class="bz__name">플레이어<small>PLAYER</small></span>
-              <span class="bz__odds">2.00×</span><span class="betspot" data-betspot></span>
-            </button>
-            <button type="button" class="bz bz--tie" data-bet-type="tie" data-bet-label="타이">
-              <span class="bz__name">타이<small>TIE</small></span>
-              <span class="bz__odds">9.00×</span><span class="betspot" data-betspot></span>
-            </button>
-            <button type="button" class="bz bz--banker" data-bet-type="banker" data-bet-label="뱅커">
-              <span class="bz__name">뱅커<small>BANKER</small></span>
-              <span class="bz__odds">1.95×</span><span class="betspot" data-betspot></span>
-            </button>
-            <button type="button" class="bz bz--pair bz--banker_pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
-              <span class="bz__name">B 페어<small>PAIR · 11:1</small></span>
-              <span class="betspot" data-betspot></span>
-            </button>
+            <div class="bac2__betrow bac2__betrow--main">
+              <button type="button" class="bz bz--player" data-bet-type="player" data-bet-label="플레이어">
+                <span class="bz__name">플레이어<small>PLAYER</small></span>
+                <span class="bz__odds">2.00×</span><span class="betspot" data-betspot></span>
+              </button>
+              <button type="button" class="bz bz--tie" data-bet-type="tie" data-bet-label="타이">
+                <span class="bz__name">타이<small>TIE</small></span>
+                <span class="bz__odds">9.00×</span><span class="betspot" data-betspot></span>
+              </button>
+              <button type="button" class="bz bz--banker" data-bet-type="banker" data-bet-label="뱅커">
+                <span class="bz__name">뱅커<small>BANKER</small></span>
+                <span class="bz__odds">1.95×</span><span class="betspot" data-betspot></span>
+              </button>
+            </div>
+            <div class="bac2__pairbox">
+              <span class="bac2__pairhd">페어 베팅<em>11:1</em></span>
+              <div class="bac2__betrow bac2__betrow--pair">
+                <button type="button" class="bz bz--pair bz--player_pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
+                  <span class="bz__name">플레이어 페어<small>PLAYER PAIR</small></span>
+                  <span class="bz__odds">11:1</span>
+                  <span class="betspot" data-betspot></span>
+                </button>
+                <button type="button" class="bz bz--pair bz--banker_pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
+                  <span class="bz__name">뱅커 페어<small>BANKER PAIR</small></span>
+                  <span class="bz__odds">11:1</span>
+                  <span class="betspot" data-betspot></span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>`,
       clearStage(s) {

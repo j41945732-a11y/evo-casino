@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612074';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612076';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
-  TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
-} from './ui.js?v=202612074';
-import { gameArt, heroArt, authArt } from './art.js?v=202612074';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612074';
+  TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
+} from './ui.js?v=202612076';
+import { gameArt, authArt } from './art.js?v=202612076';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612076';
 import {
-  ROOM_CATEGORIES, roomsFor, roomById, roomHref, roomCrowd, categoryOf, parseGameHash,
-} from './rooms.js?v=202612074';
-import { sound } from './sound.js?v=202612074';
+  roomsFor, roomById, roomHref, parseGameHash,
+} from './rooms.js?v=202612076';
+import { sound } from './sound.js?v=202612076';
 
 const app = document.getElementById('app');
 
@@ -24,6 +24,8 @@ const state = {
   filter: 'all',
   query: '',
   historyGame: '',
+  favs: (() => { const v = store.get('evo.casino.player.favs.v1', []); return Array.isArray(v) ? v : []; })(),
+  heroIndex: 0,
 };
 
 /* ---------------- 공용 ---------------- */
@@ -76,8 +78,8 @@ async function refreshMe() {
 
 function paintBalance() {
   document.querySelectorAll('[data-balance-pill]').forEach((el) => { el.textContent = fmt(balance()); });
-  const chips = document.querySelector('.hdr .chips');
-  if (chips) chips.setAttribute('aria-label', `보유 가상 칩 ${fmt(balance())}`);
+  const chip = document.querySelector('.hdr .chipbadge');
+  if (chip) chip.setAttribute('aria-label', `보유 가상 칩 ${fmt(balance())}`);
 }
 
 function onBalance(next) {
@@ -170,20 +172,39 @@ function bindSearch() {
   const clear = wrap.querySelector('[data-search-clear]');
   if (state.query) { input.value = state.query; wrap.classList.add('has-q'); }
 
+  /* 로비는 결과를 페이지 안(가로 카드)에 보여 주므로 자동완성 패널을 겹치지 않게 숨긴다 */
+  const hasInline = () => !!app.querySelector('[data-lobby-search]');
   const showPanel = (show) => {
-    panel.hidden = !show;
-    if (show) panel.innerHTML = searchPanelHTML(input.value);
+    const on = show && !hasInline();
+    panel.hidden = !on;
+    if (on) panel.innerHTML = searchPanelHTML(input.value);
   };
   const onInput = () => {
     state.query = input.value;
     wrap.classList.toggle('has-q', !!input.value);
-    applyGridFilter();
+    applyLobbySearch();
     showPanel(true);
   };
   input.addEventListener('input', onInput);
   input.addEventListener('focus', () => { if (!input.value) showPanel(true); });
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { input.blur(); showPanel(false); return; }
+    if (e.key === 'Escape') {
+      const hdr = app.querySelector('[data-hdr]');
+      if (!panel.hidden) { showPanel(false); return; }
+      if (state.query.trim()) {
+        input.value = '';
+        state.query = '';
+        wrap.classList.remove('has-q');
+        applyLobbySearch();
+        return;
+      }
+      input.blur();
+      if (hdr?.classList.contains('is-search-open')) {
+        hdr.classList.remove('is-search-open');
+        app.querySelector('[data-search-open]')?.setAttribute('aria-expanded', 'false');
+      }
+      return;
+    }
     if (e.key === 'Enter') {
       const first = searchEntries(input.value)[0];
       if (first) { showPanel(false); input.blur(); location.hash = first.href; }
@@ -194,7 +215,7 @@ function bindSearch() {
     state.query = '';
     wrap.classList.remove('has-q');
     showPanel(false);
-    applyGridFilter();
+    applyLobbySearch();
     input.focus();
   });
   panel.addEventListener('click', (e) => {
@@ -203,27 +224,7 @@ function bindSearch() {
   document.addEventListener('click', (e) => {
     if (!wrap.contains(e.target)) showPanel(false);
   });
-  if (state.query) applyGridFilter();
-}
-
-function applyGridFilter() {
-  const grid = app.querySelector('[data-grid]');
-  if (!grid) return;
-  const q = state.query.trim().toLowerCase();
-  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
-  let visible = 0;
-  [...grid.querySelectorAll('.gcard')].forEach((card) => {
-    const hay = card.dataset.search || '';
-    const hit = !tokens.length || tokens.every((t) => hay.includes(t));
-    card.hidden = !hit;
-    if (hit) visible += 1;
-  });
-  const cnt = app.querySelector('[data-grid-count]');
-  if (cnt) cnt.textContent = String(visible);
-  const empty = app.querySelector('[data-noresult]');
-  if (empty) empty.hidden = visible !== 0;
-  const hd = app.querySelector('[data-games-title]');
-  if (hd) hd.textContent = q ? `‘${state.query.trim()}’ 검색 결과` : (ROOM_CATEGORIES.find((c) => c.key === state.filter)?.title || '전체');
+  if (state.query) applyLobbySearch();
 }
 
 /* ---------------- 셸 ---------------- */
@@ -255,8 +256,9 @@ function shell(active, content) {
         <b>${esc(room?.name || game?.name || '')}</b>
         <span class="hdr__game-cat">${esc(game?.name || '')}${room ? ` · TABLE ${esc(room.no)}` : ` · ${esc(catLabel(game?.category || ''))}`}</span>
       </div>`;
+  const searchBtn = `<button class="hbtn" type="button" data-search-open aria-label="게임 검색" aria-expanded="false" title="검색">${icons.search}</button>`;
   return `
-  <header class="hdr${isGame ? ' hdr--game' : ''}">
+  <header class="hdr${isGame ? ' hdr--game' : ''}" data-hdr>
     <div class="hdr__in">
       <a class="brand" href="#/lobby" aria-label="EVO CASINO 로비">
         <span class="brand__mark"><span>E</span></span>
@@ -264,33 +266,40 @@ function shell(active, content) {
       </a>
       ${isGame ? gameHTML : searchHTML}
       <div class="hdr__right">
-        <a class="chips" href="#/wallet" aria-label="보유 가상 칩 ${fmt(balance())}">
-          <svg class="chip-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#D0A94B" fill-opacity=".18" stroke="#F6E3A3" stroke-width="1.4"/><circle cx="12" cy="12" r="5.4" stroke="#F6E3A3" stroke-width="1.2" stroke-dasharray="2.4 2"/></svg>
-          <span><span class="lbl">CHIPS</span><span class="amt num" data-balance-pill>${fmt(balance())}</span></span>
+        ${isGame ? '' : searchBtn}
+        <button class="hbtn" type="button" data-menu-open aria-label="메뉴 열기" aria-expanded="false" aria-haspopup="dialog">${icons.menu}</button>
+        <a class="chipbadge" href="#/wallet" aria-label="보유 가상 칩 ${fmt(balance())}" title="보유 가상 칩">
+          <svg class="chipbadge__ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#D0A94B" fill-opacity=".2" stroke="#F6E3A3" stroke-width="1.4"/><circle cx="12" cy="12" r="5.4" stroke="#F6E3A3" stroke-width="1.2" stroke-dasharray="2.4 2"/></svg>
+          <b class="num" data-balance-pill>${fmt(balance())}</b>
         </a>
-        <a class="hdr__ico" href="#/wallet" ${active === '#/wallet' ? 'aria-current="page"' : ''}>${icons.wallet}<span>지갑</span></a>
-        <a class="hdr__ico" href="#/history" ${active === '#/history' ? 'aria-current="page"' : ''}>${icons.history}<span>기록</span></a>
-        <a class="hdr__ico" href="#/notices" ${active === '#/notices' ? 'aria-current="page"' : ''}>${icons.bell}<span>공지</span></a>
-        <button class="icon-btn sound-btn" data-sound aria-pressed="${!sound.muted}" aria-label="${sound.muted ? '소리 켜기' : '소리 끄기'}" title="${sound.muted ? '소리 켜기' : '소리 끄기'}">${sound.muted ? icons.soundOff : icons.soundOn}</button>
-        <button class="icon-btn" data-logout aria-label="로그아웃" title="로그아웃">${icons.logout}</button>
-        <div class="user-menu" data-user-menu>
-          <button class="user-btn" data-user-btn aria-haspopup="menu" aria-expanded="false">
-            ${avatarHTML()}<span class="nm">${esc(nickname())}</span>
-            <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9.5 12 15l6-5.5"/></svg>
-          </button>
-          <div class="user-dd" data-user-dd hidden>
-            <div class="user-dd__hd"><b>${esc(nickname())}</b><span>@${esc(state.me?.user?.username || '')}</span></div>
-            <a href="#/account">${icons.user} 내 계정</a>
-            <a href="#/wallet">${icons.wallet} 칩 지갑</a>
-            <a href="#/history">${icons.history} 게임 기록</a>
-            <a href="#/notices">${icons.bell} 공지사항</a>
-            <div class="sep"></div>
-            <button class="danger" data-logout2>${icons.logout} 로그아웃</button>
-          </div>
-        </div>
       </div>
     </div>
   </header>
+  <div class="sdrawer" data-drawer hidden>
+    <button class="sdrawer__scrim" type="button" data-drawer-close aria-label="메뉴 닫기"></button>
+    <aside class="sdrawer__panel" role="dialog" aria-modal="true" aria-label="메뉴">
+      <div class="sdrawer__hd">
+        ${avatarHTML('avatar--lg')}
+        <div class="sdrawer__who"><b>${esc(nickname())}</b><span>@${esc(state.me?.user?.username || '')}</span></div>
+        <button class="icon-btn" type="button" data-drawer-close aria-label="메뉴 닫기">${icons.x}</button>
+      </div>
+      <a class="sdrawer__bal" href="#/wallet">
+        <span>보유 가상 칩</span>
+        <b class="num" data-balance-pill>${fmt(balance())}</b>
+        <em>지갑 열기 ${icons.arrowRight}</em>
+      </a>
+      <nav class="sdrawer__nav">
+        ${nav.map(([href, label, ico]) => `<a href="${href}" ${active === href ? 'aria-current="page"' : ''}>${ico}<span>${label}</span></a>`).join('')}
+      </nav>
+      <div class="sdrawer__ft">
+        <button type="button" class="sdrawer__row" data-sound aria-pressed="${!sound.muted}">
+          ${sound.muted ? icons.soundOff : icons.soundOn}<span>사운드</span><b>${sound.muted ? '꺼짐' : '켜짐'}</b>
+        </button>
+        <button type="button" class="sdrawer__row sdrawer__row--danger" data-logout>${icons.logout}<span>로그아웃</span></button>
+      </div>
+      <p class="sdrawer__note">가상 칩 전용 · 현금 환전 없음</p>
+    </aside>
+  </div>
   <main id="main" class="page">${content}</main>
   <footer class="site-foot">
     <div class="site-foot__in">
@@ -304,20 +313,43 @@ function shell(active, content) {
 }
 
 function bindShell() {
-  const menu = app.querySelector('[data-user-menu]');
-  const btn = app.querySelector('[data-user-btn]');
-  const dd = app.querySelector('[data-user-dd]');
-  if (btn && dd) {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const open = dd.hasAttribute('hidden');
-      if (open) dd.removeAttribute('hidden'); else dd.setAttribute('hidden', '');
-      btn.setAttribute('aria-expanded', String(open));
-    });
-    document.addEventListener('click', (e) => {
-      if (!menu.contains(e.target)) { dd.setAttribute('hidden', ''); btn.setAttribute('aria-expanded', 'false'); }
+  const hdr = app.querySelector('[data-hdr]');
+  const searchBtn = app.querySelector('[data-search-open]');
+  const input = () => app.querySelector('[data-search-input]');
+
+  /* 검색 아이콘 → 검색창 토글 */
+  if (hdr && searchBtn) {
+    searchBtn.addEventListener('click', () => {
+      const open = !hdr.classList.contains('is-search-open');
+      hdr.classList.toggle('is-search-open', open);
+      searchBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        setTimeout(() => input()?.focus(), 30);
+      } else if (input()) {
+        input().value = '';
+        state.query = '';
+        app.querySelector('[data-search]')?.classList.remove('has-q');
+        applyLobbySearch();
+      }
     });
   }
+
+  /* 메뉴 드로어 */
+  const drawer = app.querySelector('[data-drawer]');
+  const menuBtn = app.querySelector('[data-menu-open]');
+  const setDrawer = (open) => {
+    if (!drawer) return;
+    drawer.hidden = !open;
+    menuBtn?.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('is-locked', open);
+  };
+  if (menuBtn && drawer) {
+    menuBtn.addEventListener('click', () => setDrawer(drawer.hidden));
+    drawer.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => setDrawer(false)));
+    drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => setDrawer(false)));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) setDrawer(false); });
+  }
+
   app.querySelectorAll('[data-logout],[data-logout2]').forEach((b) => b.addEventListener('click', logout));
   app.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => {
     const muted = sound.toggle();
@@ -325,7 +357,11 @@ function bindShell() {
     b.setAttribute('aria-pressed', String(!muted));
     b.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
     b.setAttribute('title', muted ? '소리 켜기' : '소리 끄기');
-    b.innerHTML = muted ? icons.soundOff : icons.soundOn;
+    if (b.classList.contains('sdrawer__row')) {
+      b.innerHTML = `${muted ? icons.soundOff : icons.soundOn}<span>사운드</span><b>${muted ? '꺼짐' : '켜짐'}</b>`;
+    } else {
+      b.innerHTML = muted ? icons.soundOff : icons.soundOn;
+    }
     toast(muted ? '사운드를 꺼습니다.' : '사운드를 켰습니다.', { type: 'info', timeout: 1400 });
   }));
   bindSearch();
@@ -564,157 +600,358 @@ function renderRegister() {
   });
 }
 
-/* ---------------- 로비 ---------------- */
-const crowdBadge = (room) => (room
-  ? `<span class="crowd" title="테이블 분위기 표시(연출)">${icons.seats}<b>${roomCrowd(room, Math.floor(Date.now() / 32000))}</b></span>`
-  : '');
+/* ---------------- 로비 (Evolution 모바일 스타일) ---------------- */
+const FAV_KEY = 'evo.casino.player.favs.v1';
 
-function roomCard(e, { rank = 0 } = {}) {
-  const { game, room } = e;
-  const tag = GAME_TAG[game.slug] || 'GAME';
-  const min = room?.min ?? game.min_bet;
-  const max = room?.max ?? game.max_bet;
-  const desc = room?.hero || GAME_DESC[game.slug] || game.description || '';
-  const title = room ? room.name : game.name;
-  const sub = room ? `${game.name} · TABLE ${room.no}` : catLabel(game.category);
-  const accent = room?.accent ? ` style="--rr:${room.accent}"` : '';
-  return `<a class="gcard gcard--room" href="${esc(e.href)}" data-search="${esc(entryText(e))}" aria-label="${esc(title)} 입장"${accent}>
-    <div class="gcard__media">
-      ${room && game.slug === 'baccarat' ? gameArt(game.slug, { sub: `EVO LIVE STUDIO · TABLE ${room.no} · ${room.sub}` }) : gameArt(game.slug)}
-      <div class="gcard__tags">
-        <span class="tag ${tag === 'LIVE' ? 'tag--live' : tag === 'GAME SHOW' ? 'tag--show' : ''}">${tag === 'LIVE' ? '<i class="dot dot--live"></i>' : ''}${tagLabel(tag)}</span>
-        <span class="tag">${room ? `TABLE ${esc(room.no)}` : esc(CAT_SHORT[game.category] || '')}</span>
-      </div>
-      <span class="gcard__glow" aria-hidden="true"></span>
-      ${game.slug === 'baccarat' ? '<span class="gcard__road" data-road-preview></span>' : ''}
-      <span class="gcard__enter">${icons.play} 지금 입장</span>
-    </div>
-    <div class="gcard__body">
-      <div class="gcard__name"><b>${esc(title)}</b>${rank ? `<span class="hot">TOP ${rank}</span>` : (crowdBadge(room) || `<span class="gcard__sub">${esc(sub)}</span>`)}</div>
-      <p class="gcard__desc">${esc(desc)}</p>
-      <div class="gcard__foot">
-        <span class="gcard__bet">${fmt(min)} ~ ${fmt(max)}</span>
-        <span class="gcard__play">입장 ${icons.arrowRight}</span>
-      </div>
-    </div>
-  </a>`;
+/* 카테고리 스트립 — 아이콘 위 · 이름 아래 1줄 가로 스크롤 */
+const LOBBY_CATS = [
+  { key: 'all', title: '전체', icon: 'grid' },
+  { key: 'pick', title: '추천게임', icon: 'trophy' },
+  { key: 'baccarat', title: '바카라', icon: 'cards' },
+  { key: 'blackjack', title: '블랙잭', icon: 'suit' },
+  { key: 'roulette', title: '룰렛', icon: 'wheel' },
+  { key: 'sicbo', title: '식보', icon: 'dice' },
+  { key: 'dragon-tiger', title: '드래곤 타이거', icon: 'bolt' },
+  { key: 'slots', title: '슬롯', icon: 'reels' },
+  { key: 'crazy-time', title: '크레이지 타임', icon: 'sparkles' },
+  { key: 'coin-flip', title: '코인 플립', icon: 'chip' },
+];
+const SECTION_TITLE = { slots: '슬롯머신 인기 게임', 'coin-flip': '코인 플립 인기 게임' };
+const GAME_EN = {
+  baccarat: 'BACCARAT', roulette: 'ROULETTE', blackjack: 'BLACKJACK', sicbo: 'SIC BO',
+  'dragon-tiger': 'DRAGON TIGER', slots: 'SLOTS', 'crazy-time': 'CRAZY TIME', 'coin-flip': 'COIN FLIP',
+};
+const PICK_GAMES = ['crazy-time', 'baccarat', 'roulette', 'coin-flip'];
+const POPULAR_GAMES = ['baccarat', 'blackjack', 'roulette', 'slots'];
+const LIVE_SLUGS = ['baccarat', 'roulette', 'sicbo', 'dragon-tiger', 'crazy-time'];
+/* 서버 배당(ui.js 의 MUL · README)과 동일한 값만 표기 */
+const PAY_FACTS = {
+  baccarat: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['플레이어/뱅커 페어', '12.00×']],
+  roulette: [['스트레이트', '36×'], ['컬럼 · 더즌', '3×'], ['레드 · 블랙', '2×'], ['홀 · 짝', '2×']],
+  blackjack: [['블랙잭', '3:2'], ['일반 승', '2.00×'], ['푸시', '1.00×'], ['6덱 · HIT/STAND', '']],
+  sicbo: [['빅 · 스몰', '2×'], ['애니 트리플', '31×'], ['스페시픽 트리플', '181×'], ['홀 · 짝', '2×']],
+  'dragon-tiger': [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '9.00×'], ['카드 1장 승부', '']],
+  slots: [['다이아 3', '50×'], ['세븐 3', '35×'], ['바 3', '20×'], ['체리 3', '5×']],
+  'crazy-time': [['1배', '2×'], ['10배', '11×'], ['캐시 헌트', '20×'], ['파친코', '25×']],
+  'coin-flip': [['앞면', '1.97×'], ['뒷면', '1.97×']],
+};
+
+const heartIcon = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.4C7.3 17.4 4 14.3 4 10.7A4.35 4.35 0 0 1 12 8a4.35 4.35 0 0 1 8 2.7c0 3.6-3.3 6.7-8 9.7Z"/></svg>`;
+
+const isFav = (slug) => state.favs.includes(slug);
+
+function toggleFav(slug) {
+  const name = gameBySlug(slug)?.name || slug;
+  if (isFav(slug)) {
+    state.favs = state.favs.filter((s) => s !== slug);
+    toast(`${name} 즐겨찾기를 해제했습니다.`, { type: 'info', timeout: 1500 });
+  } else {
+    state.favs = [slug, ...state.favs].slice(0, 20);
+    toast(`${name} 즐겨찾기에 추가했습니다.`, { type: 'ok', timeout: 1500 });
+  }
+  store.set(FAV_KEY, state.favs);
+  syncFavs();
 }
 
+function syncFavs() {
+  app.querySelectorAll('[data-fav]').forEach((b) => {
+    const on = isFav(b.dataset.fav);
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  const sec = app.querySelector('[data-fav-sec]');
+  if (sec) {
+    const list = favEntries();
+    sec.hidden = !list.length;
+    const rail = sec.querySelector('[data-rail]');
+    if (rail) rail.innerHTML = list.map((e) => tcard(e, { badge: '즐겨찾기' })).join('');
+  }
+}
+
+const minMaxOf = (e) => ({
+  min: Number(e.room?.min ?? e.game.min_bet) || 0,
+  max: Number(e.room?.max ?? e.game.max_bet) || 0,
+});
+const entryLabel = (e) => e.room?.name || e.game.name;
+const roomLabel = (e) => (e?.room ? `TABLE ${e.room.no}` : 'TABLE 01');
+const sectionTitle = (g) => SECTION_TITLE[g.slug] || `${g.name} 인기 테이블`;
+const mainEntry = (slug) => {
+  const g = gameBySlug(slug);
+  if (!g) return null;
+  const list = gameEntries(g);
+  return list[0] || null;
+};
+const favEntries = () => state.favs.map(mainEntry).filter(Boolean);
+
+/* 서버 공유 라운드 정보 (캐시 30초 · 로비 전체에서 1회 호출) */
+let liveCache = { at: 0, data: null };
+
+async function loadLiveInfo(force = false) {
+  if (!force && liveCache.data && Date.now() - liveCache.at < 30000) return liveCache.data;
+  const out = {};
+  await Promise.all(LIVE_SLUGS.map(async (slug) => {
+    try { out[slug] = await api.live(slug, 8); } catch { out[slug] = null; }
+  }));
+  liveCache = { at: Date.now(), data: out };
+  return out;
+}
+
+const rpFor = (slug, o) => {
+  if (!o) return null;
+  if (slug === 'baccarat') return o.winner === 'player' ? ['p', 'P'] : o.winner === 'banker' ? ['b', 'B'] : ['t', 'T'];
+  if (slug === 'roulette') return [o.color === 'red' ? 'b' : o.color === 'black' ? 'p' : 't', String(o.number)];
+  if (slug === 'sicbo') return [o.triple ? 't' : (Number(o.total) || 0) >= 11 ? 'b' : 'p', String(o.total)];
+  if (slug === 'dragon-tiger') return o.winner === 'dragon' ? ['b', 'D'] : o.winner === 'tiger' ? ['p', 'T'] : ['t', 'X'];
+  if (slug === 'crazy-time') return [o.segment === 'loss' ? 't' : 'p', segmentKo(o.segment)];
+  return ['t', '—'];
+};
+
+const recentOutcome = (slug) => {
+  const st = liveCache.data?.[slug];
+  const last = st?.last?.outcome || (st?.round?.phase === 'reveal' ? st.round.outcome : null);
+  if (!last) return '<span class="tcard__res-wait">결과 준비 중</span>';
+  return `<span>최근</span> ${esc(describeResult(slug, last))}`;
+};
+
+/* ---------------- 카드 / 배너 조각 ---------------- */
+function tcard(e, { badge = '' } = {}) {
+  const { game, room } = e;
+  const { min, max } = minMaxOf(e);
+  const on = isFav(game.slug);
+  const accent = room?.accent || game.accent_color || '#D0A94B';
+  const live = LIVE_SLUGS.includes(game.slug);
+  return `<article class="tcard" style="--rr:${esc(accent)}">
+    <div class="tcard__media">
+      <a class="tcard__hit" href="${esc(e.href)}" aria-label="${esc(entryLabel(e))} 플레이">
+        ${gameArt(game.slug, room && game.slug === 'baccarat' ? { sub: `EVO LIVE STUDIO · TABLE ${room.no} · ${room.sub}` } : undefined)}
+        <span class="tcard__tags">
+          ${badge ? `<span class="tcard__badge">${esc(badge)}</span>` : ''}
+          <span class="tcard__live">${live ? '<i class="dot dot--live"></i>LIVE' : esc(tagLabel(GAME_TAG[game.slug] || 'GAME'))}</span>
+        </span>
+        ${game.slug === 'baccarat' ? '<span class="tcard__road" data-road-preview></span>' : ''}
+        <span class="tcard__enter">${icons.play}<span>플레이</span></span>
+      </a>
+      <button class="tcard__fav${on ? ' is-on' : ''}" type="button" data-fav="${esc(game.slug)}" aria-pressed="${on}" aria-label="${esc(game.name)} 즐겨찾기">${heartIcon}</button>
+    </div>
+    <a class="tcard__body" href="${esc(e.href)}">
+      <span class="tcard__name">${esc(entryLabel(e))}</span>
+      <span class="tcard__meta">${esc(game.name)} · ${esc(roomLabel(e))}</span>
+      <span class="tcard__res" data-live-res="${esc(game.slug)}">${live ? recentOutcome(game.slug) : '상시 플레이 · 결과 즉시 지급'}</span>
+      <span class="tcard__bet"><b class="num">${fmt(min)}</b> ~ <b class="num">${fmt(max)}</b></span>
+    </a>
+  </article>`;
+}
+
+function icard({ hd, rows = [], ft = '', live = '' }) {
+  return `<div class="icard"${live ? ` data-live-card="${esc(live)}"` : ''}>
+    <span class="icard__hd">${esc(hd)}</span>
+    ${live ? `<div class="icard__cells" data-live-cells="${esc(live)}"><span class="icard__wait">불러오는 중…</span></div>` : ''}
+    ${rows.map(([k, v]) => `<div class="icard__row"><span>${esc(k)}</span>${v ? `<b>${esc(v)}</b>` : ''}</div>`).join('')}
+    ${ft ? `<span class="icard__ft">${esc(ft)}</span>` : ''}
+  </div>`;
+}
+
+const histCard = (g) => icard({ hd: '최근 결과', live: g.slug, ft: '같은 서버 라운드 기록' });
+const roundCard = (g) => `<div class="icard">
+    <span class="icard__hd">라운드</span>
+    <div class="icard__row"><span>최근 라운드</span><b data-live-no="${esc(g.slug)}">—</b></div>
+    <div class="icard__row"><span>베팅 마감</span><b data-live-bet="${esc(g.slug)}">—</b></div>
+    <span class="icard__ft">결과 · 지급은 서버가 계산합니다</span>
+  </div>`;
+const payoutCard = (g) => icard({ hd: '배당', rows: PAY_FACTS[g.slug] || [], ft: '서버 정산 기준' });
+
+/* ---------------- 섹션 ---------------- */
+function catStripHTML() {
+  return `<nav class="lcat" data-lcat aria-label="게임 카테고리">
+    ${LOBBY_CATS.map((c) => `<button type="button" class="lcat__item" data-cat="${c.key}" aria-pressed="${state.filter === c.key}">
+      <span class="lcat__ico">${icons[c.icon] || icons.sparkles}</span>
+      <span class="lcat__tx">${esc(c.title)}</span>
+    </button>`).join('')}
+  </nav>`;
+}
+
+function heroHTML() {
+  const games = state.games;
+  if (!games.length) return '';
+  return `<section class="lhero" data-hero aria-roledescription="carousel" aria-label="메인 게임 배너">
+    <div class="lhero__track" data-hero-track>
+      ${games.map((g, i) => {
+    const e = mainEntry(g.slug);
+    const { min } = e ? minMaxOf(e) : { min: Number(g.min_bet) || 0 };
+    const href = e?.href || `#/game/${g.slug}`;
+    const on = isFav(g.slug);
+    const live = LIVE_SLUGS.includes(g.slug);
+    return `<article class="lhero__slide" data-slide="${i}" aria-label="${esc(g.name)} 배너">
+          <div class="lhero__art">${gameArt(g.slug)}</div>
+          <span class="lhero__shade"></span>
+          <div class="lhero__top">
+            <span class="lhero__kicker">${live ? '<i class="dot dot--live"></i>' : ''}${live ? 'LIVE' : esc(tagLabel(GAME_TAG[g.slug] || 'TABLE'))} · ${esc(roomLabel(e))}</span>
+            <button class="lhero__fav${on ? ' is-on' : ''}" type="button" data-fav="${esc(g.slug)}" aria-pressed="${on}" aria-label="${esc(g.name)} 즐겨찾기">${heartIcon}</button>
+          </div>
+          <div class="lhero__body">
+            <span class="lhero__en">${esc(GAME_EN[g.slug] || '')}</span>
+            <h2 class="lhero__name">${esc(g.name)}</h2>
+            <p class="lhero__desc">${esc(GAME_DESC[g.slug] || g.description || '')}</p>
+            <div class="lhero__bar">
+              <span class="lhero__cell"><small>최소 베팅</small><b class="num">${fmt(min)}</b></span>
+              <a class="lhero__play" href="${esc(href)}">${icons.play}<span>플레이</span></a>
+              <span class="lhero__cell lhero__cell--r"><small>${esc(roomLabel(e))} · ${esc(e?.room?.sub || g.name)}</small><b data-live-meta="${esc(g.slug)}">${live ? '자동 라운드' : '상시 오픈'}</b></span>
+            </div>
+          </div>
+        </article>`;
+  }).join('')}
+    </div>
+    <button class="lhero__nav lhero__nav--prev" type="button" data-hero-prev aria-label="이전 배너">${icons.arrowLeft}</button>
+    <button class="lhero__nav lhero__nav--next" type="button" data-hero-next aria-label="다음 배너">${icons.arrowRight}</button>
+    <div class="lhero__dots" data-hero-dots>
+      ${games.map((g, i) => `<button type="button" class="lhero__dot${i === state.heroIndex ? ' is-on' : ''}" data-go="${i}" aria-label="${esc(g.name)} 배너 보기"></button>`).join('')}
+    </div>
+  </section>`;
+}
+
+function rowSection({ id, title, entries: list, more = null, badge = '', cardBadge = '' }) {
+  if (!list.length) return '';
+  return `<section class="lrow" data-row="${esc(id)}"${id === 'fav' ? ' data-fav-sec' : ''}>
+    <header class="lrow__hd">
+      <h2>${esc(title)}${badge ? `<span class="lrow__badge">${esc(badge)}</span>` : ''}</h2>
+      ${more ? `<a class="lrow__more" href="${more.href}">${esc(more.label)}${icons.arrowRight}</a>` : ''}
+    </header>
+    <div class="lrail" data-rail>${list.map((e, i) => tcard(e, { badge: cardBadge === 'rank' ? `TOP ${i + 1}` : cardBadge })).join('')}</div>
+  </section>`;
+}
+
+function gameSection(g) {
+  const list = gameEntries(g);
+  const live = LIVE_SLUGS.includes(g.slug);
+  const extras = live ? `${histCard(g)}${roundCard(g)}` : (list.length < 3 ? payoutCard(g) : '');
+  return `<section class="lgsec" data-gsec="${esc(g.slug)}">
+    <header class="lrow__hd">
+      <h2>${esc(sectionTitle(g))}</h2>
+      <a class="lrow__more" href="#/game/${esc(g.slug)}">입장${icons.arrowRight}</a>
+    </header>
+    <div class="lrail" data-rail>${list.map((e) => tcard(e)).join('')}${extras}</div>
+  </section>`;
+}
+
+/* 바카라 카드 위 최근 결과 스트립 (같은 서버 공유 라운드) */
 async function fillRoadPreviews() {
   const hosts = [...app.querySelectorAll('[data-road-preview]')];
   if (!hosts.length) return;
   try {
     const st = await api.live('baccarat', 24);
-    const hist = (st.history || []).slice(-14);
+    const hist = (st.history || []).slice(-10);
     if (!hist.length) return;
     const cells = hist.map((h) => {
       const w = h.outcome?.winner;
       const k = w === 'player' ? 'p' : w === 'banker' ? 'b' : 't';
-      const label = k === 'p' ? 'P' : k === 'b' ? 'B' : 'T';
-      return `<i class="rp rp--${k}">${label}</i>`;
+      return `<i class="rp rp--${k}">${k === 'p' ? 'P' : k === 'b' ? 'B' : 'T'}</i>`;
     }).join('');
     hosts.forEach((host) => {
-      host.innerHTML = `<span class="rp__hd">최근 ${hist.length}수</span><span class="rp__cells">${cells}</span>`;
+      host.innerHTML = `<span class="rp__cells">${cells}</span>`;
     });
   } catch {
     hosts.forEach((host) => { host.hidden = true; });
   }
 }
 
+/* ---------------- 로비 렌더 ---------------- */
 function renderLobby() {
+  clearHeroTimer();
   document.title = 'EVO CASINO — 프리미엄 가상 카지노';
   const cfg = state.config || {};
   const mainte = cfg.maintenance === true;
-  const recentGames = recentEntries().slice(0, 5);
-  const list = entriesForFilter(state.filter);
-  const totalTables = allEntries().length;
-  const catMeta = ROOM_CATEGORIES.find((c) => c.key === state.filter) || ROOM_CATEGORIES[0];
+  const filter = state.filter;
+  const isAll = filter === 'all';
+  const isPick = filter === 'pick';
+  const focus = !isAll && !isPick ? gameBySlug(filter) : null;
+  const recent = recentEntries().slice(0, 6);
+  const favList = favEntries();
+  const pickList = PICK_GAMES.map(mainEntry).filter(Boolean);
+  const popList = POPULAR_GAMES.map(mainEntry).filter(Boolean);
+
+  const sections = [];
+  if (isAll) {
+    if (favList.length) sections.push(rowSection({ id: 'fav', title: '즐겨찾기', entries: favList, cardBadge: '즐겨찾기' }));
+    if (recent.length) sections.push(rowSection({ id: 'recent', title: '최근 게임', entries: recent, more: { href: '#/history', label: '기록 전체' } }));
+    sections.push(rowSection({ id: 'popular', title: '인기 게임', entries: popList, badge: 'TOP 4', cardBadge: 'rank' }));
+    sections.push(rowSection({ id: 'pick', title: '추천 게임', entries: pickList, cardBadge: '추천' }));
+    sections.push(...state.games.map(gameSection));
+  } else if (isPick) {
+    sections.push(rowSection({ id: 'pick', title: '추천 게임', entries: pickList, cardBadge: '추천' }));
+    sections.push(rowSection({ id: 'popular', title: '인기 게임', entries: popList, badge: 'TOP 4', cardBadge: 'rank' }));
+  } else if (focus) {
+    sections.push(gameSection(focus));
+  }
 
   const content = `
-    <div class="wrap">
+    <div class="wrap lobby-wrap">
       ${mainte ? `<div class="banner banner--warn">${icons.info}<span class="grow"><b>MAINTENANCE</b>${esc(cfg.maintenance_message || '현재 점검 중입니다.')}</span></div>` : ''}
       ${cfg.notice_banner ? `<div class="banner">${icons.bell}<span class="grow"><b>NOTICE</b>${esc(cfg.notice_banner)}</span><a href="#/notices" class="badge badge--gold">공지 보기</a></div>` : ''}
-
-      <section class="hero">
-        <div class="hero__copy">
-          <span class="hero__tag"><i class="dot dot--live"></i> LIVE NOW · ${totalTables} TABLES</span>
-          <h1>지금 열려 있는<br><em>라이브 테이블</em></h1>
-          <p>바카라·블랙잭·슬롯을 테이블별로 골라 앉고, 룰렛·식보·게임쇼까지. 모든 결과는 서버에서 생성되고, 가상 칩으로만 플레이합니다.</p>
-          <div class="hero__cta">
-            <a class="btn btn--gold" href="#games">${icons.play} 게임 시작</a>
-            <a class="btn btn--ghost" href="#/wallet">${icons.wallet} 칩 지갑</a>
-          </div>
-          <div class="hero__stats">
-            <div><b data-balance-pill>${fmt(balance())}</b><span>보유 칩</span></div>
-            <div><b>${totalTables}</b><span>테이블</span></div>
-            <div><b>${fmt(Math.min(...allEntries().map((e) => Number(e.room?.min ?? e.game.min_bet) || 0)) || 100)}</b><span>최소 베팅</span></div>
-            <div><b>24/7</b><span>상시 오픈</span></div>
-          </div>
-        </div>
-        <div class="hero__art">${heroArt()}</div>
-      </section>
-
-      ${recentGames.length ? `
-      <section class="sec">
-        <div class="sec-hd">
-          <h2>최근 플레이한 테이블</h2>
-          <a class="more" href="#/history">기록 전체 보기 ${icons.arrowRight}</a>
-        </div>
-        <div class="rail-x">
-          ${recentGames.map((e) => {
-    const min = e.room?.min ?? e.game.min_bet;
-    const max = e.room?.max ?? e.game.max_bet;
-    return `<a class="mini" href="${esc(e.href)}">
-            <span class="mini__thumb">${gameArt(e.game.slug)}</span>
-            <span class="grow"><b>${esc(e.room?.name || e.game.name)}</b><span>${fmt(min)} ~ ${fmt(max)}</span></span>
-            ${icons.arrowRight}
-          </a>`;
-  }).join('')}
-        </div>
-      </section>` : ''}
-
-      <section class="sec" id="games">
-        <div class="sec-hd">
-          <h2 data-games-title>${esc(catMeta.title)} <span class="cnt" data-grid-count>${list.length}</span></h2>
-          <div class="cats" role="group" aria-label="게임 카테고리">
-            ${ROOM_CATEGORIES.map((c) => `<button type="button" class="cat" data-cat="${c.key}" aria-pressed="${state.filter === c.key}">${icons[c.icon] || ''}${esc(c.title)}</button>`).join('')}
-          </div>
-        </div>
-        <div class="grid grid--rooms" data-grid>
-          ${list.map((e) => roomCard(e)).join('')}
-        </div>
-        <div class="empty" data-noresult hidden>
-          ${icons.search}<strong>검색 결과가 없습니다</strong><p>테이블 이름이나 게임 종류(바카라 · 블랙잭 · 슬롯 · VIP)로 다시 검색해 보세요.</p>
-        </div>
-      </section>
-
-      <section class="sec">
-        <div class="sec-hd"><h2>공지사항</h2><a class="more" href="#/notices">전체 보기 ${icons.arrowRight}</a></div>
-        <div class="card card--pad">
-          <div class="notice-list" data-notices>
+      ${catStripHTML()}
+      <div class="lobby" data-lobby-main>
+        ${heroHTML()}
+        ${sections.join('')}
+        <section class="lgsec lgsec--notice">
+          <header class="lrow__hd"><h2>공지사항</h2><a class="lrow__more" href="#/notices">전체 보기${icons.arrowRight}</a></header>
+          <div class="card card--pad"><div class="notice-list" data-notices>
             <div class="row" style="gap:10px"><span class="spinner"></span><span class="hint">공지사항을 불러오는 중…</span></div>
-          </div>
+          </div></div>
+        </section>
+        <div class="legal">
+          <strong>안내</strong>
+          <p>EVO CASINO는 실제 금액을 사용하지 않는 가상 칩 전용 엔터테인먼트 플랫폼입니다. 가상 칩은 현금으로 환전되지 않으며, 어떤 형태의 실제 베팅·도박도 제공하지 않습니다.</p>
         </div>
-      </section>
-
-      <div class="legal">
-        <strong>안내</strong>
-        <p>EVO CASINO는 실제 금액을 사용하지 않는 가상 칩 전용 엔터테인먼트 플랫폼입니다. 가상 칩은 현금으로 환전되지 않으며, 어떤 형태의 실제 베팅·도박도 제공하지 않습니다.</p>
-        <p>같은 게임의 여러 테이블(바카라 · 블랙잭 · 슬롯)은 <b>같은 서버 라운드</b>에 참여하며, 테이블마다 베팅 한도와 연출 테마만 다릅니다.</p>
+      </div>
+      <div class="lobby" data-lobby-search hidden>
+        <section class="lgsec">
+          <header class="lrow__hd"><h2>검색 결과 <span class="lrow__cnt" data-search-count>0</span></h2>
+            <button class="lrow__more" type="button" data-search-reset>검색 지우기 ${icons.x}</button>
+          </header>
+          <div class="lrail" data-search-rail></div>
+          <div class="lempty" data-search-empty hidden>${icons.search}<b>검색 결과가 없습니다</b><span>게임 이름이나 테이블 이름(바카라 · VIP · 잭팟)으로 다시 검색해 보세요.</span></div>
+        </section>
       </div>
     </div>`;
 
   app.innerHTML = shell('#/lobby', content);
+  document.getElementById('main')?.classList.add('page--lobby');
   bindShell();
 
   app.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => {
-    state.filter = b.dataset.cat;
+    const key = b.dataset.cat;
+    if (state.filter === key) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const cat = app.querySelector('[data-lcat]');
+    const sx = cat ? cat.scrollLeft : 0;
+    state.query = '';
+    state.filter = key;
+    state.heroIndex = (key === 'all' || key === 'pick') ? 0 : Math.max(0, state.games.findIndex((g) => g.slug === key));
     renderLobby();
-    const y = document.getElementById('games')?.offsetTop || 0;
-    window.scrollTo({ top: Math.max(0, y - 80), behavior: 'smooth' });
+    const nextCat = app.querySelector('[data-lcat]');
+    if (nextCat) nextCat.scrollLeft = sx;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }));
-  applyGridFilter();
-  if (state.filter === 'all' || state.filter === 'baccarat') fillRoadPreviews();
+
+  if (!app.dataset.lobbyClickBound) {
+    app.dataset.lobbyClickBound = '1';
+    app.addEventListener('click', (e) => {
+      const fav = e.target.closest('[data-fav]');
+      if (fav) { e.preventDefault(); e.stopPropagation(); toggleFav(fav.dataset.fav); return; }
+      if (e.target.closest('[data-search-reset]')) {
+        state.query = '';
+        const input = app.querySelector('[data-search-input]');
+        if (input) input.value = '';
+        app.querySelector('[data-search]')?.classList.remove('has-q');
+        applyLobbySearch();
+      }
+    });
+  }
+
+  bindHero();
+  bindDrag(app.querySelector('[data-lcat]'));
+  app.querySelectorAll('.lrail').forEach(bindDrag);
+  applyLobbySearch();
+  fillRoadPreviews();
+  fillLiveBadges();
 
   loadAnnouncements().then(() => {
     const host = app.querySelector('[data-notices]');
@@ -722,6 +959,145 @@ function renderLobby() {
     host.innerHTML = state.announcements.length
       ? state.announcements.slice(0, 3).map(noticeHTML).join('')
       : emptyState({ title: '등록된 공지가 없습니다', desc: '새 공지가 등록되면 이곳에 표시됩니다.', icon: 'bell' });
+  });
+}
+
+/* ---------------- 로비 상호작용 ---------------- */
+function applyLobbySearch() {
+  const main = app.querySelector('[data-lobby-main]');
+  const box = app.querySelector('[data-lobby-search]');
+  if (!main || !box) return;
+  const q = state.query.trim();
+  main.hidden = !!q;
+  box.hidden = !q;
+  if (!q) return;
+  const hits = searchEntries(q);
+  const rail = box.querySelector('[data-search-rail]');
+  const cnt = box.querySelector('[data-search-count]');
+  const empty = box.querySelector('[data-search-empty]');
+  rail.innerHTML = hits.map((e) => tcard(e)).join('');
+  cnt.textContent = String(hits.length);
+  empty.hidden = hits.length > 0;
+  rail.hidden = hits.length === 0;
+  bindDrag(rail);
+  fillRoadPreviews();
+}
+
+function bindDrag(el) {
+  if (!el || el.dataset.dragBound) return;
+  el.dataset.dragBound = '1';
+  let down = false;
+  let startX = 0;
+  let startLeft = 0;
+  let moved = 0;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    down = true; startX = e.clientX; startLeft = el.scrollLeft; moved = 0;
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!down) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) < 5) return;
+    moved = Math.abs(dx);
+    el.classList.add('is-drag');
+    el.scrollLeft = startLeft - dx;
+    e.preventDefault();
+  });
+  const end = () => { down = false; el.classList.remove('is-drag'); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('click', (e) => {
+    if (moved > 6) { e.preventDefault(); e.stopPropagation(); moved = 0; }
+  }, true);
+  el.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    if (el.scrollWidth <= el.clientWidth + 2) return;
+    el.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }, { passive: false });
+}
+
+function bindHero() {
+  const hero = app.querySelector('[data-hero]');
+  if (!hero) return;
+  const track = hero.querySelector('[data-hero-track]');
+  const slides = [...track.children];
+  const dots = [...hero.querySelectorAll('[data-go]')];
+  if (!slides.length) return;
+
+  let idx = Math.min(Math.max(0, state.heroIndex || 0), slides.length - 1);
+  let pausedAt = 0;
+
+  const paint = () => dots.forEach((d, i) => {
+    d.classList.toggle('is-on', i === idx);
+    d.setAttribute('aria-current', i === idx ? 'true' : 'false');
+  });
+  const goTo = (i, smooth = true) => {
+    idx = (i + slides.length) % slides.length;
+    state.heroIndex = idx;
+    const left = slides[idx].offsetLeft - track.offsetLeft;
+    track.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
+    paint();
+  };
+  const onScroll = () => {
+    const x = track.scrollLeft;
+    let best = 0;
+    let dist = Infinity;
+    slides.forEach((s, i) => {
+      const d = Math.abs(s.offsetLeft - track.offsetLeft - x);
+      if (d < dist) { dist = d; best = i; }
+    });
+    if (best !== idx) { idx = best; state.heroIndex = best; paint(); }
+  };
+
+  track.addEventListener('scroll', onScroll, { passive: true });
+  hero.querySelectorAll('[data-hero-prev]').forEach((b) => b.addEventListener('click', () => { pausedAt = Date.now(); goTo(idx - 1); }));
+  hero.querySelectorAll('[data-hero-next]').forEach((b) => b.addEventListener('click', () => { pausedAt = Date.now(); goTo(idx + 1); }));
+  dots.forEach((d) => d.addEventListener('click', () => { pausedAt = Date.now(); goTo(Number(d.dataset.go)); }));
+  bindDrag(track);
+  track.addEventListener('pointerdown', () => { pausedAt = Date.now(); });
+  track.addEventListener('wheel', () => { pausedAt = Date.now(); }, { passive: true });
+
+  requestAnimationFrame(() => {
+    track.scrollLeft = slides[idx].offsetLeft - track.offsetLeft;
+    paint();
+  });
+
+  heroTimer = setInterval(() => {
+    if (document.hidden || Date.now() - pausedAt < 9000) return;
+    goTo(idx + 1);
+  }, 6200);
+}
+
+let heroTimer = null;
+function clearHeroTimer() { if (heroTimer) { clearInterval(heroTimer); heroTimer = null; } }
+
+async function fillLiveBadges() {
+  if (!app.querySelector('[data-live-res]') && !app.querySelector('[data-live-meta]')) return;
+  const data = await loadLiveInfo();
+  LIVE_SLUGS.forEach((slug) => {
+    const st = data?.[slug];
+    if (!st?.ok) return;
+    const secs = Math.round((Number(st.period_ms) || 0) / 1000);
+    const bet = Math.round((Number(st.bet_ms) || 0) / 1000);
+    app.querySelectorAll(`[data-live-meta="${slug}"]`).forEach((el) => { el.textContent = secs ? `${secs}초 라운드` : '자동 라운드'; });
+    app.querySelectorAll(`[data-live-no="${slug}"]`).forEach((el) => { el.textContent = st.round?.no ? `#${String(st.round.no).slice(-6)}` : '—'; });
+    app.querySelectorAll(`[data-live-bet="${slug}"]`).forEach((el) => { el.textContent = bet ? `${bet}초` : '—'; });
+    const last = st.last?.outcome || (st.round?.phase === 'reveal' ? st.round.outcome : null);
+    app.querySelectorAll(`[data-live-res="${slug}"]`).forEach((el) => {
+      el.innerHTML = last
+        ? `<span>최근</span> ${esc(describeResult(slug, last))}`
+        : '<span class="tcard__res-wait">결과 준비 중</span>';
+    });
+    const cells = (st.history || []).slice(-6).map((h) => {
+      const rp = rpFor(slug, h.outcome);
+      return rp ? `<i class="rp rp--${rp[0]}">${esc(rp[1])}</i>` : '';
+    }).join('');
+    app.querySelectorAll(`[data-live-cells="${slug}"]`).forEach((el) => {
+      el.innerHTML = cells || '<span class="icard__wait">기록 없음</span>';
+      el.hidden = false;
+    });
   });
 }
 
@@ -999,6 +1375,7 @@ async function renderNotices() {
   bindShell();
   await loadAnnouncements();
   const host = app.querySelector('[data-list]');
+  if (!host) return;
   host.innerHTML = state.announcements.length
     ? state.announcements.map(noticeHTML).join('')
     : emptyState({ title: '등록된 공지가 없습니다', desc: '새 공지가 등록되면 이곳에 표시됩니다.', icon: 'bell' });
@@ -1076,13 +1453,26 @@ async function renderAccount() {
 
 /* ---------------- 부팅 ---------------- */
 async function boot() {
-  window.addEventListener('hashchange', () => { pageCleanup?.destroy?.(); pageCleanup = null; state.query = ''; route(); });
+  window.addEventListener('hashchange', () => {
+    clearHeroTimer();
+    pageCleanup?.destroy?.();
+    pageCleanup = null;
+    state.query = '';
+    document.body.classList.remove('is-locked');
+    route();
+  });
   /* 첫 사용자 조작에서 오디오 컨텍스트를 깨운다(브라우저 정책) */
   ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => sound.unlock(), { once: true }));
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) {
+      const hdr = app.querySelector('[data-hdr]');
       const input = app.querySelector('[data-search-input]');
-      if (input) { e.preventDefault(); input.focus(); input.select(); }
+      if (!input) return;
+      e.preventDefault();
+      hdr?.classList.add('is-search-open');
+      app.querySelector('[data-search-open]')?.setAttribute('aria-expanded', 'true');
+      input.focus();
+      input.select();
     }
   });
   try {

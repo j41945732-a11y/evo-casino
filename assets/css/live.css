@@ -1028,3 +1028,69 @@
   .lvbar__btns{gap:4px}
   .lvbtn{min-width:44px; padding:0 6px; font-size:10px}
 }
+
+/* ============================================================
+   v6.0 · 바카라 베팅 그리드 재배치
+   1행: 플레이어 · 타이 · 뱅커   /   2행: 플레이어 페어 · 뱅커 페어 (별도 행)
+   ============================================================ */
+.bac2__zones{display:flex; flex-direction:column; gap:9px; grid-template-columns:none; grid-template-areas:none}
+.bac2__betrow{display:grid; gap:7px}
+.bac2__betrow--main{grid-template-columns:minmax(0,1fr) minmax(0,.82fr) minmax(0,1fr)}
+.bac2__betrow .bz--player{grid-area:auto; min-height:78px}
+.bac2__betrow .bz--banker{grid-area:auto; min-height:78px}
+.bac2__betrow .bz--tie{grid-area:auto; grid-column:auto; order:0; min-height:78px; justify-content:center}
+.bac2__pairbox{
+  display:flex; flex-direction:column; gap:7px;
+  padding-top:8px; border-top:1px dashed rgba(55,217,155,.26);
+}
+.bac2__pairhd{
+  display:flex; align-items:center; gap:7px;
+  font-size:8.5px; font-weight:800; letter-spacing:.16em; color:#8CE6C2; text-transform:uppercase;
+}
+.bac2__pairhd::after{
+  content:""; flex:1; height:1px;
+  background:linear-gradient(90deg,rgba(55,217,155,.34),transparent);
+}
+.bac2__pairhd em{
+  font-style:normal; font-family:var(--font-num); font-size:9px; letter-spacing:.04em;
+  color:#062B1D; background:linear-gradient(180deg,#9FF7D2,#37D99B);
+  border-radius:99px; padding:1px 7px;
+}
+.bac2__betrow--pair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.bac2__betrow--pair .bz--player_pair,
+.bac2__betrow--pair .bz--banker_pair{grid-area:auto; width:auto; justify-self:stretch}
+.bac2__betrow--pair .bz{
+  flex-direction:row; align-items:center; justify-content:space-between; gap:8px;
+  min-height:60px; padding:10px 12px; border-radius:11px; text-align:left;
+  background:linear-gradient(180deg,rgba(34,197,94,.2),rgba(6,56,34,.55));
+  border:1px solid rgba(55,217,155,.42);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
+}
+.bac2__betrow--pair .bz:hover{border-color:rgba(140,246,207,.7)}
+.bac2__betrow--pair .bz--player_pair{border-left:3px solid rgba(111,168,255,.8)}
+.bac2__betrow--pair .bz--banker_pair{border-right:3px solid rgba(248,114,114,.8)}
+.bac2__betrow--pair .bz__name{
+  font-size:12px; letter-spacing:.02em; display:flex; flex-direction:column; gap:1px; align-items:flex-start;
+}
+.bac2__betrow--pair .bz__name small{font-size:7.5px; letter-spacing:.16em; opacity:.7}
+.bac2__betrow--pair .bz__odds{
+  position:static; order:2; opacity:1;
+  font-family:var(--font-num); font-size:11px; font-weight:800; letter-spacing:.02em;
+  color:#062B1D; background:linear-gradient(180deg,#9FF7D2,#37D99B);
+  border-radius:99px; padding:2px 9px;
+}
+.bac2__betrow--pair .betspot{right:auto; left:auto; bottom:auto; top:auto}
+
+@media(max-width:920px){
+  .bac2__zones{gap:7px}
+  .bac2__betrow--main{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr); gap:6px}
+  .bac2__betrow .bz--player,.bac2__betrow .bz--banker{min-height:66px}
+  .bac2__betrow .bz--tie{min-height:66px}
+  .bac2__betrow--pair .bz{min-height:54px; padding:8px 10px}
+  .bac2__betrow--pair .bz__name{font-size:11px}
+  .bac2__betrow--pair .bz__odds{font-size:10px; padding:2px 7px}
+}
+@media(max-width:400px){
+  .bac2__betrow--pair .bz__name small{display:none}
+  .bac2__betrow--pair .bz{min-height:50px}
+}
