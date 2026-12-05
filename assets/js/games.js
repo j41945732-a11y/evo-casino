@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612095';
+import { api } from './api.js?v=202612096';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=202612095';
+} from './ui.js?v=202612096';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612095';
-import { sound } from './sound.js?v=202612095';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612095';
+} from './art.js?v=202612096';
+import { sound } from './sound.js?v=202612096';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612096';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1666,9 +1666,12 @@ class BaccaratTable extends TableBase {
     const face = this.q('[data-stackface]');
     if (!face) return;
     const idx = this.chips.indexOf(this.chip);
-    const lo = this.chips[Math.max(0, idx - 1)] || this.chip;
-    const hi = this.chips[Math.min(this.chips.length - 1, idx + 1)] || this.chip;
-    face.innerHTML = `${this.chipEl(lo, 'cchip--sh1')}${this.chipEl(hi, 'cchip--sh2')}${this.chipEl(this.chip)}`;
+    const list = this.chips;
+    const behind = [
+      list[idx + 1] ?? list[idx - 1] ?? this.chip,
+      list[idx + 2] ?? list[idx - 2] ?? this.chip,
+    ];
+    face.innerHTML = `${this.chipEl(behind[0], 'cchip--sh1')}${this.chipEl(behind[1], 'cchip--sh2')}${this.chipEl(this.chip)}`;
   }
 
   paintSpot(el, amount) {
