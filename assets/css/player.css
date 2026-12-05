@@ -947,7 +947,7 @@
   .gh-hand--result{grid-column:1/-1; order:-1; border:0; padding:0 0 6px}
   .gh-table__hd,.gh-row,.gh-table__sum{grid-template-columns:minmax(0,1.4fr) .9fr .6fr .7fr}
   .gh-table__hd span:nth-child(5),.gh-table__hd span:nth-child(6),
-  .gh-row td:nth-child(5),.gh-row td:nth-child(6),
+  .gh-row span:nth-child(5),.gh-row span:nth-child(6),
   .gh-table__sum span:nth-child(5),.gh-table__sum span:nth-child(6){display:none}
   .gh-foot{grid-template-columns:1fr 1fr}
 }

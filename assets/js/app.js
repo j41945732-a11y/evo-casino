@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612110';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612111';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612110';
-import { gameArt, authArt } from './art.js?v=202612110';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612110';
+} from './ui.js?v=202612111';
+import { gameArt, authArt } from './art.js?v=202612111';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612111';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612110';
-import { sound } from './sound.js?v=202612110';
+} from './rooms.js?v=202612111';
+import { sound } from './sound.js?v=202612111';
 
 const app = document.getElementById('app');
 
@@ -1549,7 +1549,7 @@ function histHand(cards, suits, total, label) {
 }
 
 async function openHistoryDetail(id) {
-  const m = openModal({ title: '게임 기록', size: '620px', body: '<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>' });
+  const m = openModal({ title: '게임 기록', size: '620px', body: '<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>', footer: '<span class="hint">불러오는 중…</span>' });
   const bd = m.modal.querySelector('.modal-bd');
 
   const paint = (rec) => {
@@ -1565,14 +1565,14 @@ async function openHistoryDetail(id) {
       const net = pay - bet;
       const ratio = bet > 0 && pay > 0 ? (pay / bet).toFixed(2) : null;
       const state = pay === 0 ? 'lose' : pay === bet ? 'push' : 'win';
-      return `<tr class="gh-row gh-row--${state}">
-        <td>${esc(zoneLabel(z.bet_type, z.value))}</td>
-        <td class="t-right num">${fmt(bet)}</td>
-        <td class="t-center">${state === 'win' ? '승' : state === 'push' ? '반환' : '패'}</td>
-        <td class="t-right num">${ratio ? `×${ratio}` : '—'}</td>
-        <td class="t-right num">${fmt(pay)}</td>
-        <td class="t-right num ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'dim'}">${net > 0 ? '+' : ''}${fmt(net)}</td>
-      </tr>`;
+      return `<div class="gh-row gh-row--${state}" role="row">
+        <span role="cell">${esc(zoneLabel(z.bet_type, z.value))}</span>
+        <span class="t-right num" role="cell">${fmt(bet)}</span>
+        <span class="t-center" role="cell">${state === 'win' ? '승' : state === 'push' ? '반환' : '패'}</span>
+        <span class="t-right num" role="cell">${ratio ? `×${ratio}` : '—'}</span>
+        <span class="t-right num" role="cell">${fmt(pay)}</span>
+        <span class="t-right num ${net > 0 ? 'pos' : net < 0 ? 'neg' : 'dim'}" role="cell">${net > 0 ? '+' : ''}${fmt(net)}</span>
+      </div>`;
     }).join('');
 
     bd.innerHTML = `
