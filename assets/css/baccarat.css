@@ -1139,3 +1139,44 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
 .bct{position:relative}
 .bct__foot{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;letter-spacing:.02em;color:rgba(255,255,255,.22);pointer-events:none}
 @media (min-width:1000px){ .bct__stage{height:clamp(360px,54vh,560px)} }
+
+/* 모바일 — v5.1 과 같은 3열 베팅 그리드 + 컴팩트 바 */
+@media (max-width:999px){
+  .bct{overflow-x:hidden}
+  .bct__bets,.bct__board,.bct__betrow,.bct__ctrl{min-width:0}
+  .bct__stage{height:clamp(150px,24vh,200px)}
+  .bct__betrow--main{
+    grid-template-columns:1fr .92fr 1fr;grid-template-rows:46px 58px;height:auto;gap:5px;
+  }
+  .bct__betrow--main [data-bet-type="player_pair"]{grid-area:1/1}
+  .bct__betrow--main [data-bet-type="tie"]{grid-area:1/2/3/3}
+  .bct__betrow--main [data-bet-type="banker_pair"]{grid-area:1/3}
+  .bct__betrow--main [data-bet-type="player"]{grid-area:2/1}
+  .bct__betrow--main [data-bet-type="banker"]{grid-area:2/3}
+  .bct__betrow--side{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:38px;height:auto;gap:5px}
+  .bct__betrow--side .bz2{padding:4px 7px}
+  .bz2__nm{font-size:12.5px}
+  .bz2--pair .bz2__nm{font-size:10px}
+  .bz2--side .bz2__nm{font-size:10px}
+  .bz2__nm small{font-size:6px;letter-spacing:.08em}
+  .bz2__od{font-size:8px;top:5px;right:6px}
+  .bz2--side .bz2__od{font-size:7.5px}
+  .bct__sidecard{display:none}
+  .bct__board{--pg-h:calc(var(--rdh)*6 + var(--cdh)*3 + 26px)}
+  .bct__ctrl{position:static;margin-top:auto;height:60px;gap:6px;padding:0 8px}
+  .bct__ctrl .clabel{display:none}
+  .bct__ctot{display:flex;flex-direction:column;gap:0;margin-left:auto}
+  .bct__ctot span{display:flex;align-items:baseline;gap:4px}
+  .bct__ctot em{font-size:8px}
+  .bct__ctot b{font-size:12px}
+  .bct__ctot small{display:none}
+  .bct__foot{bottom:4px;font-size:7.5px}
+  .bct__pager{height:16px}
+  .bct__ptab{height:16px;font-size:7.5px;padding:0 7px}
+}
+@media (max-width:420px){
+  .bct__ctrl{gap:4px;padding:0 6px}
+  .bct__cgrp{gap:4px}
+  .bct__ctot b{font-size:11px}
+  .bct__chipwrap{transform:scale(.92);transform-origin:left center}
+}
