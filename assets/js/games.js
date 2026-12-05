@@ -5,13 +5,13 @@
    - 블랙잭: 서버 덱 + 수동 HIT/STAND
    - 룰렛·식보·크레이지타임: 다중 구역 베팅 + 다음 라운드 자동 진행 */
 
-import { api } from './api.js?v=20261205g';
+import { api } from './api.js?v=20261205h';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=20261205g';
+} from './ui.js?v=20261205h';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG,
-} from './art.js?v=20261205g';
+} from './art.js?v=20261205h';
 
 /* ============================================================
    공용 헬퍼
@@ -192,7 +192,7 @@ class RouletteWheel {
       ctx.fillStyle = g; ctx.fillRect(-2, -r * 0.3, 4, r * 0.19);
       ctx.restore();
     });
-    const ballA = rot * 0.18 + Math.PI * 0.6;
+    const ballA = Number.isFinite(this.ballAngle) ? this.ballAngle : rot * 0.18 + Math.PI * 0.6;
     const bx = cx + Math.cos(ballA) * (r - 22); const by = cy + Math.sin(ballA) * (r - 22);
     ctx.beginPath(); ctx.arc(bx, by, Math.max(3, r * 0.028), 0, Math.PI * 2);
     ctx.fillStyle = '#FFFDF6'; ctx.shadowColor = 'rgba(255,253,246,.95)'; ctx.shadowBlur = 9; ctx.fill(); ctx.shadowBlur = 0;
@@ -210,16 +210,21 @@ class RouletteWheel {
     const total = target - startDeg;
     const dur = 5400;
     const t0 = performance.now();
+    const startBall = Number.isFinite(this.ballAngle) ? this.ballAngle : Math.PI * 0.6;
+    const endBall = -Math.PI / 2;          // 포인터(=당첨 포켓) 위치
+    const deltaBall = (startBall - endBall) + Math.PI * 2 * 6;
     await new Promise((resolve) => {
       const frame = (t) => {
         const p = Math.min(1, (t - t0) / dur);
         const e = 1 - Math.pow(1 - p, 3.4);
         this.rot = ((startDeg + total * e) * Math.PI) / 180;
+        this.ballAngle = startBall - deltaBall * e;
         this.draw(this.rot);
         if (p < 1) requestAnimationFrame(frame); else resolve();
       };
       requestAnimationFrame(frame);
     });
+    this.ballAngle = endBall;
   }
 }
 
