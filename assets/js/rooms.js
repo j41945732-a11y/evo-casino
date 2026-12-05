@@ -25,6 +25,31 @@ export const ROOMS = {
       marquee: 'GOLDEN SEVEN', hero: '대표 슬롯 · 1,000 ~ 1,000,000',
     }),
   ],
+  roulette: [
+    R('roulette', 'table-1', '01', '룰렛', 'ROULETTE', 1000, 1000000, '#B33A3A', {
+      hero: '유러피언 싱글제로 · 1,000 ~ 1,000,000',
+    }),
+  ],
+  sicbo: [
+    R('sicbo', 'table-1', '01', '식보', 'SIC BO', 1000, 1000000, '#7A4FD0', {
+      hero: '주사위 3개 · 1,000 ~ 1,000,000',
+    }),
+  ],
+  'dragon-tiger': [
+    R('dragon-tiger', 'table-1', '01', '드래곤 타이거', 'DRAGON TIGER', 1000, 1000000, '#D97706', {
+      hero: '카드 한 장 승부 · 1,000 ~ 1,000,000',
+    }),
+  ],
+  'crazy-time': [
+    R('crazy-time', 'table-1', '01', '크레이지 타임', 'CRAZY TIME', 1000, 1000000, '#8B5CF6', {
+      hero: '멀티 컬러 휠 · 1,000 ~ 1,000,000',
+    }),
+  ],
+  'coin-flip': [
+    R('coin-flip', 'table-1', '01', '코인 플립', 'COIN FLIP', 1000, 1000000, '#0EA5E9', {
+      hero: '앞면 아니면 뒷면 · 1,000 ~ 1,000,000',
+    }),
+  ],
 };
 
 export const ROOM_CATEGORIES = [
