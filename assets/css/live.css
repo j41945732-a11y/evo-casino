@@ -843,7 +843,7 @@
    v5.0 · 바카라 — 슈(카드 케이스) + 오른쪽에서 한 장씩 딜 + 까기(필) 연출
    Evolution 라이브 바카라 모바일 UI 정렬 (portrait 390×844)
    ============================================================ */
-.bac2{--shoe-w:58px; --shoe-h:98px; max-width:760px}
+.bac2{--shoe-w:62px; --shoe-h:86px; max-width:760px}
 .bac2__table{
   display:grid; grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr);
   align-items:center; gap:8px; min-height:220px;
@@ -864,8 +864,8 @@
   grid-template-columns:1.14fr .8fr 1.14fr;
   grid-template-areas:"pp t bp" "p t b";
 }
-.bz--player_pair{grid-area:pp; min-height:46px}
-.bz--banker_pair{grid-area:bp; min-height:46px}
+.bz--player_pair{grid-area:pp; justify-self:start; width:58%; min-height:44px}
+.bz--banker_pair{grid-area:bp; justify-self:end; width:58%; min-height:44px}
 .bz--player{grid-area:p}
 .bz--banker{grid-area:b}
 .bz--tie{grid-area:t; grid-column:auto; order:0; min-height:0}
@@ -874,7 +874,8 @@
 /* ---- 슈 ---- */
 .bac2__shoe{
   position:absolute; right:7px; top:50%; z-index:3;
-  width:var(--shoe-w); height:var(--shoe-h); transform:translateY(-50%);
+  width:var(--shoe-w); height:var(--shoe-h);
+  transform:translateY(-50%) rotate(-2deg);
   pointer-events:none;
 }
 .bac2__shoe-body{
@@ -902,8 +903,8 @@
 }
 .bac2__shoe.is-live .bac2__shoe-lamp{background:#37D99B; box-shadow:0 0 10px rgba(55,217,155,.95)}
 .bac2__shoe-cards{
-  position:absolute; left:-14px; top:16%; width:24px; height:56%;
-  transform:rotate(-4deg);
+  position:absolute; left:-17px; top:19%; width:27px; height:60%;
+  transform:rotate(-6deg);
 }
 .bac2__shoe-cards i{
   position:absolute; inset:0; border-radius:3px;
@@ -988,9 +989,9 @@
   .bac2__zones{gap:5px; grid-template-columns:1.1fr .78fr 1.1fr}
   .bz{padding:7px 8px}
   .bz--player,.bz--banker{min-height:62px}
-  .bz--pair{min-height:40px; padding:5px 7px}
-  .bz--player_pair{border-left-width:2px}
-  .bz--banker_pair{border-right-width:2px}
+  .bz--pair{min-height:38px; padding:5px 7px}
+  .bz--player_pair{width:64%}
+  .bz--banker_pair{width:64%}
   .bz__name{font-size:10.5px}
   .bz__name small{font-size:7px}
   .bz__odds{font-size:8.5px; right:7px; top:6px}
