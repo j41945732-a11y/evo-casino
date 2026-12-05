@@ -5,13 +5,13 @@
    - 블랙잭: 서버 덱 + 수동 HIT/STAND
    - 룰렛·식보·크레이지타임: 다중 구역 베팅 + 다음 라운드 자동 진행 */
 
-import { api } from './api.js?v=20261205f';
+import { api } from './api.js?v=20261205g';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=20261205f';
+} from './ui.js?v=20261205g';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG,
-} from './art.js?v=20261205f';
+} from './art.js?v=20261205g';
 
 /* ============================================================
    공용 헬퍼

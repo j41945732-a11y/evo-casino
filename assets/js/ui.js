@@ -208,9 +208,10 @@ export function describeResult(slug, r) {
     case 'dragon-tiger': return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${pickKo[r.winner] || r.winner} 승`;
     case 'slots': return `${(r.reels || []).map(slotKo).join(' · ')}${r.multiplier ? ` · ${r.multiplier}배` : ''}`;
     case 'crazy-time': {
-      const m = Number.isFinite(Number(r.multiplier)) && Number(r.multiplier) > 0
-        ? Number(r.multiplier)
-        : (Number(r.total_bet) > 0 ? Math.round((Number(r.total_payout) / Number(r.total_bet)) * 100) / 100 : 0);
+      const best = (Array.isArray(r.bets) ? r.bets : [])
+        .filter((b) => Number(b.payout) > Number(b.bet) && Number(b.bet) > 0)
+        .reduce((m, b) => Math.max(m, Number(b.payout) / Number(b.bet)), 0);
+      const m = Math.round((best || Number(r.multiplier) || 0) * 100) / 100;
       return `${segmentKo(r.segment)}${r.win ? ` 적중${m > 0 ? ` · ${m}배` : ''}` : ''}`;
     }
     case 'coin-flip': return `${r.side === 'heads' ? '앞면' : '뒷면'} · ${r.win ? '적중' : '빗나감'}`;
