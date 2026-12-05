@@ -983,3 +983,104 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
 .bct__beadgrid{grid-template-columns:repeat(12,1fr); grid-template-rows:repeat(6,1fr); grid-auto-flow:row}
 @media(min-width:760px){ .bct__p2box--bead .bct__beadgrid{grid-template-columns:repeat(12,1fr)} }
 @media(max-height:720px){ .bct__bead{min-height:calc(14px * 6 + 6px)} }
+
+/* ============================================================
+   v10.4 · 클린 레이아웃 (v5.1 의 익숙한 배팅 위치로 복원)
+   ============================================================ */
+.bct__board{display:flex;flex-direction:column;gap:6px;padding:0}
+.bct__roadcard{background:#fff;color:#222;border:1px solid #C9CFD8;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.bct__roadhd{display:flex;align-items:center;justify-content:space-between;height:20px;padding:0 8px;background:#F2F4F7;border-bottom:1px solid #E2E6EC;font-size:8px;font-weight:800;letter-spacing:.08em;color:#6C7686}
+.bct__roadhd b{font-family:var(--font-num);font-size:8.5px;color:#C2333B}
+.bct__roadhd--sub{border-top:1px solid #E2E6EC}
+.bct__bigscroll{height:calc(var(--rdh) * 6);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.bct__bigscroll::-webkit-scrollbar{display:none}
+.bct__beadscroll{height:calc(var(--rdw) * 6 + 8px);overflow-x:auto;overflow-y:hidden;display:flex;justify-content:flex-start;scrollbar-width:none}
+.bct__beadscroll::-webkit-scrollbar{display:none}
+.bct__chinatoggle{margin:4px 7px;height:20px;border-radius:99px;border:1px solid #D5DAE2;background:#F7F9FB;color:#5B6472;font-size:8px;font-weight:800;font-family:inherit;cursor:pointer}
+.bct__chinatoggle[aria-expanded="true"]{background:#EEF3F9;color:#2C3542}
+.bct__chinawrap{display:grid;gap:2px;padding:0 6px 6px}
+.bct__chinawrap[hidden]{display:none}
+.bct__statline{display:flex;align-items:center;gap:8px;height:34px;padding:0 4px;color:#fff}
+.bct__statline .bst__n{font-family:var(--font-num);font-size:10px;color:rgba(255,255,255,.7)}
+.bct__statline .bst__c{display:inline-flex;align-items:center;gap:3px;font-family:var(--font-num);font-size:10px;font-weight:800}
+.bct__statline .bst__c i{font-style:normal;font-size:8px;padding:1px 4px;border-radius:4px}
+.bst__c--p i{background:rgba(80,130,255,.22);color:#C9D6F5}
+.bst__c--b i{background:rgba(230,70,70,.2);color:#FFD3CB}
+.bst__c--t i{background:rgba(55,217,155,.2);color:#C9F6E3}
+.bct__roundno{margin-left:auto;font-family:var(--font-num);font-size:9.5px;color:rgba(255,255,255,.45)}
+
+/* 베팅 — v5.1 처럼 한 줄에 P페어 · 플레이어 · 타이 · 뱅커 · B페어 */
+.bct__bets{display:flex;flex-direction:column;gap:6px;padding:0 2px}
+.bct__betrow{display:grid;gap:6px}
+.bct__betrow--main{grid-template-columns:.85fr 1.25fr .9fr 1.25fr .85fr;height:76px}
+.bct__betrow--side{grid-template-columns:repeat(5,minmax(0,1fr));height:46px}
+.bz2{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;min-width:0;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);color:#fff;font-family:inherit;cursor:pointer;overflow:hidden;text-align:left;transition:filter .15s, box-shadow .15s}
+.bz2:hover{filter:brightness(1.08)}
+.bz2__nm{font-size:15px;font-weight:900;line-height:1.05;letter-spacing:-.01em}
+.bz2__nm small{display:block;font-size:7.5px;letter-spacing:.16em;opacity:.6;font-weight:700;margin-top:1px}
+.bz2__od{position:absolute;right:9px;top:7px;font-family:var(--font-num);font-size:9.5px;opacity:.85;white-space:nowrap}
+.bz2__amt{position:absolute;left:10px;bottom:5px;font-family:var(--font-num);font-size:9px;color:#FFF1C2}
+.bz2__spot{position:absolute;right:7px;bottom:5px}
+.bz2--p{background:linear-gradient(180deg,#2E64C8,#173C86);border-color:#4E82E0;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.bz2--b{background:linear-gradient(180deg,#C33A44,#7C1620);border-color:#E0606A;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.bz2--t{background:linear-gradient(180deg,#128A50,#08502E);border-color:#31B77B;box-shadow:inset 0 1px 0 rgba(255,255,255,.2)}
+.bz2--pair{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.16)}
+.bz2--pair .bz2__nm{font-size:11px}
+.bz2--pair .bz2__od{font-family:var(--font-num);font-size:8.5px}
+.bz2--side{background:rgba(255,255,255,.04);border-color:rgba(246,227,163,.22)}
+.bz2--side .bz2__nm{font-size:10.5px}
+.bz2--side .bz2__od{font-size:9px}
+.bz2.has-bet{outline:1px solid rgba(246,227,163,.7)}
+.bz2.is-win{box-shadow:0 0 0 2px #F6E3A3,0 0 18px rgba(246,227,163,.45)}
+.bz2.is-lose{filter:grayscale(.5) brightness(.72)}
+.bz2.is-push{outline:2px solid rgba(246,227,163,.45)}
+.bz2.is-locked{opacity:.5;pointer-events:none}
+.bz2 .betspot{position:absolute}
+
+/* 하단 — 칩 · 총 베팅 · 이전/2× · 실행 취소 · 메뉴 (한 줄) */
+.bct__ctrl{display:flex;align-items:center;gap:10px;height:72px;padding:0 10px;border-radius:10px 10px 0 0;border-top:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,#2A1032,#180820)}
+.bct__ctot{display:flex;flex-direction:column;gap:0;margin-left:auto;text-align:right}
+.bct__ctot span{display:flex;align-items:baseline;gap:6px;justify-content:flex-end}
+.bct__ctot em{font-style:normal;font-size:10px;color:rgba(255,255,255,.55)}
+.bct__ctot b{font-family:var(--font-num);font-size:15px;color:#F7C93B}
+.bct__ctot small{font-size:9px;color:rgba(255,255,255,.45);margin-left:2px}
+
+@media (min-width:1000px){
+  .bct{grid-template-rows:minmax(0,1fr) auto auto}
+  .bct__board{grid-column:2;grid-row:1 / span 2;align-self:start}
+  .bct__bets{grid-column:1;grid-row:2}
+  .bct__ctrl{grid-column:1 / -1;grid-row:3;height:74px}
+  .bct__betrow--main{height:104px}
+  .bct__betrow--side{height:54px}
+  .bz2__nm{font-size:22px}
+  .bz2__nm small{font-size:9px}
+  .bz2--pair .bz2__nm{font-size:12px}
+  .bz2--side .bz2__nm{font-size:12.5px}
+  .bz2__od{font-size:11px;top:9px;right:11px}
+  .bz2--side .bz2__od{font-size:10px}
+  .bct__statline{height:38px}
+  .bct__roadcard{--rdh:20px;--rdw:20px}
+  .bct__roadhd{height:24px;font-size:9px}
+}
+
+@media (max-width:999px){
+  .bct{overflow-y:auto;display:flex;flex-direction:column}
+  .bct__stage{order:1}
+  .bct__bets{order:2}
+  .bct__board{order:3}
+  .bct__ctrl{order:4;height:66px;position:sticky;bottom:0;z-index:12}
+  .bct__betrow--main{height:58px}
+  .bct__betrow--side{height:40px}
+  .bz2{padding:5px 7px;border-radius:8px}
+  .bz2__nm{font-size:12px}
+  .bz2__nm small{font-size:6.5px}
+  .bz2--pair .bz2__nm{font-size:9.5px}
+  .bz2--side .bz2__nm{font-size:9.5px}
+  .bz2__od{font-size:8px;top:5px;right:6px}
+  .bz2__amt{font-size:8px;left:7px;bottom:4px}
+  .bct__statline{height:30px}
+  .bct__ctot b{font-size:12.5px}
+  .bct__ctot em{font-size:9px}
+}
+.bct__ctrl .bct__cgrp{flex:0 0 auto}
+.bct__ctrl .bct__cgrp--r{margin-left:6px}
