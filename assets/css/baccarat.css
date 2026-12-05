@@ -1180,3 +1180,7 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct__ctot b{font-size:11px}
   .bct__chipwrap{transform:scale(.92);transform-origin:left center}
 }
+@media (max-width:999px){
+  .bct{height:100dvh;min-height:100vh}
+  .bct__ctrl{margin-top:auto}
+}
