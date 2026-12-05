@@ -1409,3 +1409,9 @@ body.is-game .toasts { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
 .ctb2__flap.is-yellow{background:#B08A1E}
 .ctb2__flap.is-on{outline:3px solid #F6E3A3}
 .ctb2__flap:disabled{opacity:.5}
+
+/* 보너스 오버레이는 rooms.css 의 인-스테이지 규칙보다 우선한다(화면 전체) */
+body > .ct2__bonus{position:fixed; inset:0; z-index:300; display:grid; place-items:center; padding:14px;
+  border:0; border-radius:0; animation:none; background:radial-gradient(80% 60% at 50% 40%, rgba(38,18,58,.97), rgba(4,3,8,.985))}
+body > .ct2__bonus[hidden]{display:none}
+.ctb2__grid{max-height:62vh; overflow:auto}
