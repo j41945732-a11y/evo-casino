@@ -1015,3 +1015,16 @@
   .bac2__score{font-size:21px}
   .bz__name{font-size:9.5px}
 }
+
+/* v5.2 · 데스크톱 바카라 카드 확대 + 전 테이블 모바일 칩 바 정렬 */
+@media(min-width:921px){
+  .lv--baccarat{--cw:68px}
+  .lv--baccarat .bac2__slots{gap:8px}
+}
+@media(max-width:420px){
+  .lvbar__chips{justify-content:space-between; gap:4px; flex:1 1 100%}
+  .lvbar{gap:6px; padding:8px 8px 9px}
+  .lvbar__mid{min-width:88px}
+  .lvbar__btns{gap:4px}
+  .lvbtn{min-width:44px; padding:0 6px; font-size:10px}
+}
