@@ -191,7 +191,7 @@
 
 /* 모바일 */
 @media(max-width:860px){
-  .lv{padding-bottom:92px}
+  .lv{padding-bottom:0}
   .lvstudio{min-height:64px; gap:10px; padding:8px 10px}
   .lvstudio__dealer{width:42px; height:42px}
   .lvstudio__name{font-size:13.5px}
@@ -207,7 +207,7 @@
   .lvstudio__copy{flex:1 1 100%}
   .lvstudio__trend{margin-left:0; flex:1 1 100%; min-width:0}
   .trend__bar{height:5px}
-  .lvbar{gap:8px; padding:8px 10px}
+  .lvbar{gap:8px; padding:9px 16px calc(9px + env(safe-area-inset-bottom))}
   .lvbtn--mini{height:30px; padding:0 7px; font-size:10px}
   /* 게임 화면 헤더: 탭바와 중복되는 아이콘을 숨겨 칩·제목 공간 확보 */
   .hdr--game .hdr__ico{display:none}

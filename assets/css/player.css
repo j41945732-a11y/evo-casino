@@ -94,7 +94,6 @@
 .user-dd .danger{color:#FCA5A5}
 
 /* 모바일 하단 탭 */
-.tabbar{display:none}
 
 /* ================= 페이지 공통 ================= */
 .page{padding:30px 0 64px; flex:1}
@@ -733,16 +732,7 @@
   .search__box{height:38px}
   .search__kbd{display:none}
   .search__panel{left:14px; right:14px; top:calc(100% + 4px); max-height:44vh}
-  .app{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
-  .tabbar{
-    display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:0; right:0; bottom:0; z-index:70;
-    background:rgba(8,9,13,.95); backdrop-filter:blur(18px); border-top:1px solid var(--line);
-    padding:5px 3px calc(5px + env(safe-area-inset-bottom));
-  }
-  .tabbar a{display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 1px; border-radius:9px; color:var(--muted-2); font-size:9.5px; font-weight:700; letter-spacing:.01em}
-  .tabbar a svg{width:20px; height:20px}
-  .tabbar a[aria-current="page"]{color:var(--gold-2)}
-  .tabbar a[aria-current="page"] svg{filter:drop-shadow(0 0 8px rgba(208,169,75,.5))}
+  .app{padding-bottom:env(safe-area-inset-bottom)}
   .page{padding:18px 0 40px}
   .hero{padding:20px 18px; grid-template-columns:1fr; gap:0; border-radius:18px}
   .hero__art{display:none}

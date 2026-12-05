@@ -288,6 +288,79 @@ body.is-locked{overflow:hidden}
 .icard__row b{font-family:var(--font-num); font-weight:700; color:#F6E3A3}
 .icard__ft{margin-top:auto; font-size:8.5px; color:#5A6272}
 
+/* ============================================================
+   v7 · 카테고리 선택 화면 — 타이틀 · 필터 칩 · 2열 그리드 카드
+   ============================================================ */
+.lcatv{margin-top:6px}
+.lcatv__hd{display:flex; align-items:center; gap:10px; margin:0 0 12px}
+.lcatv__title{font-family:var(--font-display); font-size:25px; font-weight:700; letter-spacing:.01em; color:#FFF9EA; line-height:1.2}
+.lcatv__cnt{margin-left:auto; flex:none; font-size:11px; font-weight:700; color:#8E97A6; border:1px solid var(--line); border-radius:99px; padding:3px 10px}
+.lcatv__cnt b{font-family:var(--font-num); color:#FFE9A8; margin-right:2px}
+
+.lchips{display:flex; gap:7px; overflow-x:auto; scrollbar-width:none; margin:0 -28px 14px; padding:1px 28px 2px}
+.lchips::-webkit-scrollbar{display:none}
+.lchips.is-drag{cursor:grabbing}
+.lchip{
+  flex:0 0 auto; height:34px; padding:0 15px; border-radius:9px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04);
+  color:#C6CAD2; font-family:inherit; font-size:12px; font-weight:650; white-space:nowrap;
+  cursor:pointer; transition:.15s;
+}
+.lchip:hover{background:rgba(255,255,255,.08); color:#fff}
+.lchip[aria-pressed="true"]{border-color:rgba(246,227,163,.55); background:rgba(208,169,75,.16); color:#FFF6D6}
+
+.lgrid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px}
+.lgrid__empty{grid-column:1/-1; padding:26px 0}
+
+.gcard2{
+  position:relative; display:flex; flex-direction:column; border-radius:14px; overflow:hidden;
+  background:#161b28; border:1px solid rgba(255,255,255,.07);
+  transition:transform .18s, border-color .18s, box-shadow .18s;
+}
+.gcard2:hover{transform:translateY(-2px); border-color:color-mix(in srgb, var(--rr,#D0A94B) 46%, transparent); box-shadow:0 22px 40px -26px #000}
+.gcard2__media{position:relative; aspect-ratio:16/11; overflow:hidden; background:#0a0d14}
+.gcard2__hit{position:absolute; inset:0; display:block}
+.gcard2__hit svg{width:100%; height:100%; display:block; transition:transform .5s cubic-bezier(.2,.8,.3,1)}
+.gcard2:hover .gcard2__hit svg{transform:scale(1.04)}
+.gcard2__tags{position:absolute; left:7px; top:7px; display:flex; gap:4px; z-index:2; pointer-events:none}
+.gcard2__badge{font-size:8.5px; font-weight:800; letter-spacing:.04em; color:#20170A; background:linear-gradient(180deg,#F6E3A3,#D0A94B); border-radius:5px; padding:2px 6px}
+.gcard2__live{display:inline-flex; align-items:center; gap:4px; padding:2px 6px; border-radius:5px; font-size:8px; font-weight:800; letter-spacing:.1em; color:#8CF6CF; background:rgba(6,26,20,.8); border:1px solid rgba(55,217,155,.35)}
+.gcard2__fav{
+  position:absolute; right:6px; top:6px; z-index:3; width:29px; height:29px; border-radius:50%;
+  display:grid; place-items:center; padding:0; cursor:pointer;
+  background:rgba(8,10,16,.42); border:1px solid rgba(255,255,255,.2); color:#fff;
+  backdrop-filter:blur(6px); transition:.16s;
+}
+.gcard2__fav:hover{background:rgba(8,10,16,.68)}
+.gcard2__fav.is-on{color:#FF8A97; border-color:rgba(255,138,151,.6); background:rgba(48,12,18,.6)}
+.gcard2__body{display:flex; flex-direction:column; gap:3px; padding:9px 11px 11px; min-width:0}
+.gcard2__name{font-size:13px; font-weight:750; color:#F2F4F8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.gcard2__row{display:flex; align-items:center; gap:7px; min-width:0}
+.gcard2__min{font-family:var(--font-num); font-size:13.5px; font-weight:700; color:#F6E3A3; letter-spacing:-.01em}
+.gcard2__tbl{margin-left:auto; flex:none; font-size:8.5px; font-weight:800; letter-spacing:.08em; color:#8E97A6; border:1px solid var(--line); border-radius:4px; padding:1px 5px}
+.gcard2__foot{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:9.5px; color:#7C8798; white-space:nowrap; overflow:hidden}
+.gcard2__foot span{overflow:hidden; text-overflow:ellipsis}
+
+/* 썸네일 아래 흰색 미니 빅로드 (실제 서버 기록) */
+.gcard2__road{
+  --cell:6px;
+  position:absolute; left:0; right:0; bottom:0; z-index:2; display:block;
+  background:#FBFCFE; padding:4px 5px; pointer-events:none;
+  box-shadow:0 -8px 16px -10px rgba(0,0,0,.75);
+}
+.mroad{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, var(--cell));
+  grid-template-rows:repeat(6, var(--cell));
+  width:100%;
+  background-image:linear-gradient(to right,#DCE1E9 1px,transparent 1px),linear-gradient(to bottom,#DCE1E9 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);
+}
+.mroad__c{display:block; width:calc(var(--cell) - 1px); height:calc(var(--cell) - 1px); border-radius:50%; align-self:center; justify-self:center}
+.mroad__c--p{background:#2F6FE4}
+.mroad__c--b{background:#E23A3A}
+.mroad__c--t{width:calc(var(--cell) * .58); height:calc(var(--cell) * .58); background:#12A05C; justify-self:end; transform:translateX(60%); z-index:2}
+
 /* ---------------- 검색 결과 ---------------- */
 .lempty{display:flex; flex-direction:column; align-items:center; gap:8px; padding:44px 16px; color:#6C7480; text-align:center}
 .lempty svg{width:26px; height:26px; opacity:.6}
@@ -353,4 +426,25 @@ body.is-locked{overflow:hidden}
   .lcat__item{min-width:76px; font-size:12px}
   .lcat__ico{width:48px; height:48px; border-radius:15px}
   .lcat__ico svg{width:23px; height:23px}
+}
+
+/* v7 · 카테고리 그리드 열 수 */
+@media(max-width:920px){
+  .lchips{margin:0 -16px 12px; padding:1px 16px 2px}
+  .lcatv__title{font-size:22px}
+  .gcard2{border-radius:12px}
+  .gcard2__body{padding:8px 9px 10px}
+  .gcard2__name{font-size:12px}
+  .gcard2__min{font-size:12.5px}
+  .gcard2__foot{font-size:8.8px}
+}
+@media(min-width:640px){
+  .lgrid{grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px}
+}
+@media(min-width:1080px){
+  .lgrid{grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px}
+  .gcard2__road{--cell:8px}
+  .gcard2__name{font-size:13.5px}
+  .gcard2__min{font-size:14px}
+  .gcard2__foot{font-size:10px}
 }
