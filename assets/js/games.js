@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612113';
+import { api } from './api.js?v=202612114';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612113';
+} from './ui.js?v=202612114';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612113';
-import { sound } from './sound.js?v=202612113';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612113';
+} from './art.js?v=202612114';
+import { sound } from './sound.js?v=202612114';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612114';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1472,7 +1472,7 @@ class TableBase {
    서버 공유 라운드 기록(승자)만으로 표준 규칙을 계산해 그린다.
    ============================================================ */
 const BCT_ROWS = 6;          // 빅로드 6행
-const BCT_MIN_COLS = 26;     // 그림장이 비어 보이지 않도록 채우는 최소 열
+const BCT_MIN_COLS = 22;     // 그림장이 비어 보이지 않도록 채우는 최소 열(데스크톱 26px×22=572px)
 const SUIT_OF = ['s', 'h', 'd', 'c'];   // 서버 evo_suit(): 0♠ 1♥ 2♦ 3♣
 
 /** 서버 결과 → 빅로드 좌표(행·열). 타이는 직전 칸에 빗금으로 붙는다. */
@@ -1636,9 +1636,9 @@ class BacRoads {
       const sc = host.parentElement;
       if (sc) sc.scrollLeft = sc.scrollWidth;
     };
-    put(this.china?.beb, marks.beb, 30);
-    put(this.china?.sm, marks.sm, 30);
-    put(this.china?.pig, marks.pig, 30);
+    put(this.china?.beb, marks.beb, 26);
+    put(this.china?.sm, marks.sm, 26);
+    put(this.china?.pig, marks.pig, 26);
   }
 }
 
