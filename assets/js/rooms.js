@@ -23,7 +23,7 @@ export const ROOMS = {
     R('baccarat', 'table-4', '04', '네온 바카라', 'NEON', 1000, 200000, '#22D3EE', {
       squeeze: 'standard', hero: '네온 조명 연출 · 1,000 칩부터',
     }),
-    R('baccarat', 'table-5', '05', '살롱 프라이베', 'SALON', 100000, 1000000, '#F472B6', {
+    R('baccarat', 'table-5', '05', '살롱 프라이빗', 'SALON', 100000, 1000000, '#F472B6', {
       vip: true, pace: 'fast', squeeze: 'drama', hero: '프라이빗 살롱 · 최소 100,000 칩',
     }),
   ],
@@ -40,7 +40,7 @@ export const ROOMS = {
     R('blackjack', 'table-4', '04', 'VIP 블랙잭', 'VIP', 50000, 1000000, '#A78BFA', {
       vip: true, hero: '고액 전용 · 최소 50,000 칩',
     }),
-    R('blackjack', 'table-5', '05', '살롱 프라이베 블랙잭', 'SALON', 100000, 1000000, '#F472B6', {
+    R('blackjack', 'table-5', '05', '살롱 프라이빗 블랙잭', 'SALON', 100000, 1000000, '#F472B6', {
       vip: true, hero: '프라이빗 살롱 · 최소 100,000 칩',
     }),
   ],
