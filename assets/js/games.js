@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612118';
+import { api } from './api.js?v=202612119';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612118';
+} from './ui.js?v=202612119';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612118';
-import { sound } from './sound.js?v=202612118';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612118';
+} from './art.js?v=202612119';
+import { sound } from './sound.js?v=202612119';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612119';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3060,6 +3060,18 @@ class CrazyTimeTable extends TableBase {
   }
 
   /* ---------------- 보너스 게임 ---------------- */
+  bonusHost() { return this._bonusBox || this.q('[data-bonus]'); }
+
+  mountBonusBox() {
+    this._bonusBox?.remove();
+    const box = document.createElement('div');
+    box.className = 'ct2__bonus';
+    box.hidden = true;
+    document.body.appendChild(box);
+    this._bonusBox = box;
+    return box;
+  }
+
   async restoreBonus() {
     if (this.destroyed) return;
     try {
@@ -3069,19 +3081,20 @@ class CrazyTimeTable extends TableBase {
   }
 
   hideBonus() {
-    const box = this.q('[data-bonus]');
+    const box = this.bonusHost();
     this._bonusOpen = false;
     clearInterval(this._bonusTimer);
     if (!box) return;
     box.hidden = true;
     box.className = 'ct2__bonus';
     box.innerHTML = '';
+    if (box.parentElement === document.body) { box.remove(); this._bonusBox = null; }
   }
 
   timerHTML() { return '<em class="ctb2__timer" data-bt>8</em>'; }
 
   startBonusTimer(seconds = 8, onEnd = null) {
-    const box = this.q('[data-bonus]');
+    const box = this.bonusHost();
     let left = seconds;
     const tick = () => {
       const el = box?.querySelector('[data-bt]');
@@ -3100,8 +3113,8 @@ class CrazyTimeTable extends TableBase {
 
   async playBonus(bonus) {
     if (this._bonusOpen) return;
-    const box = this.q('[data-bonus]');
-    if (!box || !bonus?.id) return;
+    if (!bonus?.id) return;
+    const box = this.mountBonusBox();
     this._bonusOpen = true;
     this._bonus = bonus;
     this._bonusPhase = this.phase;
@@ -3143,12 +3156,12 @@ class CrazyTimeTable extends TableBase {
   }
 
   msg(text, err = false) {
-    const el = this.q('[data-bonus-msg]');
+    const el = this.bonusHost()?.querySelector('[data-bonus-msg]');
     if (el) { el.textContent = text; el.classList.toggle('is-err', err); }
   }
 
   async finishBonus(res) {
-    const box = this.q('[data-bonus]');
+    const box = this.bonusHost();
     this._bonusOpen = false;
     this._bonusSent = false;
     clearInterval(this._bonusTimer);
@@ -3169,7 +3182,7 @@ class CrazyTimeTable extends TableBase {
   }
 
   async showBonusSpectator(seg) {
-    const box = this.q('[data-bonus]');
+    const box = this.mountBonusBox();
     if (!box) return;
     box.hidden = false;
     box.className = `ct2__bonus is-${seg} is-spectate`;
