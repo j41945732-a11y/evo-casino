@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612096';
+import { api } from './api.js?v=202612097';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=202612096';
+} from './ui.js?v=202612097';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612096';
-import { sound } from './sound.js?v=202612096';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612096';
+} from './art.js?v=202612097';
+import { sound } from './sound.js?v=202612097';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612097';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -2033,6 +2033,7 @@ class BaccaratTable extends TableBase {
     const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
     const title = net > 0 ? 'WIN' : net === 0 ? (zones.length > 1 ? 'EVEN' : 'PUSH') : 'NO WIN';
     if (!res.spectator) { if (net > 0) sound.win(); else if (net < 0) sound.lose(); }
+    this.shownAt = Date.now();
     el.hidden = false;
     el.className = `bct__result ${kind}`;
     el.innerHTML = `
@@ -2057,7 +2058,16 @@ class BaccaratTable extends TableBase {
 
   clearResult() {
     const el = this.q('[data-result]');
-    if (el) { el.hidden = true; el.innerHTML = ''; el.className = 'bct__result'; }
+    if (!el) return;
+    const clear = () => { el.hidden = true; el.innerHTML = ''; el.className = 'bct__result'; };
+    /* 결과가 방금 떴다면 다음 라운드가 시작돼도 잠깐 더 보여 준다(읽을 시간 확보) */
+    const age = Date.now() - (this.shownAt || 0);
+    clearTimeout(this._resTimer);
+    if (this.shownAt && age < 3500) {
+      this._resTimer = setTimeout(clear, 3500 - age);
+      return;
+    }
+    clear();
   }
 }
 
