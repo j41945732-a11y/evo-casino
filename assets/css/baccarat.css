@@ -1196,3 +1196,7 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct__sidecard:first-of-type{display:none}
   .bct__sidecard--recent{display:block !important;margin-top:2px}
 }
+@media (max-width:999px){
+  .bct__recent{max-height:96px;overflow:hidden}
+  .bct__foot{display:none}
+}
