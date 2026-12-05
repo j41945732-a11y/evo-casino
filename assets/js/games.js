@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612081';
+import { api } from './api.js?v=202612091';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=202612081';
+} from './ui.js?v=202612091';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612081';
-import { sound } from './sound.js?v=202612081';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612081';
+} from './art.js?v=202612091';
+import { sound } from './sound.js?v=202612091';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612091';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1223,154 +1223,601 @@ class TableBase {
 /* ============================================================
    바카라
    ============================================================ */
+/* ============================================================
+   바카라 — 빅로드 · 중국점(빅아이보이/스몰로드/바퀴벌레) · 비드플레이트
+   서버 공유 라운드 기록(승자)만으로 표준 규칙을 계산해 그린다.
+   ============================================================ */
+const BCT_ROWS = 6;          // 빅로드 6행
+const BCT_MIN_COLS = 26;     // 그림장이 비어 보이지 않도록 채우는 최소 열
+const SUIT_OF = ['s', 'h', 'd', 'c'];   // 서버 evo_suit(): 0♠ 1♥ 2♦ 3♣
+
+/** 서버 결과 → 빅로드 좌표(행·열). 타이는 직전 칸에 빗금으로 붙는다. */
+function bacRoadLayout(outcomes, rows = BCT_ROWS) {
+  const grid = Array.from({ length: rows }, () => []);
+  let last = null; let col = -1; let row = -1;
+  const occ = (c, r) => !!(grid[r] && grid[r][c]);
+  for (const o of outcomes) {
+    const w = o?.winner === 'player' ? 'p' : o?.winner === 'banker' ? 'b' : o?.winner === 'tie' ? 't' : null;
+    if (!w) continue;
+    if (w === 't') {
+      if (col >= 0 && row >= 0 && occ(col, row)) grid[row][col].ties += 1;
+      else if (col < 0) { col = 0; row = 0; grid[0][0] = { w: 't', ties: 0 }; last = 't'; }
+      continue;
+    }
+    if (last !== null && w === last) {
+      if (row + 1 < rows && !occ(col, row + 1)) row += 1;      // 같은 승자 → 아래로
+      else { let c = col + 1; while (occ(c, rows - 1)) c += 1; col = c; row = rows - 1; } // 용꼬리
+    } else if (last === null) {
+      col = 0; row = 0;
+    } else {
+      let c = col + 1; while (occ(c, 0)) c += 1; col = c; row = 0;
+    }
+    grid[row][col] = { w, ties: 0 };
+    last = w;
+  }
+  let nCols = 0;
+  for (let c = 0; c < 400; c += 1) {
+    if (grid.some((r) => r[c])) nCols = c + 1; else break;
+  }
+  // 열별 높이(중국점 계산용)
+  const heights = [];
+  for (let c = 0; c < nCols; c += 1) heights.push(grid.reduce((n, r) => n + (r[c] ? 1 : 0), 0));
+  return { grid, nCols, heights, cols: grid };
+}
+
+/** 중국점 3종 — 완성된 열만 대상으로 "k열 전과 높이가 같으면 빨강, 다르면 파랑" */
+function bacChinaMarks(heights) {
+  const n = heights.length;
+  const build = (start, k) => {
+    const out = [];
+    for (let i = start; i <= n - 2; i += 1) out.push({ red: heights[i] === heights[i - k] });
+    return out;
+  };
+  return { beb: build(2, 2), sm: build(3, 3), pig: build(4, 4) };
+}
+
+/** 다음 판 P/B 예측 3종(참고용) — 실제 기록에서 결정적으로 계산 */
+function bacPredict(outcomes) {
+  const seq = outcomes.map((o) => o?.winner).filter((w) => w === 'player' || w === 'banker' || w === 'tie');
+  const p = [false, false, false];
+  const b = [false, false, false];
+  const last = seq[seq.length - 1];
+  if (last === 'player') p[0] = true;
+  if (last === 'banker') b[0] = true;
+  const tail = seq.slice(-3);
+  const pc = tail.filter((w) => w === 'player').length;
+  const bc = tail.filter((w) => w === 'banker').length;
+  if (pc > bc) p[1] = true; else if (bc > pc) b[1] = true;
+  if (seq.length >= 9) {
+    const pat = seq.slice(-4).join('|');
+    for (let j = seq.length - 8; j >= 0; j -= 1) {
+      if (seq.slice(j, j + 4).join('|') === pat) {
+        const nxt = seq[j + 4];
+        if (nxt === 'player') p[2] = true;
+        else if (nxt === 'banker') b[2] = true;
+        break;
+      }
+    }
+  }
+  return { p, b };
+}
+
+class BacRoads {
+  constructor({ big, beads, china }) {
+    this.big = big;
+    this.beads = beads;
+    this.china = china;
+    this.outcomes = [];
+    this.folded = false;
+  }
+
+  set(outcomes) {
+    this.outcomes = Array.isArray(outcomes) ? outcomes.slice(-240) : [];
+    this.render();
+  }
+
+  render() {
+    const { grid, nCols, heights } = bacRoadLayout(this.outcomes);
+    const cols = Math.max(nCols, BCT_MIN_COLS);
+
+    if (this.big) {
+      let html = '';
+      for (let r = 0; r < BCT_ROWS; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const cell = grid[r]?.[c];
+          if (!cell) { html += '<span class="rd__c"></span>'; continue; }
+          const cls = cell.w === 'p' ? 'is-p' : cell.w === 'b' ? 'is-b' : 'is-t';
+          const ties = cell.w === 't' ? 1 : cell.ties;
+          html += `<span class="rd__c ${cls}"><i></i>${ties >= 2 ? `<u>${ties}</u>` : ''}</span>`;
+        }
+      }
+      this.big.style.setProperty('--rcols', String(cols));
+      this.big.innerHTML = html;
+      const sc = this.big.parentElement;
+      if (sc && !this.folded) sc.scrollLeft = sc.scrollWidth;
+    }
+
+    if (this.beads) {
+      const list = this.outcomes.slice(-26);
+      this.beads.innerHTML = list.length
+        ? list.map((o) => {
+          const k = o?.winner === 'player' ? 'p' : o?.winner === 'banker' ? 'b' : 't';
+          return `<span class="bd__c bd__c--${k}">${k.toUpperCase()}</span>`;
+        }).join('')
+        : '<span class="bd__empty">—</span>';
+      const sc = this.beads.parentElement;
+      if (sc) sc.scrollTop = sc.scrollHeight;
+    }
+
+    const marks = bacChinaMarks(heights);
+    const put = (host, list, minCells) => {
+      if (!host) return;
+      const cells = Math.max(list.length, minCells);
+      let html = '';
+      for (let i = 0; i < cells; i += 1) {
+        const m = list[i];
+        html += m ? `<span class="cg__c${m.red ? ' is-r' : ''}"><i></i></span>` : '<span class="cg__c"></span>';
+      }
+      host.innerHTML = html;
+      const sc = host.parentElement;
+      if (sc) sc.scrollLeft = sc.scrollWidth;
+    };
+    put(this.china?.beb, marks.beb, 30);
+    put(this.china?.sm, marks.sm, 30);
+    put(this.china?.pig, marks.pig, 30);
+  }
+}
+
+/* ============================================================
+   바카라
+   ============================================================ */
 class BaccaratTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
-      live: true, road: true,
-      roadLetters: { a: 'P', b: 'B', t: 'T' },
-      roadEntry: (r) => (r?.winner ? { w: r.winner === 'player' ? 'a' : r.winner === 'banker' ? 'b' : 't' } : null),
-      trend: (rows) => trendFrom(rows, (o) => o?.winner, [
-        ['player', 'PLAYER', '#4F8BFF'], ['banker', 'BANKER', '#F87272'], ['tie', 'TIE', '#37D99B'],
-      ]),
+      live: true,
+      road: false,
       pays: [
-        ['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'],
-        ['플레이어 페어', '12.00×'], ['뱅커 페어', '12.00×'],
+        ['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '8:1'],
+        ['플레이어·뱅커 페어', '11:1'], ['플레이어·뱅커 보너스', '1~30:1'],
+        ['퍼펙트 페어', '25:1'], ['극상의 6', '15:1'], ['이더 페어', '5:1'],
       ],
-      tip: '페어는 그쪽 첫 두 장이 같은 숫자일 때 11:1(12배)로 지급됩니다. 타이에서 플레이어·뱅커 베팅은 반환됩니다.',
-      stage: () => `
-        <div class="bac2">
-          <div class="bac2__table">
-            <div class="bac2__watermark">EVO BACCARAT</div>
-            <div class="bac2__side bac2__side--player">
-              <div class="bac2__row">
-                <span class="bac2__label">PLAYER</span>
-                <span class="bac2__pair" data-pair="player" hidden>PAIR</span>
-              </div>
-              <div class="bac2__slots" data-cards="player" aria-label="플레이어 카드">
-                <span class="bac2__slot"></span><span class="bac2__slot"></span><span class="bac2__slot"></span>
-              </div>
-              <div class="bac2__score" data-score="player">—</div>
-            </div>
-            <div class="bac2__mid"><span class="bac2__seal">R</span></div>
-            <div class="bac2__side bac2__side--banker">
-              <div class="bac2__row">
-                <span class="bac2__label">BANKER</span>
-                <span class="bac2__pair" data-pair="banker" hidden>PAIR</span>
-              </div>
-              <div class="bac2__slots" data-cards="banker" aria-label="뱅커 카드">
-                <span class="bac2__slot"></span><span class="bac2__slot"></span><span class="bac2__slot"></span>
-              </div>
-              <div class="bac2__score" data-score="banker">—</div>
-            </div>
-            <div class="bac2__shoe" data-shoe aria-hidden="true">
-              <span class="bac2__shoe-cards"><i></i><i></i><i></i></span>
-              <span class="bac2__shoe-body">
-                <span class="bac2__shoe-lamp"></span>
-                <span class="bac2__shoe-label">SHOE</span>
-              </span>
-            </div>
-          </div>
-          <div class="bac2__zones">
-            <div class="bac2__betrow bac2__betrow--main">
-              <button type="button" class="bz bz--player" data-bet-type="player" data-bet-label="플레이어">
-                <span class="bz__name">플레이어<small>PLAYER</small></span>
-                <span class="bz__odds">2.00×</span><span class="betspot" data-betspot></span>
-              </button>
-              <button type="button" class="bz bz--tie" data-bet-type="tie" data-bet-label="타이">
-                <span class="bz__name">타이<small>TIE</small></span>
-                <span class="bz__odds">9.00×</span><span class="betspot" data-betspot></span>
-              </button>
-              <button type="button" class="bz bz--banker" data-bet-type="banker" data-bet-label="뱅커">
-                <span class="bz__name">뱅커<small>BANKER</small></span>
-                <span class="bz__odds">1.95×</span><span class="betspot" data-betspot></span>
-              </button>
-            </div>
-            <div class="bac2__pairbox">
-              <span class="bac2__pairhd">페어 베팅<em>11:1</em></span>
-              <div class="bac2__betrow bac2__betrow--pair">
-                <button type="button" class="bz bz--pair bz--player_pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
-                  <span class="bz__name">플레이어 페어<small>PLAYER PAIR</small></span>
-                  <span class="bz__odds">11:1</span>
-                  <span class="betspot" data-betspot></span>
-                </button>
-                <button type="button" class="bz bz--pair bz--banker_pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
-                  <span class="bz__name">뱅커 페어<small>BANKER PAIR</small></span>
-                  <span class="bz__odds">11:1</span>
-                  <span class="betspot" data-betspot></span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>`,
-      clearStage(s) {
-        ['player', 'banker'].forEach((k) => {
-          const box = s.q(`[data-cards="${k}"]`);
-          if (box) {
-            [...box.querySelectorAll('.c3d, .pcard')].forEach((c) => c.remove());
-            box.classList.remove('is-dealt');
-          }
-          const sc = s.q(`[data-score="${k}"]`);
-          if (sc) { sc.textContent = '—'; sc.classList.remove('is-pop', 'is-final'); }
-          const pr = s.q(`[data-pair="${k}"]`);
-          if (pr) { pr.hidden = true; pr.classList.remove('is-on'); }
-        });
-        s.$$('.bz').forEach((z) => z.classList.remove('is-win', 'is-lose'));
-        s.revealed = { player: [], banker: [] };
-        s.syncShoe?.();
-      },
-      async animate(s, res) {
-        const r = res.result || {};
-        const p = r.player_cards || [];
-        const b = r.banker_cards || [];
-        const pBox = s.q('[data-cards="player"]');
-        const bBox = s.q('[data-cards="banker"]');
-        s.revealed = { player: [], banker: [] };
-        s.syncScore('player');
-        s.syncScore('banker');
-
-        const pSlots = [...pBox.querySelectorAll('.bac2__slot')];
-        const bSlots = [...bBox.querySelectorAll('.bac2__slot')];
-
-        // 딜 순서: P1 → B1 → P2 → B2 → P3? → B3?  (한 장씩 슈에서 꺼내 바로 깐다)
-        const seq = [];
-        const maxLen = Math.max(p.length, b.length);
-        for (let i = 0; i < maxLen; i += 1) {
-          if (p[i] !== undefined) seq.push({ side: 'player', i, card: p[i] });
-          if (b[i] !== undefined) seq.push({ side: 'banker', i, card: b[i] });
-        }
-
-        const profile = s.squeezeProfile();
-        for (const it of seq) {
-          const slot = (it.side === 'player' ? pSlots : bSlots)[it.i];
-          if (!slot) continue;
-          await s.dealFromShoe(it, slot, profile);      // 1) 오른쪽 슈에서 슬롯으로 날아온다
-          await s.peelCard(slot.querySelector('.pcard'), profile); // 2) 모서리에서 까서 공개
-          if (s.destroyed) return;
-          s.revealed[it.side].push(it.card);
-          s.syncScore(it.side);                          // 3) 깐 카드만으로 실시간 점수
-          s.syncPair(it.side);
-          await s.wait(110);
-        }
-        await s.wait(120);
-        s.syncScore('player', true);
-        s.syncScore('banker', true);
-
-        s.q(`.bz--${r.winner}`)?.classList.add('is-win');
-        s.$$('.bz').forEach((z) => {
-          if (!z.classList.contains(`bz--${r.winner}`)) z.classList.add('is-lose');
-        });
-        if (r.player_pair) { s.q('[data-bet-type="player_pair"]')?.classList.remove('is-lose'); s.q('[data-bet-type="player_pair"]')?.classList.add('is-win'); }
-        if (r.banker_pair) { s.q('[data-bet-type="banker_pair"]')?.classList.remove('is-lose'); s.q('[data-bet-type="banker_pair"]')?.classList.add('is-win'); }
-      },
-      resultText(res) {
+      tip: '사이드 베팅은 서버가 카드·무늬로 판정합니다. 타이에서 플레이어·뱅커 베팅은 반환됩니다.',
+      init: (s) => s.initBoard(),
+      clearStage: (s) => s.resetStage(),
+      animate: (s, res) => s.animateDeal(res),
+      resultText: (res) => {
         const r = res.result || {};
         const w = { player: '플레이어', banker: '뱅커', tie: '타이' }[r.winner] || '—';
-        const pairs = [r.player_pair ? 'P페어' : '', r.banker_pair ? 'B페어' : ''].filter(Boolean).join(' · ');
-        return `P ${r.player_total} : ${r.banker_total} B · ${w} 승${pairs ? ` · ${pairs}` : ''}`;
+        const tags = [];
+        if (r.player_pair) tags.push('P페어');
+        if (r.banker_pair) tags.push('B페어');
+        if (r.perfect_pair) tags.push('퍼펙트');
+        if (r.winner === 'banker' && r.banker_total === 6) tags.push('극상의 6');
+        return `P ${r.player_total} : ${r.banker_total} B · ${w} 승${tags.length ? ` · ${tags.join(' ')}` : ''}`;
       },
     });
+    /* 기본 선택 칩 — 10,000(있으면) */
+    const pref = this.chips.indexOf(10000);
+    if (pref >= 0) this.chip = 10000;
     this.revealed = { player: [], banker: [] };
-    this.scoreEl = {};
+    this.shared = [];
+    this.boardReady = false;
+  }
+
+  /* ---------------- 마크업 ---------------- */
+  shellHTML() {
+    const g = this.game;
+    const room = this.room;
+    const name = room?.name || g.name;
+    const no = room?.no || '01';
+    const sideBtn = (type, label, odds, color) => `
+      <button type="button" class="sb sb--${color}" data-bet-type="${type}" data-bet-label="${label}"
+        aria-label="${label} ${odds} 베팅">
+        <span class="sb__name">${label}</span>
+        <span class="sb__odds">${odds}</span>
+        <span class="sb__chips" data-betspot></span>
+      </button>`;
+    return `
+    <div class="lv lv--baccarat">
+      <div class="bct" data-bct>
+        <section class="bct__stage" data-stage aria-label="라이브 바카라 무대">
+          <span class="bct__room" aria-hidden="true"></span>
+          <span class="bct__dealer" aria-hidden="true">${dealerSilhouette()}</span>
+          <div class="bct__felt" aria-hidden="true">
+            <div class="bct__felttext"><span>P L A Y E R</span><span>B A N K E R</span></div>
+          </div>
+          <div class="bct__hands">
+            <div class="bct__hand bct__hand--p" data-cards="player">
+              <span class="bct__tag">P</span>
+              <div class="bct__slots"><span class="bct__slot"></span><span class="bct__slot"></span><span class="bct__slot"></span></div>
+              <b class="bct__score" data-score="player">—</b>
+              <span class="bct__pair" data-pair="player" hidden>PAIR</span>
+            </div>
+            <div class="bct__hand bct__hand--b" data-cards="banker">
+              <span class="bct__tag">B</span>
+              <div class="bct__slots"><span class="bct__slot"></span><span class="bct__slot"></span><span class="bct__slot"></span></div>
+              <b class="bct__score" data-score="banker">—</b>
+              <span class="bct__pair" data-pair="banker" hidden>PAIR</span>
+            </div>
+          </div>
+          <div class="bct__shoe" data-shoe aria-hidden="true">
+            <span class="bct__shoe-cards"><i></i><i></i><i></i></span>
+            <span class="bct__shoe-body"><span class="bct__shoe-lamp"></span><span class="bct__shoe-label">SHOE</span></span>
+          </div>
+          <div class="bct__hud">
+            <a class="bct__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
+            <span class="bct__live"><i class="dot dot--live"></i>LIVE</span>
+            <b data-round>—</b>
+            <span data-clock>—</span>
+          </div>
+          <div class="bct__ring" data-ring aria-label="다음 라운드까지 남은 시간">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="ring__bg" cx="50" cy="50" r="44"></circle>
+              <circle class="ring__fg" data-ringarc cx="50" cy="50" r="44"></circle>
+            </svg>
+            <b data-ringnum>—</b>
+          </div>
+          <div class="bct__result" data-result hidden></div>
+        </section>
+
+        <section class="bct__board" aria-label="그림장">
+          <div class="bct__roadwrap">
+            <div class="bct__big">
+              <div class="bct__bigscroll" data-bigscroll>
+                <div class="rd" data-bigroad></div>
+              </div>
+              <button type="button" class="bct__roadfold" data-roadfold aria-label="그림장 접기" aria-expanded="true">${icons.chevronsUp}</button>
+            </div>
+            <div class="bct__bead"><div class="bct__beadscroll" data-beadscroll><div class="bd" data-bead></div></div></div>
+          </div>
+          <div class="bct__china" data-chinawrap>
+            <div class="cg cg--beb"><span class="bct__china-tag">BEB</span><div class="cgscroll"><div class="cg__cells" data-china="beb"></div></div></div>
+            <div class="cg cg--sm"><span class="bct__china-tag">SR</span><div class="cgscroll"><div class="cg__cells" data-china="small"></div></div></div>
+            <div class="cg cg--pig"><span class="bct__china-tag">CP</span><div class="cgscroll"><div class="cg__cells" data-china="pig"></div></div></div>
+          </div>
+          <div class="bct__stats">
+            <span class="bst__tie" data-tiepct title="최근 기록의 타이 비율">0%</span>
+            <b class="bst__n" data-hands>#0</b>
+            <span class="bst__c bst__c--p"><i>P</i><b data-cnt-p>0</b></span>
+            <span class="bst__c bst__c--b"><i>B</i><b data-cnt-b>0</b></span>
+            <span class="bst__c bst__c--t"><i>T</i><b data-cnt-t>0</b></span>
+            <span class="bst__pred bst__pred--p" data-pred-p title="다음 판 예측(최근 기록 기반 참고)">P${'<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.4"></circle></svg>'.repeat(3)}</span>
+            <span class="bst__pred bst__pred--b" data-pred-b title="다음 판 예측(최근 기록 기반 참고)">B${'<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="3.4"></circle></svg>'.repeat(3)}</span>
+          </div>
+        </section>
+
+        <section class="bct__bets" aria-label="베팅 구역">
+          <div class="bct__main">
+            <button type="button" class="zb zb--p" data-bet-type="player" data-bet-label="플레이어" aria-label="플레이어 베팅">
+              <span class="zb__pct" data-pct><b>0%</b></span>
+              <span class="zb__amt" data-zoneamt>₩ 0</span>
+              <span class="zb__name">플레이어</span>
+              <span class="zb__chips" data-betspot></span>
+            </button>
+            <button type="button" class="zb zb--b" data-bet-type="banker" data-bet-label="뱅커" aria-label="뱅커 베팅">
+              <span class="zb__pct" data-pct><b>0%</b></span>
+              <span class="zb__amt" data-zoneamt>₩ 0</span>
+              <span class="zb__name">뱅커</span>
+              <span class="zb__chips" data-betspot></span>
+            </button>
+            <button type="button" class="zb zb--t" data-bet-type="tie" data-bet-label="타이" aria-label="타이 베팅 8:1">
+              <span class="zb__pct" data-pct><b>0%</b></span>
+              <span class="zb__amt" data-zoneamt>₩ 0</span>
+              <span class="zb__name">무<small>8:1</small></span>
+              <span class="zb__chips" data-betspot></span>
+            </button>
+          </div>
+          <div class="bct__side bct__side--4">
+            ${sideBtn('player_pair', '플레이어 페어', '11:1', 'blue')}
+            ${sideBtn('player_bonus', '플레이어 보너스', '1~30:1', 'blue')}
+            ${sideBtn('banker_bonus', '뱅커 보너스', '1~30:1', 'red')}
+            ${sideBtn('banker_pair', '뱅커 페어', '11:1', 'red')}
+          </div>
+          <div class="bct__side bct__side--3">
+            ${sideBtn('perfect_pair', '퍼펙트 페어 하나', '25:1', 'brown')}
+            ${sideBtn('super_six', '극상의 6', '15:1', 'purple')}
+            ${sideBtn('either_pair', '이더 페어', '5:1', 'brown')}
+          </div>
+        </section>
+
+        <section class="bct__ctrl" aria-label="베팅 도구">
+          <div class="bct__cgrp">
+            <a class="cbtn" href="#/lobby" aria-label="로비로">${icons.home}</a>
+            <span class="clabel">실행 취소</span>
+            <button type="button" class="cbtn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
+          </div>
+          <div class="bct__chipwrap">
+            <div class="bct__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">
+              ${this.chips.map((c) => `<button type="button" class="chipopt" data-chip="${c}" aria-pressed="${c === this.chip}" aria-label="${fmt(c)} 칩">
+                <span class="cchip cchip--${chipKey(c)}"><b>${shortChips(c).toLowerCase()}</b></span></button>`).join('')}
+            </div>
+            <button type="button" class="bct__stack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기">
+              <span data-stackface></span>
+            </button>
+          </div>
+          <div class="bct__cgrp bct__cgrp--r">
+            <button type="button" class="cbtn cbtn--x2" data-double aria-label="현재 베팅 2배"><b>×2</b></button>
+            <span class="clabel">2배로 하다</span>
+            <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="bct__bar" aria-label="베팅 현황">
+          <div class="bct__bar-l">
+            <span class="bline"><em>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
+            <span class="bline"><em>잔고</em><b data-bal>₩0</b></span>
+          </div>
+          <div class="bct__bar-r">
+            <span class="bline bline--no" data-roundno>#—</span>
+            <span class="bline bline--tb"><b>${esc(name)} ${esc(no)}</b><em>₩${fmt(this.min)} – ${fmt(this.max)}</em></span>
+          </div>
+        </section>
+
+        <div class="bct__menu" data-tablemenu hidden role="menu" aria-label="테이블 메뉴">
+          <div class="mrow">TABLE MENU</div>
+          <button type="button" data-rebet role="menuitem">${icons.refresh} 재베팅</button>
+          <button type="button" data-clear role="menuitem">${icons.x} 베팅 초기화</button>
+          <hr>
+          <button type="button" data-snd role="menuitem">${sound.muted ? icons.soundOff : icons.soundOn} 사운드 <span data-sndstate>${sound.muted ? '꺼짐' : '켜짐'}</span></button>
+          <a href="#/lobby" role="menuitem">${icons.home} 로비로 나가기</a>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ---------------- 바인딩 ---------------- */
+  bindShell() {
+    super.bindShell();
+    const stack = this.q('[data-chipstack]');
+    const menu = this.q('[data-chipmenu]');
+    const tmenu = this.q('[data-tablemenu]');
+    const closeChips = () => { if (menu) menu.hidden = true; stack?.setAttribute('aria-expanded', 'false'); };
+    const closeMenu = () => { if (tmenu) tmenu.hidden = true; this.q('[data-menu]')?.setAttribute('aria-expanded', 'false'); };
+
+    stack?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!menu) return;
+      const open = menu.hidden;
+      menu.hidden = !open;
+      stack.setAttribute('aria-expanded', String(open));
+      closeMenu();
+    });
+    menu?.addEventListener('click', (e) => e.stopPropagation());
+    this.$$('[data-chip]').forEach((b) => {
+      b.addEventListener('click', () => { closeChips(); this.paintChipFace(); sound.click(); });
+    });
+    this.q('[data-menu]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!tmenu) return;
+      const open = tmenu.hidden;
+      tmenu.hidden = !open;
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+      closeChips();
+    });
+    tmenu?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (e.target.closest('[data-rebet]')) closeMenu();
+      if (e.target.closest('[data-clear]')) closeMenu();
+    });
+    this.q('[data-snd]')?.addEventListener('click', (e) => {
+      const muted = sound.toggle();
+      if (!muted) sound.click();
+      e.currentTarget.innerHTML = `${muted ? icons.soundOff : icons.soundOn} 사운드 <span data-sndstate>${muted ? '꺼짐' : '켜짐'}</span>`;
+    });
+    /* 바깥을 누르면 팝업 닫기 */
+    this._outside = (e) => {
+      if (!this.host?.contains(e.target)) return;
+      if (!e.target.closest('[data-chipstack]') && !e.target.closest('[data-chipmenu]')) closeChips();
+      if (!e.target.closest('[data-menu]') && !e.target.closest('[data-tablemenu]')) closeMenu();
+    };
+    document.addEventListener('click', this._outside);
+    /* 그림장 접기/펼치기 */
+    this.q('[data-roadfold]')?.addEventListener('click', (e) => {
+      const wrap = this.q('[data-chinawrap]');
+      const sc = this.q('[data-bigscroll]');
+      const folded = !wrap?.hidden;
+      if (wrap) wrap.hidden = folded;
+      e.currentTarget.setAttribute('aria-expanded', String(!folded));
+      e.currentTarget.setAttribute('aria-label', folded ? '그림장 펼치기' : '그림장 접기');
+      if (sc) sc.classList.toggle('is-folded', folded);
+      this.boardFolded = folded;
+      if (this.road) this.road.folded = folded;
+    });
+  }
+
+  initBoard() {
+    this.road = new BacRoads({
+      big: this.q('[data-bigroad]'),
+      beads: this.q('[data-bead]'),
+      china: {
+        beb: this.q('[data-china="beb"]'),
+        sm: this.q('[data-china="small"]'),
+        pig: this.q('[data-china="pig"]'),
+      },
+    });
+    this.road.set([]);
+    this.boardReady = true;
+    this.paintChipFace();
+    this.paintZoneAmounts();
+    this.renderTotal();
+  }
+
+  destroy() {
+    document.removeEventListener('click', this._outside);
+    super.destroy();
+  }
+
+  /* ---------------- 칩 ---------------- */
+  chipEl(amount, cls = '', size = null) {
+    const mix = !CHIP_TOPS.includes(amount);
+    const lab = shortChips(amount).toLowerCase();
+    const fs = lab.length > 4 ? 0.21 : lab.length > 3 ? 0.25 : 0.3;
+    const st = ` style="--fs:${fs}${size ? `;--cs:${size}px` : ''}"`;
+    return `<span class="cchip cchip--${mix ? 'mix' : chipKey(amount)}${cls ? ` ${cls}` : ''}"${st}><b>${lab}</b></span>`;
+  }
+
+  paintChipFace() {
+    const face = this.q('[data-stackface]');
+    if (!face) return;
+    const idx = this.chips.indexOf(this.chip);
+    const lo = this.chips[Math.max(0, idx - 1)] || this.chip;
+    const hi = this.chips[Math.min(this.chips.length - 1, idx + 1)] || this.chip;
+    face.innerHTML = `${this.chipEl(lo, 'cchip--sh1')}${this.chipEl(hi, 'cchip--sh2')}${this.chipEl(this.chip)}`;
+  }
+
+  paintSpot(el, amount) {
+    const spot = el?.querySelector('[data-betspot]');
+    if (!spot) return;
+    if (!amount) {
+      spot.innerHTML = '';
+      el.classList.remove('has-bet');
+      return;
+    }
+    el.classList.add('has-bet');
+    const big = el.classList.contains('zb');
+    spot.innerHTML = this.chipEl(amount, '', big ? 40 : 24);
+    const chip = spot.firstElementChild;
+    if (chip?.animate) {
+      chip.animate([{ transform: 'scale(.55) translateY(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+        { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.4)' });
+    }
+  }
+
+  /* ---------------- 금액 · 비율 ---------------- */
+  paintZoneAmounts() {
+    const set = (type, amount, total) => {
+      const el = this.q(`[data-bet-type="${type}"]`);
+      if (!el) return;
+      const amt = el.querySelector('[data-zoneamt]');
+      if (amt) amt.textContent = `₩ ${fmt(amount)}`;
+      const ring = el.querySelector('[data-pct]');
+      const pct = total > 0 ? Math.round((amount / total) * 100) : 0;
+      if (ring) {
+        ring.style.setProperty('--v', String(pct));
+        const b = ring.querySelector('b');
+        if (b) b.textContent = `${pct}%`;
+      }
+    };
+    const p = this.bets.get('player|')?.amount || 0;
+    const b = this.bets.get('banker|')?.amount || 0;
+    const t = this.bets.get('tie|')?.amount || 0;
+    const total = p + b + t;
+    set('player', p, total);
+    set('banker', b, total);
+    set('tie', t, total);
+  }
+
+  renderTotal() {
+    const total = this.totalBet();
+    const t = this.q('[data-total]');
+    if (t) t.textContent = `₩${fmt(total)}`;
+    const cnt = this.q('[data-betcount]');
+    if (cnt) cnt.textContent = this.bets.size ? ` · ${this.bets.size}구역` : '';
+    const bal = this.q('[data-bal]');
+    if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
+    this.paintZoneAmounts();
+  }
+
+  syncBalance() {
+    super.syncBalance();
+    const bal = this.q('[data-bal]');
+    if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
+  }
+
+  clearBets(notify = false) {
+    super.clearBets(notify);
+    this.paintZoneAmounts();
+    this.renderTotal();
+  }
+
+  clearHighlights() {
+    this.$$('[data-bet-type]').forEach((el) => el.classList.remove('is-win', 'is-lose', 'is-push'));
+  }
+
+  /* ---------------- 공유 기록 → 그림장 · 통계 ---------------- */
+  applySharedHistory(history) {
+    const sig = history?.length ? `${history.length}:${history[history.length - 1].no}` : '0';
+    if (sig === this.historySig) return;
+    this.historySig = sig;
+    this.shared = (history || []).slice();
+    this.road?.set(this.shared.map((h) => h.outcome));
+    this.renderStats();
+  }
+
+  renderStats() {
+    const outs = this.shared.map((h) => h.outcome).filter(Boolean);
+    const n = outs.length;
+    const pc = outs.filter((o) => o.winner === 'player').length;
+    const bc = outs.filter((o) => o.winner === 'banker').length;
+    const tc = outs.filter((o) => o.winner === 'tie').length;
+    const setTxt = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
+    setTxt('[data-hands]', `#${n}`);
+    setTxt('[data-cnt-p]', pc);
+    setTxt('[data-cnt-b]', bc);
+    setTxt('[data-cnt-t]', tc);
+    setTxt('[data-tiepct]', n ? `${Math.round((tc / n) * 100)}%` : '0%');
+    const pred = bacPredict(outs);
+    const paint = (sel, arr) => {
+      const host = this.q(sel);
+      if (!host) return;
+      host.querySelectorAll('svg').forEach((svg, i) => svg.classList.toggle('is-on', !!arr[i]));
+    };
+    paint('[data-pred-p]', pred.p);
+    paint('[data-pred-b]', pred.b);
+    const rn = this.q('[data-roundno]');
+    if (rn && this.roundNo) rn.textContent = `# ${this.roundNo}`;
+  }
+
+  /* ---------------- 카운트다운 링 ---------------- */
+  tickLive() {
+    super.tickLive();
+    this.paintRing();
+  }
+
+  paintRing() {
+    if (!this.roundNo) return;
+    const ring = this.q('[data-ring]');
+    const arc = this.q('[data-ringarc]');
+    const num = this.q('[data-ringnum]');
+    if (!ring || !arc || !num) return;
+    const now = this.serverNow();
+    let left = 0;
+    let span = 1;
+    if (this.phase === 'betting') {
+      left = Math.max(0, this.deadline - now);
+      span = this.liveBetMs || 20000;
+    } else if (this.roundEnds) {
+      left = Math.max(0, this.roundEnds - now);
+      span = Math.max(1000, (this.livePeriodMs || 30000) - (this.liveBetMs || 20000));
+    }
+    const secs = Math.max(0, Math.ceil(left / 1000));
+    num.textContent = String(secs > 99 ? 99 : secs);
+    const C = 2 * Math.PI * 44;
+    const frac = Math.max(0, Math.min(1, left / span));
+    arc.style.strokeDasharray = `${(C * frac).toFixed(2)} ${C.toFixed(2)}`;
+    ring.classList.toggle('is-closing', secs <= 5);
+    const rn = this.q('[data-roundno]');
+    if (rn && this.roundNo) rn.textContent = `# ${this.roundNo}`;
+  }
+
+  /* ---------------- 결과 연출 ---------------- */
+  resetStage() {
+    ['player', 'banker'].forEach((k) => {
+      const box = this.q(`[data-cards="${k}"]`);
+      if (box) {
+        box.querySelectorAll('.pcard, .c3d').forEach((c) => c.remove());
+        box.querySelectorAll('.bct__slot').forEach((sl) => { sl.classList.remove('is-filled'); sl.innerHTML = ''; });
+      }
+      const sc = this.q(`[data-score="${k}"]`);
+      if (sc) { sc.textContent = '—'; sc.classList.remove('is-pop', 'is-final'); }
+      const pr = this.q(`[data-pair="${k}"]`);
+      if (pr) { pr.hidden = true; }
+    });
+    this.clearHighlights();
+    this.revealed = { player: [], banker: [] };
+    this.syncShoe();
   }
 
   /* 까기 강도: 스피드(quick) · 그랜드/VIP/살롱(drama) · 기본(standard) */
@@ -1381,34 +1828,84 @@ class BaccaratTable extends TableBase {
     return this.pace < 1 ? 'quick' : 'standard';
   }
 
-  /* 슈 불빛 — 베팅 중이면 초록, 그 외에는 호박색 */
   syncShoe() {
     const shoe = this.q('[data-shoe]');
     if (shoe) shoe.classList.toggle('is-live', this.phase === 'betting');
   }
 
-  /* 1) 오른쪽 슈에서 카드 한 장이 슬롯으로 날아와 놓인다 */
+  slotFor(side, i) {
+    const box = this.q(`[data-cards="${side}"]`);
+    if (!box) return null;
+    const slots = [...box.querySelectorAll('.bct__slot')];
+    if (!slots[i]) {
+      const sp = document.createElement('span');
+      sp.className = 'bct__slot';
+      box.querySelector('.bct__slots')?.appendChild(sp);
+      return sp;
+    }
+    return slots[i];
+  }
+
+  async animateDeal(res) {
+    const r = res.result || {};
+    const p = r.player_cards || [];
+    const b = r.banker_cards || [];
+    const ps = r.player_suits || [];
+    const bs = r.banker_suits || [];
+    const pBox = this.q('[data-cards="player"]');
+    const bBox = this.q('[data-cards="banker"]');
+    if (!pBox || !bBox) return;
+    this.clearHighlights();
+    this.revealed = { player: [], banker: [] };
+    this.syncScore('player');
+    this.syncScore('banker');
+
+    const seq = [];
+    const maxLen = Math.max(p.length, b.length);
+    for (let i = 0; i < maxLen; i += 1) {
+      if (p[i] !== undefined) seq.push({ side: 'player', i, card: p[i], suit: SUIT_OF[ps[i]] ?? this.suitFor('player', i, p[i]) });
+      if (b[i] !== undefined) seq.push({ side: 'banker', i, card: b[i], suit: SUIT_OF[bs[i]] ?? this.suitFor('banker', i, b[i]) });
+    }
+
+    const profile = this.squeezeProfile();
+    for (const it of seq) {
+      const slot = this.slotFor(it.side, it.i);
+      if (!slot) continue;
+      await this.dealFromShoe(it, slot, profile);
+      await this.peelCard(slot.querySelector('.pcard'), profile);
+      if (this.destroyed) return;
+      slot.classList.add('is-filled');
+      this.revealed[it.side].push(it.card);
+      this.syncScore(it.side);
+      this.syncPair(it.side);
+      await this.wait(105);
+    }
+    await this.wait(110);
+    this.syncScore('player', true);
+    this.syncScore('banker', true);
+    this.highlightZones(res);
+  }
+
+  /* 1) 슈에서 슬롯으로 날아와 놓인다 */
   async dealFromShoe(it, slot, profile) {
-    slot.innerHTML = peelCardHTML(it.card, this.suitFor(it.side, it.i, it.card));
+    slot.innerHTML = peelCardHTML(it.card, it.suit);
     const card = slot.querySelector('.pcard');
     if (!card) return;
     const shoe = this.q('[data-shoe]');
     const cardBox = card.getBoundingClientRect();
     const shoeBox = shoe ? shoe.getBoundingClientRect() : null;
-    /* 출발점: 슈 입구(카드가 나오는 왼쪽 아래) */
-    const ox = shoeBox ? (shoeBox.left + 2) - cardBox.left : (cardBox.width + 180);
-    const oy = shoeBox ? (shoeBox.top + shoeBox.height * 0.44) - cardBox.top : -20;
+    const ox = shoeBox ? (shoeBox.left + 2) - cardBox.left : (cardBox.width + 120);
+    const oy = shoeBox ? (shoeBox.top + shoeBox.height * 0.4) - cardBox.top : -14;
     shoe?.classList.add('is-dealing');
     setTimeout(() => shoe?.classList.remove('is-dealing'), 360);
-    const base = profile === 'drama' ? 520 : profile === 'quick' ? 300 : 400;
-    const ms = Math.max(220, Math.round(base * this.pace));
-    /* 첫 페인트에서 제자리에 보이지 않도록 시작 상태를 먼저 박아 둔다 */
+    const base = profile === 'drama' ? 460 : profile === 'quick' ? 260 : 360;
+    const ms = Math.max(200, Math.round(base * this.pace));
     card.style.opacity = '0';
     card.style.transform = `translate(${ox}px, ${oy}px) rotate(19deg) scale(.84)`;
     const anim = card.animate([
       { transform: `translate(${ox}px, ${oy}px) rotate(19deg) scale(.84)`, opacity: 0 },
       { opacity: 1, offset: 0.12 },
-      { transform: `translate(${ox * 0.4}px, ${oy * 0.4 - 18}px) rotate(6deg) scale(1.03)`, offset: 0.62 },
+      { transform: `translate(${ox * 0.4}px, ${oy * 0.4 - 12}px) rotate(6deg) scale(1.03)`, offset: 0.62 },
       { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
     ], { duration: ms, easing: 'cubic-bezier(.33,.72,.22,1)', fill: 'forwards' });
     try { await anim.finished; } catch { /* 취소됨 */ }
@@ -1419,13 +1916,13 @@ class BaccaratTable extends TableBase {
     sound.tick();
   }
 
-  /* 2) 뒷면을 모서리에서 대각선으로 벗겨 앞면을 드러낸다 (까기) */
+  /* 2) 모서리에서 뒷면을 벗겨 공개 (까기) */
   async peelCard(card, profile) {
     if (!card) return;
     const back = card.querySelector('.pcard__back');
     const curl = card.querySelector('.pcard__curl');
     if (!back) return;
-    const dur = { quick: 620, standard: 1040, drama: 1560 }[profile] || 1040;
+    const dur = { quick: 540, standard: 900, drama: 1300 }[profile] || 900;
     const keys = {
       quick: [[0, 0], [58, 96], [100, 210]],
       standard: [[0, 0], [40, 62], [58, 74], [100, 210]],
@@ -1446,7 +1943,7 @@ class BaccaratTable extends TableBase {
     ], { duration: dur, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
     const cardAnim = card.animate([
       { transform: 'none' },
-      { transform: 'translateY(-3px) rotate(-1.2deg) scale(1.02)', offset: 0.32 },
+      { transform: 'translateY(-2px) rotate(-1.2deg) scale(1.02)', offset: 0.32 },
       { transform: 'translateY(0) rotate(-.4deg) scale(1)', offset: 0.72 },
       { transform: 'none' },
     ], { duration: dur, easing: 'ease-out' });
@@ -1474,11 +1971,70 @@ class BaccaratTable extends TableBase {
   syncPair(side) {
     const cards = this.revealed?.[side] || [];
     const badge = this.q(`[data-pair="${side}"]`);
-    if (!badge || cards.length < 2) return;
-    if (cards[0] === cards[1]) {
-      badge.hidden = false;
-      badge.classList.add('is-on');
-    }
+    if (!badge) return;
+    if (cards.length >= 2 && cards[0] === cards[1]) badge.hidden = false;
+  }
+
+  /* 서버 판정(베팅별 payout)으로 구역 결과 표시 */
+  highlightZones(res) {
+    const zones = res.result?.bets || [];
+    zones.forEach((z) => {
+      const el = this.zoneEl(`${z.bet_type}|${z.value || ''}`);
+      if (!el) return;
+      el.classList.remove('is-win', 'is-lose', 'is-push');
+      el.classList.add(z.payout > z.bet ? 'is-win' : z.payout === 0 ? 'is-lose' : 'is-push');
+    });
+    const w = res.result?.winner;
+    if (w) this.q(`[data-bet-type="${w}"]`)?.classList.add('is-win');
+    this.syncShoe();
+  }
+
+  labelFor(type) {
+    return {
+      player: '플레이어', banker: '뱅커', tie: '타이',
+      player_pair: '플레이어 페어', banker_pair: '뱅커 페어',
+      player_bonus: '플레이어 보너스', banker_bonus: '뱅커 보너스',
+      perfect_pair: '퍼펙트 페어', super_six: '극상의 6', either_pair: '이더 페어',
+    }[type] || type;
+  }
+
+  /* ---------------- 결과 배너 ---------------- */
+  showResult(res) {
+    const el = this.q('[data-result]');
+    if (!el) return;
+    const net = Number(res.net) || 0;
+    const zones = (res.result?.bets || []).map((z) => ({
+      ...z,
+      label: this.bets.get(`${z.bet_type}|${z.value || ''}`)?.label || this.labelFor(z.bet_type),
+    }));
+    const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
+    const title = net > 0 ? 'WIN' : net === 0 ? (zones.length > 1 ? 'EVEN' : 'PUSH') : 'NO WIN';
+    if (!res.spectator) { if (net > 0) sound.win(); else if (net < 0) sound.lose(); }
+    el.hidden = false;
+    el.className = `bct__result ${kind}`;
+    el.innerHTML = `
+      <div class="bct__result-main">
+        <b>${title} · ${esc(this.resultText(res))}</b>
+        ${zones.length ? `<div class="lv__zones">${zones.map((z) => `<span class="zlog ${z.payout > z.bet ? 'is-win' : z.payout === 0 ? 'is-lose' : 'is-push'}">${esc(z.label)} <b>${z.payout === z.bet ? '반환' : z.payout > z.bet ? `+${fmt(z.payout - z.bet)}` : `-${fmt(z.bet)}`}</b></span>`).join('')}</div>` : ''}
+      </div>
+      <div class="bct__result-amt">
+        <b>${net > 0 ? '+' : net < 0 ? '-' : ''}${fmt(Math.abs(net))}</b>
+        <span>지급 ${fmt(res.payout)} · 보유 ${fmt(res.balance)}</span>
+      </div>`;
+  }
+
+  showSpectatorResult(outcome) {
+    const el = this.q('[data-result]');
+    if (!el) return;
+    el.hidden = false;
+    el.className = 'bct__result is-push bct__result--spec';
+    el.innerHTML = `<div class="bct__result-main"><b>결과 · ${esc(this.resultText({ result: outcome }))}</b><span>베팅 없이 지나간 라운드</span></div>
+      <div class="bct__result-amt"><b>—</b><span>&nbsp;</span></div>`;
+  }
+
+  clearResult() {
+    const el = this.q('[data-result]');
+    if (el) { el.hidden = true; el.innerHTML = ''; el.className = 'bct__result'; }
   }
 }
 
