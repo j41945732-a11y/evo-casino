@@ -1136,3 +1136,6 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct__stage{height:clamp(340px,48vh,500px)}
   .bct__recent{max-height:none}
 }
+.bct{position:relative}
+.bct__foot{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:9px;letter-spacing:.02em;color:rgba(255,255,255,.22);pointer-events:none}
+@media (min-width:1000px){ .bct__stage{height:clamp(360px,54vh,560px)} }
