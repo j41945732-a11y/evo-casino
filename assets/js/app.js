@@ -1,12 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=20261205k';
+import { api, session, store, RECENT_KEY } from './api.js?v=20261206a';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
-} from './ui.js?v=20261205k';
-import { gameArt, heroArt, authArt } from './art.js?v=20261205k';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261205k';
+} from './ui.js?v=20261206a';
+import { gameArt, heroArt, authArt } from './art.js?v=20261206a';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261206a';
+import {
+  ROOM_CATEGORIES, roomsFor, roomById, roomHref, roomCrowd, categoryOf, parseGameHash,
+} from './rooms.js?v=20261206a';
+import { sound } from './sound.js?v=20261206a';
 
 const app = document.getElementById('app');
 
@@ -87,37 +91,71 @@ function onAuthError() {
   location.hash = '#/login';
 }
 
-function rememberRecent(slug) {
-  state.recent = [slug, ...state.recent.filter((s) => s !== slug)].slice(0, 6);
+function rememberRecent(key) {
+  state.recent = [key, ...state.recent.filter((s) => s !== key)].slice(0, 6);
   store.set(RECENT_KEY, state.recent);
+}
+
+/* ---------------- 테이블(룸) 엔트리 ---------------- */
+const entryKey = (game, room) => (room ? `${game.slug}/${room.id}` : game.slug);
+
+function gameEntries(game) {
+  const rooms = roomsFor(game.slug);
+  if (!rooms.length) return [{ game, room: null, key: game.slug, href: roomHref(game.slug) }];
+  return rooms.map((room) => ({ game, room, key: entryKey(game, room), href: roomHref(game.slug, room.id) }));
+}
+
+function allEntries() { return state.games.flatMap(gameEntries); }
+
+function entriesForFilter(filter) {
+  const all = allEntries();
+  if (filter === 'all') return all;
+  return all.filter((e) => categoryOf(e.game.slug) === filter);
+}
+
+function entryByKey(key) {
+  if (!key) return null;
+  const [slug, roomId] = String(key).split('/');
+  const game = gameBySlug(slug);
+  if (!game) return null;
+  const room = roomId ? roomById(slug, roomId) : null;
+  return { game, room, key: entryKey(game, room), href: roomHref(slug, room?.id) };
+}
+
+function recentEntries() {
+  return state.recent.map(entryByKey).filter(Boolean);
 }
 
 /* ---------------- 검색 ---------------- */
 const searchText = (g) => `${g.name} ${g.slug} ${catLabel(g.category)} ${GAME_DESC[g.slug] || g.description || ''} ${GAME_KEYWORDS[g.slug] || ''}`.toLowerCase();
+const entryText = (e) => `${searchText(e.game)} ${e.room ? `${e.room.name} ${e.room.sub || ''} table ${e.room.no}` : ''}`.toLowerCase();
 
-function searchMatches(q) {
+function searchEntries(q) {
   const query = q.trim().toLowerCase();
   if (!query) return [];
   const tokens = query.split(/\s+/).filter(Boolean);
-  return state.games.filter((g) => {
-    const hay = searchText(g);
+  return allEntries().filter((e) => {
+    const hay = entryText(e);
     return tokens.every((t) => hay.includes(t));
   });
 }
 
 function searchPanelHTML(q) {
-  const list = searchMatches(q);
+  const list = searchEntries(q);
   if (!q.trim()) {
-    return `<div class="search__hd"><span>빠른 검색</span><span>게임 이름 · 종류</span></div>
-      ${state.games.slice(0, 4).map(searchRow).join('')}`;
+    return `<div class="search__hd"><span>빠른 검색</span><span>게임 · 테이블 이름</span></div>
+      ${allEntries().slice(0, 4).map(searchRow).join('')}`;
   }
-  if (!list.length) return `<div class="search__empty">‘${esc(q)}’에 해당하는 게임이 없습니다.<br><span class="dim">바카라 · 룰렛 · 슬롯 · 크레이지타임처럼 검색해 보세요.</span></div>`;
-  return `<div class="search__hd"><span>검색 결과 ${list.length}개</span><span>ENTER 로 첫 게임 입장</span></div>${list.slice(0, 6).map(searchRow).join('')}`;
+  if (!list.length) return `<div class="search__empty">‘${esc(q)}’에 해당하는 테이블이 없습니다.<br><span class="dim">바카라 · VIP · 스피드 · 슬롯처럼 검색해 보세요.</span></div>`;
+  return `<div class="search__hd"><span>검색 결과 ${list.length}개</span><span>ENTER 로 첫 테이블 입장</span></div>${list.slice(0, 6).map(searchRow).join('')}`;
 }
-function searchRow(g) {
-  return `<a class="search__row" href="#/game/${esc(g.slug)}" data-search-go>
+function searchRow(e) {
+  const g = e.game;
+  const title = e.room ? e.room.name : g.name;
+  const sub = e.room ? `${g.name} · TABLE ${e.room.no}` : catLabel(g.category);
+  return `<a class="search__row" href="${esc(e.href)}" data-search-go>
     <span class="search__thumb">${gameArt(g.slug)}</span>
-    <span class="search__nm"><b>${esc(g.name)}</b><span>${esc(catLabel(g.category))} · ${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span></span>
+    <span class="search__nm"><b>${esc(title)}</b><span>${esc(sub)} · ${fmt((e.room?.min ?? g.min_bet))} ~ ${fmt((e.room?.max ?? g.max_bet))}</span></span>
     <span class="search__go">입장 →</span>
   </a>`;
 }
@@ -145,8 +183,8 @@ function bindSearch() {
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { input.blur(); showPanel(false); return; }
     if (e.key === 'Enter') {
-      const first = searchMatches(input.value)[0];
-      if (first) { showPanel(false); input.blur(); location.hash = `#/game/${first.slug}`; }
+      const first = searchEntries(input.value)[0];
+      if (first) { showPanel(false); input.blur(); location.hash = first.href; }
     }
   });
   clear.addEventListener('click', () => {
@@ -183,7 +221,7 @@ function applyGridFilter() {
   const empty = app.querySelector('[data-noresult]');
   if (empty) empty.hidden = visible !== 0;
   const hd = app.querySelector('[data-games-title]');
-  if (hd) hd.textContent = q ? `‘${state.query.trim()}’ 검색 결과` : FILTER_META[state.filter].title;
+  if (hd) hd.textContent = q ? `‘${state.query.trim()}’ 검색 결과` : (ROOM_CATEGORIES.find((c) => c.key === state.filter)?.title || '전체');
 }
 
 /* ---------------- 셸 ---------------- */
@@ -196,9 +234,10 @@ function shell(active, content) {
     ['#/account', '내 정보', icons.user],
   ];
   /* 게임 화면: 상단 검색창 대신 로고 · 게임 정보 · 잔액만 */
-  const gameSlug = String(active).startsWith('#/game/') ? String(active).split('/')[2] : '';
+  const isGame = String(active).startsWith('#/game/');
+  const { slug: gameSlug, roomId } = isGame ? parseGameHash(active) : { slug: '', roomId: '' };
   const game = gameSlug ? gameBySlug(gameSlug) : null;
-  const isGame = !!game;
+  const room = game ? roomById(game.slug, roomId) : null;
   const searchHTML = `
       <div class="search" data-search>
         <div class="search__box">
@@ -211,8 +250,8 @@ function shell(active, content) {
       </div>`;
   const gameHTML = `<div class="hdr__game">
         <span class="hdr__game-live"><i class="dot dot--live"></i>LIVE</span>
-        <b>${esc(game?.name || '')}</b>
-        <span class="hdr__game-cat">${esc(catLabel(game?.category || ''))} · TABLE 01</span>
+        <b>${esc(room?.name || game?.name || '')}</b>
+        <span class="hdr__game-cat">${esc(game?.name || '')}${room ? ` · TABLE ${esc(room.no)}` : ` · ${esc(catLabel(game?.category || ''))}`}</span>
       </div>`;
   return `
   <header class="hdr${isGame ? ' hdr--game' : ''}">
@@ -230,6 +269,7 @@ function shell(active, content) {
         <a class="hdr__ico" href="#/wallet" ${active === '#/wallet' ? 'aria-current="page"' : ''}>${icons.wallet}<span>지갑</span></a>
         <a class="hdr__ico" href="#/history" ${active === '#/history' ? 'aria-current="page"' : ''}>${icons.history}<span>기록</span></a>
         <a class="hdr__ico" href="#/notices" ${active === '#/notices' ? 'aria-current="page"' : ''}>${icons.bell}<span>공지</span></a>
+        <button class="icon-btn sound-btn" data-sound aria-pressed="${!sound.muted}" aria-label="${sound.muted ? '소리 켜기' : '소리 끄기'}" title="${sound.muted ? '소리 켜기' : '소리 끄기'}">${sound.muted ? icons.soundOff : icons.soundOn}</button>
         <button class="icon-btn" data-logout aria-label="로그아웃" title="로그아웃">${icons.logout}</button>
         <div class="user-menu" data-user-menu>
           <button class="user-btn" data-user-btn aria-haspopup="menu" aria-expanded="false">
@@ -277,6 +317,15 @@ function bindShell() {
     });
   }
   app.querySelectorAll('[data-logout],[data-logout2]').forEach((b) => b.addEventListener('click', logout));
+  app.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', () => {
+    const muted = sound.toggle();
+    if (!muted) sound.click();
+    b.setAttribute('aria-pressed', String(!muted));
+    b.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+    b.setAttribute('title', muted ? '소리 켜기' : '소리 끄기');
+    b.innerHTML = muted ? icons.soundOff : icons.soundOn;
+    toast(muted ? '사운드를 꺼습니다.' : '사운드를 켰습니다.', { type: 'info', timeout: 1400 });
+  }));
   bindSearch();
 }
 
@@ -316,8 +365,8 @@ async function route() {
   if (hash === '#/login' || hash === '#/register') { location.hash = '#/lobby'; return; }
 
   if (hash.startsWith('#/game/')) {
-    const slug = hash.split('/')[2];
-    renderGamePage(slug);
+    const { slug, roomId } = parseGameHash(hash);
+    renderGamePage(slug, roomId);
     return;
   }
   switch (hash) {
@@ -514,46 +563,59 @@ function renderRegister() {
 }
 
 /* ---------------- 로비 ---------------- */
-const FILTER_META = {
-  all: { title: '전체 게임', icon: 'grid' },
-  table: { title: '테이블 게임', icon: 'cards' },
-  slot: { title: '슬롯', icon: 'spin' },
-  live: { title: '라이브 스타일 게임', icon: 'sparkles' },
-  popular: { title: '인기 게임', icon: 'trophy' },
-  recent: { title: '최근 플레이한 게임', icon: 'clock' },
-};
+const crowdBadge = (room) => (room
+  ? `<span class="crowd" title="테이블 분위기 표시(연출)">${icons.seats}<b>${roomCrowd(room, Math.floor(Date.now() / 32000))}</b></span>`
+  : '');
 
-function gameCard(g, rank = 0) {
-  const tag = GAME_TAG[g.slug] || 'GAME';
-  return `<a class="gcard" href="#/game/${esc(g.slug)}" data-search="${esc(searchText(g))}" aria-label="${esc(g.name)} 입장">
+function roomCard(e, { rank = 0 } = {}) {
+  const { game, room } = e;
+  const tag = GAME_TAG[game.slug] || 'GAME';
+  const min = room?.min ?? game.min_bet;
+  const max = room?.max ?? game.max_bet;
+  const desc = room?.hero || GAME_DESC[game.slug] || game.description || '';
+  const title = room ? room.name : game.name;
+  const sub = room ? `${game.name} · TABLE ${room.no}` : catLabel(game.category);
+  const accent = room?.accent ? ` style="--rr:${room.accent}"` : '';
+  return `<a class="gcard gcard--room" href="${esc(e.href)}" data-search="${esc(entryText(e))}" aria-label="${esc(title)} 입장"${accent}>
     <div class="gcard__media">
-      ${gameArt(g.slug)}
+      ${gameArt(game.slug)}
       <div class="gcard__tags">
         <span class="tag ${tag === 'LIVE' ? 'tag--live' : tag === 'GAME SHOW' ? 'tag--show' : ''}">${tag === 'LIVE' ? '<i class="dot dot--live"></i>' : ''}${tagLabel(tag)}</span>
-        <span class="tag">${esc(CAT_SHORT[g.category] || catLabel(g.category))}</span>
+        <span class="tag">${room ? `TABLE ${esc(room.no)}` : esc(CAT_SHORT[game.category] || '')}</span>
       </div>
+      <span class="gcard__glow" aria-hidden="true"></span>
+      ${game.slug === 'baccarat' ? '<span class="gcard__road" data-road-preview></span>' : ''}
       <span class="gcard__enter">${icons.play} 지금 입장</span>
     </div>
     <div class="gcard__body">
-      <div class="gcard__name"><b>${esc(g.name)}</b>${rank ? `<span class="hot">TOP ${rank}</span>` : ''}</div>
-      <p class="gcard__desc">${esc(GAME_DESC[g.slug] || g.description || '')}</p>
+      <div class="gcard__name"><b>${esc(title)}</b>${rank ? `<span class="hot">TOP ${rank}</span>` : (crowdBadge(room) || `<span class="gcard__sub">${esc(sub)}</span>`)}</div>
+      <p class="gcard__desc">${esc(desc)}</p>
       <div class="gcard__foot">
-        <span class="gcard__bet">${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span>
+        <span class="gcard__bet">${fmt(min)} ~ ${fmt(max)}</span>
         <span class="gcard__play">입장 ${icons.arrowRight}</span>
       </div>
     </div>
   </a>`;
 }
 
-function lobbyGames() {
-  const g = state.games;
-  switch (state.filter) {
-    case 'table': return g.filter((x) => x.category === 'table');
-    case 'slot': return g.filter((x) => x.category === 'slot');
-    case 'live': return g.filter((x) => x.category === 'live' || x.category === 'arcade');
-    case 'popular': return g.slice(0, 4);
-    case 'recent': return state.recent.map(gameBySlug).filter(Boolean);
-    default: return g.slice();
+async function fillRoadPreviews() {
+  const hosts = [...app.querySelectorAll('[data-road-preview]')];
+  if (!hosts.length) return;
+  try {
+    const st = await api.live('baccarat', 24);
+    const hist = (st.history || []).slice(-14);
+    if (!hist.length) return;
+    const cells = hist.map((h) => {
+      const w = h.outcome?.winner;
+      const k = w === 'player' ? 'p' : w === 'banker' ? 'b' : 't';
+      const label = k === 'p' ? 'P' : k === 'b' ? 'B' : 'T';
+      return `<i class="rp rp--${k}">${label}</i>`;
+    }).join('');
+    hosts.forEach((host) => {
+      host.innerHTML = `<span class="rp__hd">최근 ${hist.length}수</span><span class="rp__cells">${cells}</span>`;
+    });
+  } catch {
+    hosts.forEach((host) => { host.hidden = true; });
   }
 }
 
@@ -561,9 +623,10 @@ function renderLobby() {
   document.title = 'EVO CASINO — 프리미엄 가상 카지노';
   const cfg = state.config || {};
   const mainte = cfg.maintenance === true;
-  const recentGames = state.recent.map(gameBySlug).filter(Boolean).slice(0, 5);
-  const list = lobbyGames();
-  const isPopular = state.filter === 'popular';
+  const recentGames = recentEntries().slice(0, 5);
+  const list = entriesForFilter(state.filter);
+  const totalTables = allEntries().length;
+  const catMeta = ROOM_CATEGORIES.find((c) => c.key === state.filter) || ROOM_CATEGORIES[0];
 
   const content = `
     <div class="wrap">
@@ -572,17 +635,17 @@ function renderLobby() {
 
       <section class="hero">
         <div class="hero__copy">
-          <span class="hero__tag"><i class="dot dot--live"></i> LIVE NOW · 8 TABLES</span>
+          <span class="hero__tag"><i class="dot dot--live"></i> LIVE NOW · ${totalTables} TABLES</span>
           <h1>지금 열려 있는<br><em>라이브 테이블</em></h1>
-          <p>바카라 · 룰렛 · 블랙잭부터 게임쇼까지. 모든 결과는 서버에서 생성되고, 가상 칩으로만 플레이합니다.</p>
+          <p>바카라·블랙잭·슬롯을 테이블별로 골라 앉고, 룰렛·식보·게임쇼까지. 모든 결과는 서버에서 생성되고, 가상 칩으로만 플레이합니다.</p>
           <div class="hero__cta">
             <a class="btn btn--gold" href="#games">${icons.play} 게임 시작</a>
             <a class="btn btn--ghost" href="#/wallet">${icons.wallet} 칩 지갑</a>
           </div>
           <div class="hero__stats">
             <div><b data-balance-pill>${fmt(balance())}</b><span>보유 칩</span></div>
-            <div><b>${state.games.length}</b><span>라이브 게임</span></div>
-            <div><b>${fmt(Math.min(...state.games.map((g) => Number(g.min_bet) || 0)) || 100)}</b><span>최소 베팅</span></div>
+            <div><b>${totalTables}</b><span>테이블</span></div>
+            <div><b>${fmt(Math.min(...allEntries().map((e) => Number(e.room?.min ?? e.game.min_bet) || 0)) || 100)}</b><span>최소 베팅</span></div>
             <div><b>24/7</b><span>상시 오픈</span></div>
           </div>
         </div>
@@ -592,32 +655,35 @@ function renderLobby() {
       ${recentGames.length ? `
       <section class="sec">
         <div class="sec-hd">
-          <h2>최근 플레이한 게임</h2>
+          <h2>최근 플레이한 테이블</h2>
           <a class="more" href="#/history">기록 전체 보기 ${icons.arrowRight}</a>
         </div>
         <div class="rail-x">
-          ${recentGames.map((g) => `<a class="mini" href="#/game/${esc(g.slug)}">
-            <span class="mini__thumb">${gameArt(g.slug)}</span>
-            <span class="grow"><b>${esc(g.name)}</b><span>${fmt(g.min_bet)} ~ ${fmt(g.max_bet)}</span></span>
+          ${recentGames.map((e) => {
+    const min = e.room?.min ?? e.game.min_bet;
+    const max = e.room?.max ?? e.game.max_bet;
+    return `<a class="mini" href="${esc(e.href)}">
+            <span class="mini__thumb">${gameArt(e.game.slug)}</span>
+            <span class="grow"><b>${esc(e.room?.name || e.game.name)}</b><span>${fmt(min)} ~ ${fmt(max)}</span></span>
             ${icons.arrowRight}
-          </a>`).join('')}
+          </a>`;
+  }).join('')}
         </div>
       </section>` : ''}
 
       <section class="sec" id="games">
         <div class="sec-hd">
-          <h2 data-games-title>${FILTER_META[state.filter].title} <span class="cnt" data-grid-count>${list.length}</span></h2>
+          <h2 data-games-title>${esc(catMeta.title)} <span class="cnt" data-grid-count>${list.length}</span></h2>
           <div class="cats" role="group" aria-label="게임 카테고리">
-            ${Object.entries(FILTER_META).map(([k, m]) => `<button type="button" class="cat" data-cat="${k}" aria-pressed="${state.filter === k}">${icons[m.icon] || ''}${m.title}</button>`).join('')}
+            ${ROOM_CATEGORIES.map((c) => `<button type="button" class="cat" data-cat="${c.key}" aria-pressed="${state.filter === c.key}">${icons[c.icon] || ''}${esc(c.title)}</button>`).join('')}
           </div>
         </div>
-        <div class="grid" data-grid>
-          ${list.map((g, i) => gameCard(g, isPopular ? i + 1 : 0)).join('')}
+        <div class="grid grid--rooms" data-grid>
+          ${list.map((e) => roomCard(e)).join('')}
         </div>
         <div class="empty" data-noresult hidden>
-          ${icons.search}<strong>검색 결과가 없습니다</strong><p>게임 이름이나 종류(테이블 · 슬롯 · 라이브)로 다시 검색해 보세요.</p>
+          ${icons.search}<strong>검색 결과가 없습니다</strong><p>테이블 이름이나 게임 종류(바카라 · 블랙잭 · 슬롯 · VIP)로 다시 검색해 보세요.</p>
         </div>
-        ${state.filter === 'recent' && !list.length ? emptyState({ title: '최근 플레이한 게임이 없습니다', desc: '게임에 입장하면 이곳에 최근 순서로 표시됩니다.', icon: 'clock' }) : ''}
       </section>
 
       <section class="sec">
@@ -632,6 +698,7 @@ function renderLobby() {
       <div class="legal">
         <strong>안내</strong>
         <p>EVO CASINO는 실제 금액을 사용하지 않는 가상 칩 전용 엔터테인먼트 플랫폼입니다. 가상 칩은 현금으로 환전되지 않으며, 어떤 형태의 실제 베팅·도박도 제공하지 않습니다.</p>
+        <p>같은 게임의 여러 테이블(바카라 · 블랙잭 · 슬롯)은 <b>같은 서버 라운드</b>에 참여하며, 테이블마다 베팅 한도와 연출 테마만 다릅니다.</p>
       </div>
     </div>`;
 
@@ -645,6 +712,7 @@ function renderLobby() {
     window.scrollTo({ top: Math.max(0, y - 80), behavior: 'smooth' });
   }));
   applyGridFilter();
+  if (state.filter === 'all' || state.filter === 'baccarat') fillRoadPreviews();
 
   loadAnnouncements().then(() => {
     const host = app.querySelector('[data-notices]');
@@ -667,22 +735,25 @@ function noticeHTML(a) {
 }
 
 /* ---------------- 게임 화면 ---------------- */
-function renderGamePage(slug) {
+function renderGamePage(slug, roomId = '') {
   const game = gameBySlug(slug);
   if (!game) {
     app.innerHTML = shell('#/lobby', `<div class="wrap">${emptyState({ title: '게임을 찾을 수 없습니다', desc: '로비에서 다시 선택해 주세요.' })}</div>`);
     bindShell();
     return;
   }
-  document.title = `${game.name} — EVO CASINO`;
-  rememberRecent(slug);
+  const room = roomById(slug, roomId);
+  const key = entryKey(game, room);
+  document.title = `${room?.name || game.name} — EVO CASINO`;
+  rememberRecent(key);
 
-  app.innerHTML = shell(`#/game/${slug}`, '<div class="wrap" data-game-host></div>');
+  app.innerHTML = shell(`#/game/${slug}${room ? `/${room.id}` : ''}`, '<div class="wrap" data-game-host></div>');
   bindShell();
 
   const host = app.querySelector('[data-game-host]');
   pageCleanup = mountGame(host, {
     game,
+    room,
     balance,
     go: (h) => { location.hash = h; },
     onBalance,
@@ -1004,6 +1075,8 @@ async function renderAccount() {
 /* ---------------- 부팅 ---------------- */
 async function boot() {
   window.addEventListener('hashchange', () => { pageCleanup?.destroy?.(); pageCleanup = null; state.query = ''; route(); });
+  /* 첫 사용자 조작에서 오디오 컨텍스트를 깨운다(브라우저 정책) */
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, () => sound.unlock(), { once: true }));
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) {
       const input = app.querySelector('[data-search-input]');

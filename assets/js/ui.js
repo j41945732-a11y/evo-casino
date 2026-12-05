@@ -83,6 +83,9 @@ export const icons = {
   chevronDown: s('<path d="M6 9.5 12 15l6-5.5"/>'),
   grid: s('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>'),
   bolt: s('<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/>'),
+  soundOn: s('<path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4Z"/><path d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8"/><path d="M18 6a8 8 0 0 1 0 12"/>'),
+  soundOff: s('<path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4Z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
+  seats: s('<circle cx="8" cy="8.4" r="2.8"/><path d="M2.6 19c.7-3 2.9-4.6 5.4-4.6s4.7 1.6 5.4 4.6"/><circle cx="16.6" cy="9.2" r="2.2"/><path d="M14.4 14.6c1.9.2 3.4 1.6 4 4"/>'),
   trophy: s('<path d="M8 4h8v5a4 4 0 0 1-8 0Z"/><path d="M8 5.5H5.5a2.5 2.5 0 0 0 2.5 4"/><path d="M16 5.5h2.5a2.5 2.5 0 0 1-2.5 4"/><path d="M12 13v4"/><path d="M8.5 20h7"/>'),
 };
 

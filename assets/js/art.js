@@ -475,3 +475,26 @@ export function authArt() {
 
 /* ---------- 게임 테이블 공용 ---------- */
 export const suitFor = (i) => ['s', 'h', 'd', 'c'][i % 4];
+
+/* ---------- 라이브 스튜디오 딜러 실루엣 (장식) ---------- */
+export function dealerSilhouette() {
+  const uid = `dlr${(dealerSilhouette.n = (dealerSilhouette.n || 0) + 1)}`;
+  return `<svg class="dealer-svg" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="${uid}a" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#241016"/><stop offset="1" stop-color="#0A0507"/>
+      </linearGradient>
+      <linearGradient id="${uid}b" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="rgba(246,227,163,.5)"/><stop offset="1" stop-color="rgba(246,227,163,0)"/>
+      </linearGradient>
+    </defs>
+    <ellipse cx="60" cy="113" rx="44" ry="6" fill="rgba(0,0,0,.45)"/>
+    <path d="M60 24c9.4 0 15.4 7.2 15.4 16.4S69.4 57 60 57s-15.4-7.2-15.4-16.6S50.6 24 60 24Z" fill="url(#${uid}a)"/>
+    <path d="M20 113c1.6-23 18-39 40-39s38.4 16 40 39Z" fill="url(#${uid}a)"/>
+    <path d="M60 24c9.4 0 15.4 7.2 15.4 16.4S69.4 57 60 57" fill="none" stroke="url(#${uid}b)" stroke-width="1.6"/>
+    <path d="M20 113c1.6-23 18-39 40-39" fill="none" stroke="url(#${uid}b)" stroke-width="1.4" opacity=".8"/>
+    <path d="M60 58l-8 6 8 14 8-14Z" fill="rgba(246,227,163,.16)"/>
+    <circle cx="60" cy="70" r="2.4" fill="rgba(246,227,163,.45)"/>
+  </svg>`;
+}
+
