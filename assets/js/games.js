@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612123';
+import { api } from './api.js?v=202612124';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612123';
+} from './ui.js?v=202612124';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612123';
-import { sound } from './sound.js?v=202612123';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612123';
+} from './art.js?v=202612124';
+import { sound } from './sound.js?v=202612124';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612124';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1741,7 +1741,7 @@ class BaccaratTable extends TableBase {
       <button type="button" class="bz2 bz2--${color}" data-bet-type="${type}" data-bet-label="${label}" aria-label="${label} ${odds} 베팅">
         <span class="bz2__nm">${label}<small>${sub || ''}</small></span>
         <span class="bz2__od">${odds}</span>
-        <span class="bz2__amt" data-zoneamt>₩ 0</span>
+        <span class="bz2__amt" data-zoneamt></span>
         <span class="bz2__spot" data-betspot></span>
       </button>`;
     return `
@@ -1843,23 +1843,23 @@ class BaccaratTable extends TableBase {
           <div class="bct__betrow bct__betrow--main">
             <button type="button" class="bz2 bz2--pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
               <span class="bz2__nm">P 페어<small>PAIR</small></span><span class="bz2__od">11:1</span>
-              <span class="bz2__amt" data-zoneamt>₩ 0</span><span class="bz2__spot" data-betspot></span>
+              <span class="bz2__amt" data-zoneamt></span><span class="bz2__spot" data-betspot></span>
             </button>
             <button type="button" class="bz2 bz2--p" data-bet-type="player" data-bet-label="플레이어" aria-label="플레이어 베팅">
               <span class="bz2__nm">플레이어<small>PLAYER</small></span><span class="bz2__od">2.00×</span>
-              <span class="bz2__amt" data-zoneamt>₩ 0</span><span class="bz2__spot" data-betspot></span>
+              <span class="bz2__amt" data-zoneamt></span><span class="bz2__spot" data-betspot></span>
             </button>
             <button type="button" class="bz2 bz2--t" data-bet-type="tie" data-bet-label="타이" aria-label="타이 베팅 8:1">
               <span class="bz2__nm">타이<small>TIE</small></span><span class="bz2__od">9.00×</span>
-              <span class="bz2__amt" data-zoneamt>₩ 0</span><span class="bz2__spot" data-betspot></span>
+              <span class="bz2__amt" data-zoneamt></span><span class="bz2__spot" data-betspot></span>
             </button>
             <button type="button" class="bz2 bz2--b" data-bet-type="banker" data-bet-label="뱅커" aria-label="뱅커 베팅">
               <span class="bz2__nm">뱅커<small>BANKER</small></span><span class="bz2__od" data-banker-odds>1:1 · 6 승리 0.5:1</span>
-              <span class="bz2__amt" data-zoneamt>₩ 0</span><span class="bz2__spot" data-betspot></span>
+              <span class="bz2__amt" data-zoneamt></span><span class="bz2__spot" data-betspot></span>
             </button>
             <button type="button" class="bz2 bz2--pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
               <span class="bz2__nm">B 페어<small>PAIR</small></span><span class="bz2__od">11:1</span>
-              <span class="bz2__amt" data-zoneamt>₩ 0</span><span class="bz2__spot" data-betspot></span>
+              <span class="bz2__amt" data-zoneamt></span><span class="bz2__spot" data-betspot></span>
             </button>
           </div>
           <div class="bct__betrow bct__betrow--side">
@@ -2238,7 +2238,7 @@ class BaccaratTable extends TableBase {
     if (rc) { const c = rows.length; rc.textContent = c ? `${c}수` : '—'; }
     const list = this.q('[data-recent]');
     if (list) {
-      list.innerHTML = rows.slice(-12).reverse().map((h) => {
+      list.innerHTML = rows.slice(-6).reverse().map((h) => {
         const o = h.outcome || {};
         const k = o.winner === 'player' ? 'p' : o.winner === 'banker' ? 'b' : 't';
         const w = { p: '플레이어', b: '뱅커', t: '타이' }[k];
