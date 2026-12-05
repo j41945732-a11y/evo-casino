@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612122';
+import { api } from './api.js?v=202612123';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612122';
+} from './ui.js?v=202612123';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612122';
-import { sound } from './sound.js?v=202612122';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612122';
+} from './art.js?v=202612123';
+import { sound } from './sound.js?v=202612123';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612123';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1824,6 +1824,18 @@ class BaccaratTable extends TableBase {
             <span class="bst__c bst__c--b"><i>B</i><b data-cnt-b>0</b></span>
             <span class="bst__c bst__c--t"><i>T</i><b data-cnt-t>0</b></span>
             <span class="bct__roundno" data-roundno>#—</span>
+          </div>
+          <div class="bct__sidecard">
+            <div class="bct__sidehd"><span>최근 결과</span><b data-recentcount>—</b></div>
+            <div class="bct__recent" data-recent></div>
+          </div>
+          <div class="bct__sidecard bct__sidecard--pays">
+            <div class="bct__sidehd"><span>베팅 안내 · PAYOUT</span></div>
+            <div class="bct__pays">
+              <span>플레이어<b>2.00×</b></span><span>뱅커<b>1.95×</b></span><span>타이<b>9.00×</b></span>
+              <span>P/B 페어<b>12×</b></span><span>퍼펙트<b>26× · 201×</b></span><span>이더 페어<b>6×</b></span>
+              <span>극상의 6<b>16×</b></span><span>P/B 보너스<b>1~30×</b></span>
+            </div>
           </div>
         </section>
 

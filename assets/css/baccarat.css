@@ -1104,3 +1104,29 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct__stage{height:clamp(150px,26vh,225px)}
   .bct__pghint{display:none}
 }
+
+/* 우측 보조 카드 · 무대 높이/톤 정리 */
+.bct__sidecard{margin-top:2px;border:1px solid rgba(255,255,255,.08);border-radius:8px;background:rgba(255,255,255,.03);padding:6px 8px}
+.bct__sidehd{display:flex;align-items:center;justify-content:space-between;font-size:8.5px;font-weight:800;letter-spacing:.1em;color:rgba(255,255,255,.5)}
+.bct__sidehd b{font-family:var(--font-num);color:rgba(246,227,163,.8);font-size:8.5px}
+.bct__recent{display:flex;flex-direction:column;gap:2px;margin-top:4px;max-height:112px;overflow:hidden}
+.bct__recent-row{display:flex;align-items:center;gap:6px;font-family:var(--font-num);font-size:9px;color:rgba(255,255,255,.68)}
+.bct__recent-row em{margin-left:auto;font-style:normal;font-size:8px;color:rgba(255,255,255,.4)}
+.bct__recent-row .bd__c{width:16px;height:16px;font-size:8px}
+.bct__pays{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;margin-top:4px}
+.bct__pays span{display:flex;justify-content:space-between;font-size:8.5px;color:rgba(255,255,255,.5);padding:1px 0}
+.bct__pays b{font-family:var(--font-num);color:rgba(246,227,163,.82);font-weight:700}
+
+@media (min-width:1000px){
+  .bct{grid-template-rows:auto auto 1fr;align-content:start;row-gap:8px}
+  .bct__stage{height:clamp(360px,50vh,520px);align-self:start}
+  .bct__ctrl{grid-row:3;align-self:end;margin-top:auto}
+  .bct__felt{height:38%}
+  .bct__felt::before{background:radial-gradient(90% 100% at 50% 0%,#177347 0%,#0C5B3A 55%,#073E28 100%);border:1px solid rgba(246,227,163,.16);border-radius:44% 44% 0 0 / 22% 22% 0 0}
+  .bct__felttext{top:14%;color:rgba(255,255,255,.26)}
+  .bct__dealer{bottom:34%}
+  .bct__room::after{opacity:.55}
+  .bct__roadcard{--rdh:22px;--rdw:21px}
+  .bct__sidecard{margin-top:0}
+  .bct__board{height:100%;justify-content:flex-start}
+}
