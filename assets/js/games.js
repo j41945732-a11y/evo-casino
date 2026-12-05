@@ -853,7 +853,7 @@ class TableBase {
       <div class="lv__result-main">
         <b>${title}</b>
         <span>${esc(this.resultText(res))}</span>
-        ${zones.length > 1 ? `<div class="lv__zones">${zones.map((z) => `<span class="zlog ${z.payout > z.bet ? 'is-win' : z.payout === 0 ? 'is-lose' : 'is-push'}">${esc(z.label)} <b>${z.payout > 0 ? `+${fmt(z.payout - z.bet)}` : `-${fmt(z.bet)}`}</b></span>`).join('')}</div>` : ''}
+        ${zones.length > 1 ? `<div class="lv__zones">${zones.map((z) => `<span class="zlog ${z.payout > z.bet ? 'is-win' : z.payout === 0 ? 'is-lose' : 'is-push'}">${esc(z.label)} <b>${z.payout === z.bet ? '반환' : z.payout > z.bet ? `+${fmt(z.payout - z.bet)}` : `-${fmt(z.bet)}`}</b></span>`).join('')}</div>` : ''}
       </div>
       <div class="lv__result-amt">
         <b>${net > 0 ? '+' : net < 0 ? '-' : ''}${fmt(Math.abs(net))}</b>
