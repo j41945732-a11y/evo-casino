@@ -1,12 +1,12 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=20261205e';
+import { api, session, store, RECENT_KEY } from './api.js?v=20261205f';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
-} from './ui.js?v=20261205e';
-import { gameArt, heroArt, authArt } from './art.js?v=20261205e';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261205e';
+} from './ui.js?v=20261205f';
+import { gameArt, heroArt, authArt } from './art.js?v=20261205f';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261205f';
 
 const app = document.getElementById('app');
 
@@ -992,7 +992,7 @@ async function renderAccount() {
 
 /* ---------------- 부팅 ---------------- */
 async function boot() {
-  window.addEventListener('hashchange', () => { pageCleanup = null; state.query = ''; route(); });
+  window.addEventListener('hashchange', () => { pageCleanup?.destroy?.(); pageCleanup = null; state.query = ''; route(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !/input|textarea|select/i.test(document.activeElement?.tagName || '')) {
       const input = app.querySelector('[data-search-input]');

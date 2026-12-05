@@ -87,6 +87,15 @@ export const api = {
   play: ({ slug, bet, choice, key }) => request('play', {
     method: 'POST', body: { game_slug: slug, bet, choice, idempotency_key: key },
   }),
+  /* 다중·누적 베팅: 한 라운드에 1번의 서버 결과로 전 구역 정산 */
+  playBets: ({ slug, bets, key }) => request('play', {
+    method: 'POST', body: { game_slug: slug, bets, idempotency_key: key },
+  }),
+  /* 블랙잭 수동 HIT / STAND */
+  bjStart: (bet, key) => request('blackjack/start', { method: 'POST', body: { bet, idempotency_key: key } }),
+  bjHit: (handId) => request('blackjack/hit', { method: 'POST', body: { hand_id: handId } }),
+  bjStand: (handId) => request('blackjack/stand', { method: 'POST', body: { hand_id: handId } }),
+  bjActive: () => request('blackjack/active'),
   history: (limit = 30, game = '') => request('history', { query: { limit, game } }),
   transactions: (limit = 30) => request('transactions', { query: { limit } }),
   settlements: (limit = 30) => request('settlements', { query: { limit } }),

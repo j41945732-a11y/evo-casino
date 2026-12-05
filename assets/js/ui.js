@@ -207,7 +207,12 @@ export function describeResult(slug, r) {
     case 'sicbo': return `주사위 ${(r.dice || []).join(' · ')} · 합 ${r.total}${r.triple ? ' · 트리플' : ''}`;
     case 'dragon-tiger': return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${pickKo[r.winner] || r.winner} 승`;
     case 'slots': return `${(r.reels || []).map(slotKo).join(' · ')}${r.multiplier ? ` · ${r.multiplier}배` : ''}`;
-    case 'crazy-time': return `${segmentKo(r.segment)}${r.win ? ` 적중 · ${r.multiplier}배` : ''}`;
+    case 'crazy-time': {
+      const m = Number.isFinite(Number(r.multiplier)) && Number(r.multiplier) > 0
+        ? Number(r.multiplier)
+        : (Number(r.total_bet) > 0 ? Math.round((Number(r.total_payout) / Number(r.total_bet)) * 100) / 100 : 0);
+      return `${segmentKo(r.segment)}${r.win ? ` 적중${m > 0 ? ` · ${m}배` : ''}` : ''}`;
+    }
     case 'coin-flip': return `${r.side === 'heads' ? '앞면' : '뒷면'} · ${r.win ? '적중' : '빗나감'}`;
     default: return '—';
   }
