@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612117';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612118';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612117';
-import { gameArt, authArt } from './art.js?v=202612117';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612117';
+} from './ui.js?v=202612118';
+import { gameArt, authArt } from './art.js?v=202612118';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612118';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612117';
-import { sound } from './sound.js?v=202612117';
+} from './rooms.js?v=202612118';
+import { sound } from './sound.js?v=202612118';
 
 const app = document.getElementById('app');
 
@@ -650,7 +650,7 @@ const PAY_FACTS = {
   blackjack: [['블랙잭', '3:2'], ['일반 승', '2.00×'], ['푸시', '1.00×'], ['6덱 · HIT/STAND', '']],
   sicbo: [['빅 · 스몰', '2×'], ['애니 트리플', '31×'], ['스페시픽 트리플', '181×'], ['홀 · 짝', '2×']],
   'dragon-tiger': [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '12.00×'], ['수티드 타이', '51.00×'], ['타이 시 D/T', '절반 반환']],
-  slots: [['다이아 3', '50×'], ['세븐 3', '35×'], ['바 3', '20×'], ['체리 3', '5×']],
+  slots: [['다이아 3', '50×'], ['세븐 3', '25×'], ['바 3', '15×'], ['체리 3', '4×'], ['다이아 2', '5×']],
   'crazy-time': [['1배', '2×'], ['10배', '11×'], ['캐시 헌트', '20×'], ['파친코', '25×']],
   'coin-flip': [['앞면', '1.97×'], ['뒷면', '1.97×']],
 };

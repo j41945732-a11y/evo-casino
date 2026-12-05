@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612117';
+import { api } from './api.js?v=202612118';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612117';
+} from './ui.js?v=202612118';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette,
-} from './art.js?v=202612117';
-import { sound } from './sound.js?v=202612117';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612117';
+} from './art.js?v=202612118';
+import { sound } from './sound.js?v=202612118';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612118';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3408,8 +3408,14 @@ class BlackjackTable extends TableBase {
     if (decision) decision.hidden = p !== 'playing';
     if (betzone) betzone.hidden = p !== 'bet';
     this.q('[data-bj-ins]')?.toggleAttribute('hidden', p !== 'insurance');
+    if (p === 'insurance') {
+      this.setStatus('INSURANCE', '인슈어런스를 선택해 주세요');
+      const round = this.q('[data-round]');
+      if (round) round.textContent = 'INSURANCE?';
+    }
     if (action) {
       /* 정산 후에는 '정산 중'으로 잠기지 않고 바로 '다음 핸드'로 열어 둔다 */
+      action.hidden = p === 'insurance';
       action.disabled = !(p === 'bet' || p === 'settled');
       action.textContent = p === 'bet' ? 'DEAL · 베팅 시작'
         : p === 'settled' ? '다음 핸드 →'
