@@ -234,3 +234,7 @@
   .trend__lg{display:none}
   .trend__bar{height:4px}
 }
+
+/* v10 TOP SLOT — 결과 공개 전 READY · 꽝 칸 가독성 */
+.cts__cell.is-ready{background:linear-gradient(180deg,#221B0C,#0B0803); color:#F6E3A3; letter-spacing:.18em}
+.cts__cell.is-dark{color:#F0E6C8}
