@@ -1204,3 +1204,4 @@ button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
   .bct__felt::before{border-radius:10px 10px 0 0;left:2.5%;right:2.5%}
   .bct__felttext{color:rgba(255,255,255,.2)}
 }
+@media (min-width:1000px){ .bct__felt{height:52%} }
