@@ -721,3 +721,145 @@ body.is-evo-table .page { padding: 0; }
   .bline { font-size: 12px; }
   .bline b { font-size: 16px; }
 }
+
+/* ============================================================
+   v9.0 — 그림장 2페이지(스와이프) · 수수료 토글 · 예측 깜빡임
+             · 3번째(보너스) 카드 가로 배치
+   ============================================================ */
+
+/* ---------------- 그림장 페이지 트랙 ---------------- */
+.bct__pgclip { overflow: hidden; width: 100%; border-radius: 4px; }
+.bct__pages {
+  display: flex; width: 100%;
+  transition: transform .34s cubic-bezier(.2, .8, .2, 1);
+  touch-action: pan-y; will-change: transform;
+}
+.bct__page { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; }
+
+/* 페이지 인디케이터 */
+.bct__pager { display: flex; align-items: center; gap: 5px; height: 15px; padding: 2px 2px 0; }
+.pdot {
+  width: 9px; height: 4px; padding: 0; border: 0; border-radius: 99px; cursor: pointer;
+  background: rgba(255, 255, 255, .24); transition: width .2s, background .2s;
+}
+.pdot.is-on { width: 18px; background: #F3D24B; }
+.bct__pgname { font-size: 7.5px; font-weight: 800; letter-spacing: .04em; color: rgba(255, 255, 255, .62); margin-left: 2px; }
+.bct__pghint { margin-left: auto; font-size: 7px; font-weight: 700; color: rgba(255, 255, 255, .3); }
+
+/* ---------------- 2페이지 — 확대 비드플레이트 + 상세 통계 ---------------- */
+.bct__p2 { display: grid; grid-template-columns: 1.02fr .98fr; gap: 4px; height: 100%; min-height: calc(var(--rdh) * 6); }
+.bct__p2box {
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  background: #fff; color: #2A3038; border: 1px solid #B9C0CA; border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.bct__p2hd {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  padding: 2px 5px; font-size: 7.5px; font-weight: 800; letter-spacing: .05em; color: #7C8594;
+  background: linear-gradient(180deg, #F4F6F9, #E7EBF1); border-bottom: 1px solid #E2E6EC;
+}
+.bct__p2hd b { font-family: var(--font-num); font-size: 8.5px; color: #C2333B; }
+.bct__p2hd i { font-style: normal; }
+
+.bct__beadgrid {
+  flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 3px;
+  display: grid; grid-auto-flow: column; grid-template-rows: repeat(6, 1fr); gap: 1px;
+}
+.bdg {
+  justify-self: center; align-self: center;
+  width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--font-num); font-size: 8px; font-weight: 800;
+}
+.bdg--p { background: #CFE0FF; color: #1B3FA6; }
+.bdg--b { background: #FFD4D0; color: #B01B22; }
+.bdg--t { background: #C9F2D8; color: #157A3A; }
+.bdg__empty { grid-column: 1 / -1; font-size: 8px; color: #98A0AD; align-self: center; justify-self: center; }
+
+.dstat { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 2px 4px; display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.dstat__row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; padding: 1.5px 2px; border-bottom: 1px dotted #E2E6EC; }
+.dstat__row span { font-size: 7.5px; color: #6C7686; font-weight: 700; white-space: nowrap; }
+.dstat__row b { font-family: var(--font-num); font-size: 8.5px; color: #22282F; white-space: nowrap; }
+
+/* ---------------- 수수료 0% / 5% 토글 ---------------- */
+.bst__fee {
+  flex: none; display: inline-flex; align-items: center; gap: 3px; height: 21px; padding: 0 7px;
+  border-radius: 99px; cursor: pointer;
+  font-family: var(--font-num); font-size: 9.5px; font-weight: 800; color: #EAD9FF;
+  background: linear-gradient(180deg, #6B3FA0, #432568); border: 1px solid rgba(200, 160, 255, .4);
+  box-shadow: 0 2px 8px -2px rgba(120, 70, 190, .5);
+}
+.bst__fee small { font-size: 6.5px; font-weight: 700; opacity: .8; letter-spacing: 0; }
+.bst__fee.is-off { background: linear-gradient(180deg, #454B58, #262B34); color: #CBD3E0; border-color: rgba(255, 255, 255, .2); box-shadow: none; }
+.bst__fee:active { transform: scale(.96); }
+
+/* ---------------- P/B 예측 버튼 + 다음 칸 깜빡임 ---------------- */
+button.bst__pred {
+  border: 1px solid transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+  transition: transform .12s, box-shadow .16s, outline-color .16s;
+}
+button.bst__pred--p { border-color: rgba(130, 170, 255, .45); }
+button.bst__pred--b { border-color: rgba(255, 140, 130, .4); }
+button.bst__pred:active { transform: scale(.95); }
+button.bst__pred.is-active { outline: 2px solid rgba(255, 255, 255, .9); outline-offset: 1px; box-shadow: 0 0 14px rgba(255, 255, 255, .35); }
+button.bst__pred.is-active svg circle { fill: #fff; stroke: #fff; }
+
+@keyframes predBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .18; transform: scale(.66); }
+}
+.rd__c.is-pred { background: rgba(120, 160, 255, .12); }
+.rd__c.is-pred i { animation: predBlink 1.05s ease-in-out infinite; }
+.rd__c.is-pred-p i { border-color: #2F6BDE; box-shadow: 0 0 7px rgba(47, 107, 222, .6); }
+.rd__c.is-pred-b i { border-color: #E23B3B; box-shadow: 0 0 7px rgba(226, 59, 59, .6); }
+.cg__c.is-pred { background: rgba(120, 160, 255, .12); }
+.cg__c.is-pred i { animation: predBlink 1.05s ease-in-out infinite; }
+.cg--beb .cg__c.is-pred-p i { border-color: #2F6BDE; box-shadow: 0 0 5px rgba(47, 107, 222, .55); }
+.cg--beb .cg__c.is-pred-b i { border-color: #E23B3B; box-shadow: 0 0 5px rgba(226, 59, 59, .55); }
+.cg--sm .cg__c.is-pred-p i { background: #2F6BDE; }
+.cg--sm .cg__c.is-pred-b i { background: #E23B3B; }
+.cg--pig .cg__c.is-pred-p i { background: #2F6BDE; }
+.cg--pig .cg__c.is-pred-b i { background: #E23B3B; }
+
+/* ---------------- 3번째(보너스) 카드 — 가로로 눕혀 배치 ---------------- */
+.bct__slot--bonus {
+  width: calc(var(--cw) * 1.42); height: var(--cw);
+  align-self: center; flex: none;
+}
+.bct__slot--bonus:not(.is-filled) { border-color: transparent; background: none; }
+.bct__hand--p .bct__slot--bonus { order: -1; }   /* 플레이어 1·2번 카드의 왼쪽 */
+.bct__hand--b .bct__slot--bonus { order: 1; }    /* 뱅커 1·2번 카드의 오른쪽 */
+.pcard-move { display: block; width: 100%; height: 100%; }
+.pcard-rot { display: grid; place-items: center; width: 100%; height: 100%; }
+.pcard-rot.is-rot { transform: rotate(90deg); }
+
+/* ---------------- 뱅커 수수료 표기 · 사이드 2칸 모드 ---------------- */
+.zb--p .zb__name small, .zb--b .zb__name small {
+  display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 0;
+  color: rgba(255, 255, 255, .82);
+}
+.bct__side--3.is-two { grid-template-columns: repeat(2, 1fr); }
+
+/* 테이블 메뉴(공용) 위치 */
+.bct .lvctl__menu { right: 8px; bottom: 108px; }
+
+/* ---------------- 모바일 폭 보정 ---------------- */
+@media (max-width: 430px) {
+  .bct { --cw: 30px; }
+  .bct__hand { padding: 2px 4px 3px; gap: 4px; }
+  .bct__slots { gap: 2px; }
+  .zb--p .zb__name small, .zb--b .zb__name small { font-size: 8.5px; }
+}
+@media (min-width: 1000px) {
+  .bct__p2 { gap: 8px; }
+  .bct__p2hd { font-size: 9px; padding: 3px 7px; }
+  .bct__p2hd b { font-size: 10px; }
+  .bdg { width: 22px; height: 22px; font-size: 10.5px; }
+  .dstat__row span { font-size: 10px; }
+  .dstat__row b { font-size: 11px; }
+  .bct__pager { height: 20px; }
+  .bct__pgname { font-size: 9.5px; }
+  .bct__pghint { font-size: 9px; }
+  .bst__fee { height: 28px; font-size: 12px; padding: 0 10px; }
+  .bst__fee small { font-size: 8px; }
+  .bct .lvctl__menu { bottom: 76px; right: 16px; }
+}
