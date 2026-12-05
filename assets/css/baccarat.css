@@ -19,6 +19,8 @@ body.is-evo-table .page { padding: 0; }
 
 /* ---------------- 루트 ---------------- */
 .bct {
+  --rdh: 15px; --rdw: 15px;   /* 빅로드 칸 */
+  --cdh: 13px; --cdw: 13px;   /* 중국점 칸 */
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -66,15 +68,15 @@ body.is-evo-table .page { padding: 0; }
   border-radius: 50% 50% 10px 10px / 62% 62% 10px 10px;
   border: 2px solid rgba(214, 178, 106, .34);
   box-shadow: inset 0 0 40px rgba(0, 0, 0, .6);
-  background: radial-gradient(70% 70% at 50% 20%, rgba(28, 34, 62, .85), rgba(10, 10, 18, .95));
-  opacity: .75;
+  background: radial-gradient(70% 70% at 50% 18%, rgba(52, 40, 70, .92), rgba(16, 12, 24, .96));
+  opacity: .8;
 }
 .bct__dealer {
   position: absolute; left: 50%; bottom: 26%; width: 40%; max-width: 190px;
   transform: translateX(-50%);
   display: block; pointer-events: none;
-  opacity: .92;
-  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, .7));
+  opacity: 1;
+  filter: brightness(1.6) drop-shadow(0 12px 22px rgba(0, 0, 0, .7));
 }
 .bct__dealer svg { width: 100%; height: auto; display: block; }
 
@@ -246,12 +248,12 @@ body.is-evo-table .page { padding: 0; }
    2. 흰색 그림장 + 중국점 + 통계 바
    ============================================================ */
 .bct__board { flex: 0 0 auto; padding: 3px 5px 0; display: flex; flex-direction: column; }
-.bct__roadwrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 21px; gap: 2px; }
+.bct__roadwrap { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 21px; gap: 2px; height: calc(var(--rdh) * 6); }
 .bct__big {
   position: relative; background: #fff; border-radius: 4px; border: 1px solid #B9C0CA;
   box-shadow: 0 2px 8px rgba(0, 0, 0, .35); overflow: hidden;
 }
-.bct__bigscroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
+.bct__bigscroll { height: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -ms-overflow-style: none; }
 .bct__bigscroll::-webkit-scrollbar { display: none; }
 .bct__roadfold {
   position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
@@ -266,8 +268,8 @@ body.is-evo-table .page { padding: 0; }
 /* 빅로드 셀 */
 .rd {
   display: grid;
-  grid-auto-rows: var(--rdh, 16px);
-  grid-template-columns: repeat(var(--rcols, 1), var(--rdw, 16px));
+  grid-auto-rows: var(--rdh, 15px);
+  grid-template-columns: repeat(var(--rcols, 1), var(--rdw, 15px));
   width: max-content;
 }
 .rd__c {
@@ -289,7 +291,7 @@ body.is-evo-table .page { padding: 0; }
 .rd__c b.dot-tail { position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; border-radius: 50%; background: #2F6BDE; transform: translate(-50%, -50%); }
 
 /* 비드플레이트 */
-.bct__bead { position: relative; background: linear-gradient(180deg, #F4F6F9, #E7EBF1); border-radius: 4px; border: 1px solid #B9C0CA; overflow: hidden; }
+.bct__bead { position: relative; height: 100%; background: linear-gradient(180deg, #F4F6F9, #E7EBF1); border-radius: 4px; border: 1px solid #B9C0CA; overflow: hidden; }
 .bct__beadscroll { height: 100%; overflow-y: auto; scrollbar-width: none; }
 .bct__beadscroll::-webkit-scrollbar { display: none; }
 .bct__bead::after {
@@ -318,8 +320,8 @@ body.is-evo-table .page { padding: 0; }
 .cgscroll::-webkit-scrollbar { display: none; }
 .cg__cells {
   display: grid; grid-auto-flow: column;
-  grid-template-rows: repeat(3, var(--cdh, 14px));
-  grid-auto-columns: var(--cdw, 14px);
+  grid-template-rows: repeat(3, var(--cdh, 13px));
+  grid-auto-columns: var(--cdw, 13px);
   width: max-content;
 }
 .cg__c { position: relative; display: grid; place-items: center; border-right: 1px solid #E9EDF2; border-bottom: 1px solid #E9EDF2; box-sizing: border-box; }
@@ -616,9 +618,7 @@ body.is-evo-table .page { padding: 0; }
    ============================================================ */
 @media (max-height: 720px) {
   .bct__stage { height: 25vh; min-height: 146px; }
-  .bct { --crdh: 14px; }
-  .rd { --rdh: 14px; --rdw: 14px; }
-  .cg__cells { --cdh: 12px; --cdw: 12px; }
+  .bct { --rdh: 14px; --rdw: 14px; --cdh: 12px; --cdw: 12px; }
   .bct__main { min-height: 92px; }
   .zb__name { font-size: 18px; bottom: 7px; }
   .bct__side--4 { height: 36px; }
@@ -675,8 +675,8 @@ body.is-evo-table .page { padding: 0; }
   .bct__ring b { font-size: 32px; }
   .bct__hud { font-size: 10px; padding: 5px 10px 5px 6px; }
   .bct__back { width: 26px; height: 26px; }
-  .rd { --rdh: 22px; --rdw: 22px; }
-  .cg__cells { --cdh: 20px; --cdw: 20px; }
+  .bct { --rdh: 22px; --rdw: 22px; --cdh: 19px; --cdw: 19px; }
+  .zb--t { width: 200px; }
   .bd__c { width: 20px; height: 20px; font-size: 10px; }
   .bct__roadwrap { grid-template-columns: minmax(0, 1fr) 26px; }
   .bct__stats { height: 40px; gap: 8px; padding: 0 10px; }
