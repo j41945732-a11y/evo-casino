@@ -602,3 +602,239 @@
   .ctz{font-size:9.5px}
   .lvstatus__now{padding:0 6px; font-size:8.5px}
 }
+
+/* ============================================================
+   v4 · 칩 (전 게임 공통) — 실제 카지노 칩 색상 + 칩 위 금액
+   ============================================================ */
+.chip{
+  --cs:26px;
+  position:relative; width:var(--cs); height:var(--cs); border-radius:50%; flex:none;
+  display:inline-grid; place-items:center; line-height:1;
+  background:repeating-conic-gradient(from 0deg, var(--edge) 0 17deg, var(--edge2) 17deg 45deg);
+  box-shadow:inset 0 0 0 calc(var(--cs) * .055) var(--rim), 0 2px 5px rgba(0,0,0,.6);
+}
+.chip::before{
+  content:""; position:absolute; inset:14%; border-radius:50%;
+  background:radial-gradient(circle at 34% 26%, var(--in1), var(--in2) 58%, var(--in3) 100%);
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.45), inset 0 -2px 6px rgba(0,0,0,.32);
+}
+.chip b{
+  position:relative; z-index:1; font-family:var(--font-num); font-weight:800; line-height:1;
+  font-size:calc(var(--cs) * .31); letter-spacing:-.03em; color:var(--ink,#fff);
+  text-shadow:0 1px 1px rgba(0,0,0,.28); white-space:nowrap;
+}
+.chip--xs{--cs:17px}
+.chip--sm{--cs:21px}
+.chip--md{--cs:26px}
+.chip--lg{--cs:44px}
+
+.chip--c100{--in1:#F7F9FC;--in2:#C9D0DB;--in3:#98A1B0;--edge:#FFFFFF;--edge2:#DFE5EE;--rim:#AEB7C6;--ink:#1B2130}
+.chip--c500{--in1:#FFBE8A;--in2:#E06B2E;--in3:#9A3C12;--edge:#FFD0A6;--edge2:#F3F6FA;--rim:#FFCFA9;--ink:#3A1602}
+.chip--c1k{--in1:#8FB4F8;--in2:#2456C8;--in3:#102D6B;--edge:#DCE9FF;--edge2:#F2F6FF;--rim:#B9D1FF;--ink:#F5F9FF}
+.chip--c5k{--in1:#F49292;--in2:#C0272D;--in3:#6C0E13;--edge:#FFDAD6;--edge2:#FFF1EE;--rim:#FFC3BC;--ink:#FFF7F5}
+.chip--c10k{--in1:#84E4AF;--in2:#12914E;--in3:#064A27;--edge:#D6FBE6;--edge2:#F0FFF7;--rim:#A9EFC7;--ink:#F2FFF8}
+.chip--c50k{--in1:#CBB0FF;--in2:#6F37D2;--in3:#3A1977;--edge:#E9DCFF;--edge2:#F6F0FF;--rim:#D8C4FF;--ink:#F9F4FF}
+.chip--c100k{--in1:#4C515E;--in2:#15171E;--in3:#04050A;--edge:#2C303B;--edge2:#E6D7A6;--rim:#D5C489;--ink:#F6E3A3}
+.chip--c500k{--in1:#FFEDB2;--in2:#D3A128;--in3:#7C580B;--edge:#FFF6D6;--edge2:#B98A18;--rim:#FFF1BE;--ink:#2C1E02}
+
+/* 칩 선택 바 — 버튼은 칩만 감싼다 */
+.lvbar__chips .chipbtn{
+  width:auto; height:auto; padding:2px; border:0; border-radius:50%; background:none;
+  box-shadow:none; transition:transform .14s, filter .14s; line-height:0;
+}
+.lvbar__chips .chipbtn:hover{transform:translateY(-2px) scale(1.04); filter:brightness(1.06)}
+.lvbar__chips .chipbtn[aria-pressed="true"]{
+  box-shadow:0 0 0 2px rgba(246,227,163,.9), 0 8px 18px -8px #000; transform:translateY(-3px);
+}
+.lvbar__chips .chipbtn:disabled{opacity:.35; transform:none}
+
+/* 베팅 스팟 — 칩 위에 금액, 옆 텍스트 없음 + 구역 총액 */
+.betspot{gap:3px; padding:0; align-items:center}
+.betspot__chips{display:flex; align-items:center}
+.betspot__chips .chip+.chip{margin-left:-8px}
+.betspot__amt{
+  font-family:var(--font-num); font-size:9.5px; font-weight:800; color:#FFF6D6;
+  background:rgba(6,8,12,.82); border:1px solid rgba(246,227,163,.32);
+  padding:0 5px; border-radius:99px; box-shadow:0 2px 6px rgba(0,0,0,.5); white-space:nowrap;
+}
+.betspot--mini{right:1px; bottom:1px}
+.betspot--mini .chip b{font-size:8px}
+.rl2__num .betspot--mini,.rl2__zero .betspot--mini,.rl2__col .betspot--mini,.rl2__dozen .betspot--mini,.rl2__out .betspot--mini,
+.sbz .betspot--mini,.ctz .betspot--mini{right:1px; bottom:1px}
+
+/* ============================================================
+   v4 · 그림장 (빅로드 · 타이 빗금)
+   ============================================================ */
+.road{--rc:15px; padding:8px 10px 10px}
+.road__cell{width:var(--rc); height:var(--rc); border-radius:50%; overflow:visible}
+.road__cell.has-tie::after{
+  content:""; position:absolute; inset:-1px; border-radius:50%; pointer-events:none;
+  background:linear-gradient(48deg, transparent 43%, rgba(55,217,155,.95) 43% 57%, transparent 57%);
+}
+.road__cell i{right:-3px; top:-5px; font-size:7px; background:#062419; border-radius:99px; padding:0 2px; line-height:1.3}
+.road__bead{grid-template-rows:repeat(6,var(--rc))}
+.road__bead .road__cell{width:var(--rc); height:var(--rc)}
+.road__hd{margin:1px 0 4px}
+.road__legend{margin-top:7px; font-size:8.5px}
+.lg{width:8px; height:8px; border-radius:50%; display:inline-block}
+.lg--a{background:#3A6BD8; box-shadow:inset 0 0 0 1px rgba(190,214,255,.7)}
+.lg--b{background:#C22B34; box-shadow:inset 0 0 0 1px rgba(255,190,180,.7)}
+.lg--t{background:#12914E; box-shadow:inset 0 0 0 1px rgba(150,255,205,.7)}
+
+/* ============================================================
+   v4 · 접이식 카드 (최근 결과 · 베팅 안내)
+   ============================================================ */
+.lvcard__toggle{
+  margin-left:auto; flex:none; padding:2px 8px; border-radius:99px; cursor:pointer;
+  border:1px solid var(--line-strong); background:rgba(255,255,255,.05);
+  color:var(--muted); font-size:9px; font-weight:800; letter-spacing:0; font-family:inherit;
+}
+.lvcard__toggle:hover{background:rgba(255,255,255,.1); color:var(--text)}
+.lvcard__toggle[aria-expanded="true"]{border-color:rgba(246,227,163,.45); color:var(--gold-2); background:rgba(246,227,163,.1)}
+.lvcard__sum{display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:9.5px; color:var(--muted-2)}
+.lvcard__body{margin-top:7px; border-top:1px solid rgba(255,255,255,.06); padding-top:6px}
+.lvcard--fold .lvcard__hd{margin-bottom:0}
+.rtags{display:flex; gap:3px}
+.rtag{
+  display:inline-grid; place-items:center; min-width:17px; height:17px; padding:0 3px; border-radius:99px;
+  font-family:var(--font-num); font-size:8.5px; font-weight:800; letter-spacing:0;
+  border:1px solid rgba(255,255,255,.14); color:var(--muted);
+}
+.rtag--p{color:#CBDDFF; border-color:rgba(111,168,255,.55); background:rgba(36,86,200,.32)}
+.rtag--b{color:#FFC9BF; border-color:rgba(248,114,114,.55); background:rgba(194,31,44,.30)}
+.rtag--d{color:#FFC9BF; border-color:rgba(248,114,114,.55); background:rgba(160,22,30,.34)}
+.rtag--t{color:#CBDDFF; border-color:rgba(111,168,255,.55); background:rgba(24,64,150,.34)}
+.rtag--e{color:#8CF6CF; border-color:rgba(55,217,155,.55); background:rgba(14,122,70,.32)}
+.rtag--x{color:var(--muted-2); background:rgba(255,255,255,.05)}
+.paysum{display:inline-flex; align-items:center; gap:4px; font-size:9.5px; color:var(--muted)}
+.paysum b{font-family:var(--font-num); color:var(--gold-2)}
+.paysum+.paysum::before{content:"·"; color:var(--muted-2); margin-right:2px}
+
+/* ============================================================
+   v4 · 바카라 테이블 (고정 슬롯 · 실시간 점수 · 페어)
+   ============================================================ */
+.bac2__table{
+  display:grid; grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr); align-items:center; gap:8px;
+  min-height:0; padding:16px 14px; border-radius:16px;
+}
+.bac2__side{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; min-height:0; position:relative; padding:0}
+.bac2__row{display:flex; align-items:center; gap:6px; min-height:16px}
+.bac2__slots{display:flex; align-items:center; justify-content:center; gap:8px; min-height:calc(var(--cw) * 1.42)}
+.bac2__slot{
+  display:block; width:var(--cw); height:calc(var(--cw) * 1.42); border-radius:7px;
+  border:1px dashed rgba(255,255,255,.10); background:rgba(0,0,0,.10); box-sizing:border-box;
+}
+.bac2__slot.is-filled{border-color:transparent; background:none}
+.bac2__score{
+  position:static; bottom:auto; left:auto; right:auto;
+  font-family:var(--font-num); font-size:33px; font-weight:700; line-height:1; color:#FFF6D6;
+  text-shadow:0 4px 18px rgba(0,0,0,.6); letter-spacing:-.04em; min-height:34px;
+}
+.bac2__score.is-final{color:#8CF6CF}
+.bac2__pair{
+  font-family:var(--font-num); font-size:8px; font-weight:800; letter-spacing:.12em; color:#052D1F;
+  background:linear-gradient(180deg,#8CF6CF,#37D99B); border-radius:99px; padding:1px 6px;
+  animation:pairPop .42s cubic-bezier(.2,.9,.3,1.5) both;
+}
+@keyframes pairPop{from{transform:scale(.5); opacity:0}to{transform:none; opacity:1}}
+.bac2__zones{grid-template-columns:1.12fr .8fr .8fr .8fr 1.12fr; gap:6px}
+.bz--pair{
+  align-items:center; text-align:center; min-height:62px;
+  background:linear-gradient(180deg,rgba(34,197,94,.22),rgba(6,78,44,.55));
+  border-color:rgba(55,217,155,.4);
+}
+.bz--pair .bz__name{align-items:center}
+.bz--pair .bz__odds{color:#8CF6CF}
+.bz--player_pair .bz__odds,.bz--banker_pair .bz__odds{top:7px}
+.bz--player_pair{border-left:2px solid rgba(111,168,255,.5)}
+.bz--banker_pair{border-right:2px solid rgba(248,114,114,.5)}
+
+.c3d.is-dealt{animation:dealIn .32s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes dealIn{from{opacity:0; transform:translateY(-16px) scale(.93)}to{opacity:1; transform:none}}
+
+/* ============================================================
+   v4 · 블랙잭 테이블 (딜러 상단 · 플레이어 하단 · U자 아크)
+   ============================================================ */
+.bj2{min-height:400px; padding:16px 0 6px; gap:12px}
+.bj2__arc{position:absolute; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; overflow:visible}
+.bj2__arc-band{fill:none; stroke:rgba(64,43,20,.82); stroke-width:15; stroke-linecap:round}
+.bj2__arc-dash{fill:none; stroke:rgba(246,227,163,.22); stroke-width:1.6; stroke-dasharray:7 9}
+.bj2__rule{top:2px}
+.bj2__dealer{margin-top:2px}
+.bj2__center{margin:6px 0 4px}
+.bj2__player{margin-bottom:2px}
+.bj2__cards .c3d+.c3d{margin-left:-10px}
+.bj2__betzone{z-index:2}
+
+/* ============================================================
+   v4 · 반응형
+   ============================================================ */
+@media(max-width:920px){
+  .chipbtn .chip--lg{--cs:36px}
+  .bac2__table{padding:12px 8px; gap:6px}
+  .bac2__zones{grid-template-columns:1fr 1fr; gap:5px}
+  .bz--tie{order:5; grid-column:1/-1; min-height:44px}
+  .bz--pair{min-height:50px}
+  .bj2{min-height:330px}
+  .betspot__amt{font-size:8.5px; padding:0 4px}
+  .road{--rc:14px}
+}
+@media(max-width:640px){
+  .bac2__table{grid-template-columns:minmax(0,1fr)}
+  .bac2__mid{display:none}
+  .bac2__side{flex-direction:row; align-items:center; justify-content:space-between; gap:8px; padding:4px 2px}
+  .bac2__side+.bac2__side{border-top:1px solid rgba(255,255,255,.08); margin-top:2px; padding-top:8px}
+  .bac2__row{flex-direction:column; align-items:flex-start; gap:3px; min-width:58px}
+  .bac2__slots{flex:1; gap:6px}
+  .bac2__score{min-width:34px; text-align:right; font-size:28px}
+  .lv--baccarat{--cw:50px}
+  .bac2__watermark{font-size:10px; letter-spacing:.3em}
+  .bac2__label{font-size:8.5px}
+}
+@media(max-width:430px){
+  .lv--baccarat{--cw:44px}
+  .bac2__score{font-size:24px; min-width:30px}
+  .bac2__row{min-width:52px}
+}
+
+/* v4.1 세부 조정 */
+.bz--pair .bz__odds{top:auto; bottom:7px; right:9px; opacity:.7}
+.lv--baccarat .lv__scene{min-height:clamp(280px,40vh,420px); padding:16px 14px}
+.bac2__score{font-size:29px; min-height:30px}
+@media(max-width:640px){ .lv--baccarat .lv__scene{padding:12px 8px} }
+
+/* v4.2 블랙잭 아크 — 기존 타원 테두리 규칙을 완전히 덮어쓴다 */
+.bj2__arc{
+  left:0; bottom:auto; top:0; width:100%; height:100%; transform:none;
+  border:0; border-radius:0; box-shadow:none;
+}
+
+/* v4.3 소형 구역 칩 축소 · 모바일 정리 */
+.betspot--mini .chip{--cs:15px}
+.betspot--mini .chip b{font-size:7.5px}
+.rtag--x{min-width:20px; padding:0 4px; font-size:8px}
+
+@media(max-width:640px){
+  .bac2__zones{grid-template-columns:1fr 1fr; grid-template-areas:"p b" "pp bp" "t t"}
+  .bz--player{grid-area:p}
+  .bz--banker{grid-area:b}
+  .bz--player_pair{grid-area:pp}
+  .bz--banker_pair{grid-area:bp}
+  .bz--tie{grid-area:t; order:0}
+  .gp__hd{display:none}
+  .lv__result{top:calc(var(--hdr-h) + 6px)}
+  .lvstatus__limit{display:inline-flex}
+  .lv__scene{padding:10px 8px}
+}
+.lvstatus__limit{display:none; align-items:center; font-family:var(--font-num); font-size:8.5px; color:var(--muted-2); border:1px solid var(--line); border-radius:99px; padding:0 6px; margin-left:2px}
+
+/* v4.4 모바일 결과 배너는 테이블을 가리지 않도록 흐름 안에 배치 */
+@media(max-width:920px){
+  .lv__result{position:static; top:auto; left:auto; right:auto; margin:8px 8px 2px; border-radius:12px}
+  .lv--blackjack .lv__result{position:static; top:auto}
+}
+
+/* v4.5 요약 태그 폭 · 크레이지타임 스팟 */
+.rtag{min-width:20px; padding:0 5px; white-space:nowrap}
+.ctz .betspot{right:7px; bottom:7px}
+.ctz .betspot__chips .chip{--cs:19px}

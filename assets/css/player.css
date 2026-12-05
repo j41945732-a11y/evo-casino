@@ -889,3 +889,20 @@
   .dt__zone{min-height:168px}
   .slip__quick{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* ============================================================
+   v4 · 게임 화면 헤더 (검색창 제거 · 로고 + 게임 정보 + 잔액)
+   ============================================================ */
+.hdr__game{display:flex; align-items:center; gap:8px; min-width:0; margin-left:8px; flex:1 1 auto; order:1}
+.hdr__game b{font-size:14px; font-weight:800; color:var(--text); white-space:nowrap; letter-spacing:.02em}
+.hdr__game-live{display:inline-flex; align-items:center; gap:4px; font-size:8px; font-weight:800; letter-spacing:.14em; color:#8CF6CF; border:1px solid rgba(55,217,155,.35); background:rgba(14,122,70,.22); border-radius:99px; padding:1px 6px}
+.hdr__game-cat{font-size:10px; color:var(--muted-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; border-left:1px solid var(--line); padding-left:8px}
+.hdr--game .hdr__in{gap:12px}
+.hdr--game .hdr__right{order:3}
+@media(max-width:920px){
+  .hdr__game{margin-left:2px; gap:6px; flex:0 1 auto}
+  .hdr__game b{font-size:12.5px}
+  .hdr__game-cat{display:none}
+  .hdr--game .hdr__in{flex-wrap:nowrap; padding:6px 12px}
+  .hdr--game .brand__sub{display:none}
+}

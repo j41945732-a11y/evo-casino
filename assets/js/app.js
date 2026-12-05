@@ -1,12 +1,12 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=20261205h';
+import { api, session, store, RECENT_KEY } from './api.js?v=20261205j';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
-} from './ui.js?v=20261205h';
-import { gameArt, heroArt, authArt } from './art.js?v=20261205h';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261205h';
+} from './ui.js?v=20261205j';
+import { gameArt, heroArt, authArt } from './art.js?v=20261205j';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=20261205j';
 
 const app = document.getElementById('app');
 
@@ -195,13 +195,11 @@ function shell(active, content) {
     ['#/notices', '공지', icons.bell],
     ['#/account', '내 정보', icons.user],
   ];
-  return `
-  <header class="hdr">
-    <div class="hdr__in">
-      <a class="brand" href="#/lobby" aria-label="EVO CASINO 로비">
-        <span class="brand__mark"><span>E</span></span>
-        <span class="brand__txt"><span class="brand__name">EVO</span><span class="brand__sub">CASINO</span></span>
-      </a>
+  /* 게임 화면: 상단 검색창 대신 로고 · 게임 정보 · 잔액만 */
+  const gameSlug = String(active).startsWith('#/game/') ? String(active).split('/')[2] : '';
+  const game = gameSlug ? gameBySlug(gameSlug) : null;
+  const isGame = !!game;
+  const searchHTML = `
       <div class="search" data-search>
         <div class="search__box">
           ${icons.search}
@@ -210,7 +208,20 @@ function shell(active, content) {
           <button class="search__clear" data-search-clear type="button" aria-label="검색어 지우기">✕</button>
         </div>
         <div class="search__panel" data-search-panel hidden></div>
-      </div>
+      </div>`;
+  const gameHTML = `<div class="hdr__game">
+        <span class="hdr__game-live"><i class="dot dot--live"></i>LIVE</span>
+        <b>${esc(game?.name || '')}</b>
+        <span class="hdr__game-cat">${esc(catLabel(game?.category || ''))} · TABLE 01</span>
+      </div>`;
+  return `
+  <header class="hdr${isGame ? ' hdr--game' : ''}">
+    <div class="hdr__in">
+      <a class="brand" href="#/lobby" aria-label="EVO CASINO 로비">
+        <span class="brand__mark"><span>E</span></span>
+        <span class="brand__txt"><span class="brand__name">EVO</span><span class="brand__sub">CASINO</span></span>
+      </a>
+      ${isGame ? gameHTML : searchHTML}
       <div class="hdr__right">
         <a class="chips" href="#/wallet" aria-label="보유 가상 칩 ${fmt(balance())}">
           <svg class="chip-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#D0A94B" fill-opacity=".18" stroke="#F6E3A3" stroke-width="1.4"/><circle cx="12" cy="12" r="5.4" stroke="#F6E3A3" stroke-width="1.2" stroke-dasharray="2.4 2"/></svg>
@@ -666,7 +677,7 @@ function renderGamePage(slug) {
   document.title = `${game.name} — EVO CASINO`;
   rememberRecent(slug);
 
-  app.innerHTML = shell('#/lobby', '<div class="wrap" data-game-host></div>');
+  app.innerHTML = shell(`#/game/${slug}`, '<div class="wrap" data-game-host></div>');
   bindShell();
 
   const host = app.querySelector('[data-game-host]');

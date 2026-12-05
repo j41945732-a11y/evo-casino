@@ -1,17 +1,19 @@
-/* EVO CASINO · 라이브 테이블 게임 (v3)
-   - 공통 칩 누적 베팅: 칩 선택 → 구역 클릭마다 금액 누적, 여러 구역 동시 베팅
-   - 모든 결과는 서버(evo-api)가 만들고, 화면은 서버 결과로만 연출한다.
-   - 바카라·드래곤타이거: 15초 자동 라운드 + 순차 카드 플립 + 빅로드/비드플레이트
-   - 블랙잭: 서버 덱 + 수동 HIT/STAND
-   - 룰렛·식보·크레이지타임: 다중 구역 베팅 + 다음 라운드 자동 진행 */
+/* EVO CASINO · 라이브 테이블 게임 (v4)
+   - 공통 칩: 실제 카지노 칩 색상(1K 파랑 · 5K 빨강 · 10K 초록 · 50K 보라 · 100K 검정 · 500K 금색)
+     칩 위에 금액을 찍고, 같은 구역 반복 베팅은 자동 합산 → 상위 칩으로 표시.
+   - 서버 공유 라운드(evo_live_rounds): 베팅이 없어도 라운드가 돌고, 모든 접속자가
+     같은 타이머·같은 결과를 본다. 그림장은 서버 기록으로 복원된다.
+   - 바카라: 카드 겹침 없이 고정 슬롯, 한 장씩 3D 플립, 공개된 카드만으로 실시간 점수.
+     플레이어/뱅커 페어 베팅(11:1) 포함.
+   - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=20261205h';
+import { api } from './api.js?v=20261205j';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo,
-} from './ui.js?v=20261205h';
+} from './ui.js?v=20261205j';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG,
-} from './art.js?v=20261205h';
+} from './art.js?v=20261205j';
 
 /* ============================================================
    공용 헬퍼
@@ -44,41 +46,95 @@ const pipHTML = (v) => {
 
 const diceHTML = (v) => `<div class="die2"><div class="die2__face">${pipHTML(v)}</div></div>`;
 
-const chipDenom = (n) => (n >= 500000 ? 'd5' : n >= 100000 ? 'd4' : n >= 50000 ? 'd3' : n >= 10000 ? 'd2' : n >= 5000 ? 'd1' : n >= 1000 ? 'k1' : 'small');
+/* 카드 값 — 바카라(10·J·Q·K = 0) / 블랙잭(A = 1 또는 11) */
+const bacValue = (c) => (c >= 10 ? 0 : c);
+const bacTotal = (cards) => (cards || []).reduce((s, c) => s + bacValue(c), 0) % 10;
+function bjTotal(cards) {
+  let total = 0;
+  let aces = 0;
+  for (const c of cards || []) {
+    if (c === 1) { aces += 1; total += 1; } else if (c >= 10) total += 10; else total += c;
+  }
+  return total <= 11 && aces > 0 ? total + 10 : total;
+}
+
+/* ============================================================
+   칩 (전 게임 공통 컴포넌트)
+   ============================================================ */
+const CHIP_TOPS = [500000, 100000, 50000, 10000, 5000, 1000, 500, 100];
+const chipKey = (v) => (v >= 500000 ? 'c500k'
+  : v >= 100000 ? 'c100k'
+    : v >= 50000 ? 'c50k'
+      : v >= 10000 ? 'c10k'
+        : v >= 5000 ? 'c5k'
+          : v >= 1000 ? 'c1k'
+            : v >= 500 ? 'c500' : 'c100');
+
+/** 금액 → 표시용 칩 조합 (큰 칩부터 max개) */
+function chipStack(amount, max = 3) {
+  let rest = Math.max(0, Math.round(Number(amount) || 0));
+  const out = [];
+  for (const d of CHIP_TOPS) {
+    while (rest >= d && out.length < max) { out.push(d); rest -= d; }
+    if (out.length >= max) break;
+  }
+  if (!out.length && rest > 0) out.push(100);
+  return out;
+}
+
+/** 칩 한 개. value = 칩 색(액면), label = 칩 위에 찍을 글자 */
+function chipHTML(value, { size = 'md', label = null, title = '' } = {}) {
+  const key = chipKey(value);
+  return `<span class="chip chip--${key} chip--${size}"${title ? ` title="${esc(title)}"` : ''}><b>${esc(label ?? shortChips(value))}</b></span>`;
+}
 
 /* ============================================================
    빅로드 · 비드플레이트
    ============================================================ */
 class RoadBoard {
-  constructor(host, { entries = [], letters = { a: 'P', b: 'B', t: 'T' } } = {}) {
+  constructor(host, { letters = { a: 'P', b: 'B', t: 'T' }, rows = 6 } = {}) {
     this.host = host;
-    this.entries = entries;
     this.letters = letters;
-    this.rows = 6;
+    this.rows = rows;
+    this.entries = [];
   }
-  set(list) { this.entries = list || []; this.render(); }
-  add(entry) { if (entry) { this.entries.push(entry); this.render(); } }
-  /* entry: {w:'a'|'b'|'t'} */
+
+  /* entry: {w:'a'|'b'|'t'}  (tie 는 직전 칸 위에 빗금으로 표시) */
+  set(list) {
+    this.entries = (list || []).filter((e) => e && e.w).slice(-160);
+    this.render();
+  }
+  add(entry) {
+    if (!entry) return;
+    this.entries.push(entry);
+    this.entries = this.entries.slice(-160);
+    this.render(true);
+  }
+
   bigRoad() {
-    const cols = [];               // cols[c][r] = {w, ties}
+    const cols = [];   // cols[c][r] = { w, ties }
     let col = -1; let row = -1; let last = null;
     const occ = (c, r) => !!(cols[c] && cols[c][r]);
     for (const e of this.entries) {
-      if (!e || !e.w) continue;
       if (e.w === 't') {
-        if (col >= 0 && row >= 0 && cols[col] && cols[col][row]) cols[col][row].ties += 1;
+        // 타이: 새 칸을 만들지 않고 직전 결과 위에 초록 빗금.
+        if (col >= 0 && row >= 0 && cols[col] && cols[col][row]) {
+          cols[col][row].ties += 1;
+        } else if (col < 0) {
+          // 첫 판부터 타이 → 첫 칸에 초록 표시
+          cols[0] = [];
+          cols[0][0] = { w: 't', ties: 0 };
+        }
         continue;
       }
       if (last !== null && e.w === last) {
-        if (row + 1 < this.rows && !occ(col, row + 1)) row += 1;
-        else if (row + 1 >= this.rows) {
+        if (row + 1 < this.rows && !occ(col, row + 1)) {
+          row += 1;                                  // 같은 승자: 아래로
+        } else {
+          // 바닥에 닿았거나 아래가 막힘 → 오른쪽 열로 꺾임(용꼬리)
           let c = col + 1;
           while (occ(c, this.rows - 1)) c += 1;
           col = c; row = this.rows - 1;
-        } else {
-          let c = col + 1;
-          while (occ(c, row)) c += 1;
-          col = c;
         }
       } else {
         let c = col + 1;
@@ -91,44 +147,41 @@ class RoadBoard {
     }
     return cols;
   }
-  render() {
+
+  render(scroll = true) {
     if (!this.host) return;
-    const list = this.entries.slice(-120);
-    this.entries = list;
     const cols = this.bigRoad();
     const nCols = Math.max(1, cols.length);
+    const cls = (w) => (w === 'a' ? 'is-a' : w === 'b' ? 'is-b' : 'is-t');
     const cell = (item) => {
       if (!item) return '<span class="road__cell"></span>';
-      const cls = item.w === 'a' ? 'is-a' : item.w === 'b' ? 'is-b' : 'is-t';
-      return `<span class="road__cell ${cls}">${this.letters[item.w] || ''}${item.ties ? `<i>${item.ties > 1 ? item.ties : ''}</i>` : ''}</span>`;
+      return `<span class="road__cell ${cls(item.w)}${item.ties ? ' has-tie' : ''}">${this.letters[item.w] || ''}${item.ties > 1 ? `<i>${item.ties}</i>` : ''}</span>`;
     };
     let big = '';
     for (let r = 0; r < this.rows; r += 1) {
       for (let c = 0; c < nCols; c += 1) big += cell(cols[c] && cols[c][r]);
     }
-    const bead = list.map((e) => {
-      const cls = e.w === 'a' ? 'is-a' : e.w === 'b' ? 'is-b' : 'is-t';
-      return `<span class="road__cell ${cls}">${this.letters[e.w] || ''}</span>`;
-    }).join('');
+    const bead = this.entries.map((e) => `<span class="road__cell ${cls(e.w)}">${this.letters[e.w] || ''}</span>`).join('');
 
     this.host.innerHTML = `
       <div class="road">
-        <div class="road__hd"><span>BIG ROAD</span><b>${cols.length}열</b></div>
-        <div class="road__scroll">
-          <div class="road__grid" style="grid-template-columns:repeat(${nCols},14px)">${big}</div>
+        <div class="road__hd"><span>BIG ROAD</span><b>${cols.length}열 · ${this.entries.filter((e) => e.w !== 't').length}수</b></div>
+        <div class="road__scroll" data-road-scroll>
+          <div class="road__grid" style="grid-template-columns:repeat(${nCols},var(--rc))">${big}</div>
         </div>
-        <div class="road__hd"><span>BEAD PLATE</span><b>${list.length}수</b></div>
-        <div class="road__scroll">
+        <div class="road__hd"><span>BEAD PLATE</span><b>${this.entries.length}수</b></div>
+        <div class="road__scroll" data-bead-scroll>
           <div class="road__bead">${bead || '<span class="road__empty">아직 기록이 없습니다</span>'}</div>
         </div>
         <div class="road__legend">
           <span><i class="lg lg--a"></i>${this.letters.a === 'D' ? '드래곤' : '플레이어'}</span>
           <span><i class="lg lg--b"></i>${this.letters.b === 'T' ? '타이거' : '뱅커'}</span>
-          <span><i class="lg lg--t"></i>타이</span>
+          <span><i class="lg lg--t"></i>${this.letters.t === 'E' ? '타이' : '타이'}</span>
         </div>
       </div>`;
-    const sc = this.host.querySelectorAll('.road__scroll');
-    sc.forEach((el) => { el.scrollLeft = el.scrollWidth; });
+    if (scroll) {
+      this.host.querySelectorAll('.road__scroll').forEach((el) => { el.scrollLeft = el.scrollWidth; });
+    }
   }
 }
 
@@ -208,10 +261,10 @@ class RouletteWheel {
     let target = -center + jitter;
     while (target < startDeg + 360 * 6) target += 360;
     const total = target - startDeg;
-    const dur = 5400;
+    const dur = 4800;
     const t0 = performance.now();
     const startBall = Number.isFinite(this.ballAngle) ? this.ballAngle : Math.PI * 0.6;
-    const endBall = -Math.PI / 2;          // 포인터(=당첨 포켓) 위치
+    const endBall = -Math.PI / 2;
     const deltaBall = (startBall - endBall) + Math.PI * 2 * 6;
     await new Promise((resolve) => {
       const frame = (t) => {
@@ -297,7 +350,7 @@ class SegmentWheel {
     let target = -(i + 0.5) * seg + (Math.random() - 0.5) * seg * 0.35;
     while (target < startDeg + 360 * 6) target += 360;
     const total = target - startDeg;
-    const dur = 5000;
+    const dur = 4600;
     const t0 = performance.now();
     await new Promise((resolve) => {
       const frame = (t) => {
@@ -321,6 +374,7 @@ class TableBase {
     this.game = game;
     this.slug = game.slug;
     this.cfg = cfg;
+    this.live = !!cfg.live;
     this.min = Number(game.min_bet) || 100;
     this.max = Number(game.max_bet) || 1000000;
     const base = [100, 500, 1000, 5000, 10000, 50000, 100000, 500000];
@@ -333,12 +387,14 @@ class TableBase {
     this.roundId = 0;
     this.timer = null;
     this.destroyed = false;
-    this.lastKey = null;
     this.pending = null;
-    this.recent = [];
+    this.shared = [];             // 서버 공유 라운드 결과 [{no, outcome}]
+    this.myRounds = {};           // round_no -> {net, bet, payout}
     this.road = null;
-    this.roadItems = [];
     this.wheel = null;
+    this.roundNo = null;
+    this.shownRound = null;
+    this.clockSkew = 0;
   }
 
   q(sel) { return this.host?.querySelector(sel) || null; }
@@ -348,6 +404,7 @@ class TableBase {
     const base = side === 'player' || side === 'dragon' ? 0 : 1;
     return SUITS[(base * 3 + i + (card % 4)) % 4];
   }
+  serverNow() { return Date.now() + this.clockSkew; }
 
   /* ---------------- 마운트 ---------------- */
   mount(host) {
@@ -355,11 +412,19 @@ class TableBase {
     host.innerHTML = this.shellHTML();
     this.bindShell();
     this.bindZones();
+    if (this.cfg.road) {
+      this.road = new RoadBoard(this.q('[data-road]'), { letters: this.cfg.roadLetters });
+      this.road.render();
+    }
     this.cfg.init?.(this);
     this.renderTotal();
-    this.loadHistory();
-    if (this.cfg.auto) this.beginBetting();
-    else this.enterBetting();
+    this.renderRecent();
+    if (this.live) {
+      this.startLive();
+    } else {
+      this.loadPersonalHistory();
+      if (this.cfg.auto) this.beginRoundLoop(); else this.enterBetting();
+    }
   }
 
   shellHTML() {
@@ -384,32 +449,48 @@ class TableBase {
             <div class="lvstatus">
               <span class="lvstatus__live"><i class="dot dot--live"></i>LIVE</span>
               <span class="lvstatus__name">EVO · ${esc(g.name)} · TABLE 01</span>
+              <span class="lvstatus__limit">${shortChips(this.min)}–${shortChips(this.max)}</span>
               <span class="lvstatus__round" data-round>READY</span>
               <span class="lvstatus__track" data-track><i data-timerbar></i></span>
               <b class="lvstatus__clock" data-clock>—</b>
-              ${cfg.auto ? '<button class="lvstatus__now" type="button" data-now>바로 시작</button>' : ''}
             </div>
             <div class="lv__scene">${cfg.stage()}</div>
             <div class="lv__result" data-result hidden></div>
           </section>
 
           <aside class="lv__side">
-            ${cfg.road ? '<div class="lvcard lvcard--road" data-road></div>' : ''}
-            <div class="lvcard">
-              <div class="lvcard__hd"><span>최근 결과</span><b data-recent-count>—</b></div>
-              <div class="lv__recent" data-recent><span class="hint">기록을 불러오는 중…</span></div>
+            ${cfg.road ? `
+            <div class="lvcard lvcard--road">
+              <div class="lvcard__hd"><span>그림장</span><b data-road-meta>AUTO</b></div>
+              <div data-road></div>
+            </div>` : ''}
+            <div class="lvcard lvcard--fold" data-fold>
+              <div class="lvcard__hd">
+                <span>최근 결과</span>
+                <b data-recent-count>—</b>
+                <button type="button" class="lvcard__toggle" data-fold-toggle aria-expanded="false">상세보기</button>
+              </div>
+              <div class="lvcard__sum" data-recent-sum><span class="hint">기록을 불러오는 중…</span></div>
+              <div class="lvcard__body" data-recent hidden><p class="lv__empty">아직 기록이 없습니다.</p></div>
             </div>
-            <div class="lvcard">
-              <div class="lvcard__hd"><span>베팅 안내</span><b>PAYOUT</b></div>
-              <div class="lv__pays">${(cfg.pays || []).map(([n, m]) => `<div><span>${esc(n)}</span><b>${esc(m)}</b></div>`).join('')}</div>
-              <p class="lv__tip">${esc(cfg.tip || '모든 결과·지급·잔액은 서버에서 계산됩니다.')}</p>
+            <div class="lvcard lvcard--fold" data-fold>
+              <div class="lvcard__hd">
+                <span>베팅 안내</span>
+                <b>PAYOUT</b>
+                <button type="button" class="lvcard__toggle" data-fold-toggle aria-expanded="false">상세보기</button>
+              </div>
+              <div class="lvcard__sum" data-pays-sum>${(cfg.pays || []).slice(0, 3).map(([n, m]) => `<span class="paysum"><span>${esc(n)}</span><b>${esc(m)}</b></span>`).join('')}</div>
+              <div class="lvcard__body" data-pays-body hidden>
+                <div class="lv__pays">${(cfg.pays || []).map(([n, m]) => `<div><span>${esc(n)}</span><b>${esc(m)}</b></div>`).join('')}</div>
+                <p class="lv__tip">${esc(cfg.tip || '모든 결과·지급·잔액은 서버에서 계산됩니다.')}</p>
+              </div>
             </div>
           </aside>
         </div>
 
         <div class="lvbar">
           <div class="lvbar__chips" data-chips>
-            ${this.chips.map((c) => `<button type="button" class="chipbtn chipbtn--${chipDenom(c)}" data-chip="${c}" aria-pressed="${c === this.chip}"><span>${shortChips(c)}</span></button>`).join('')}
+            ${this.chips.map((c) => `<button type="button" class="chipbtn" data-chip="${c}" aria-pressed="${c === this.chip}" aria-label="${fmt(c)} 칩">${chipHTML(c, { size: 'lg' })}</button>`).join('')}
           </div>
           <div class="lvbar__mid">
             <span>총 베팅</span>
@@ -419,7 +500,7 @@ class TableBase {
           <div class="lvbar__btns">
             <button type="button" class="lvbtn" data-undo>${icons.arrowLeft} 취소</button>
             <button type="button" class="lvbtn" data-clear>초기화</button>
-            ${cfg.auto ? '' : `<button type="button" class="lvbtn lvbtn--go" data-action>${esc(cfg.actionLabel || 'START')}</button>`}
+            ${cfg.auto || cfg.live ? '' : `<button type="button" class="lvbtn lvbtn--go" data-action>${esc(cfg.actionLabel || 'START')}</button>`}
           </div>
         </div>
       </div>`;
@@ -432,12 +513,18 @@ class TableBase {
     }));
     this.q('[data-undo]')?.addEventListener('click', () => this.undo());
     this.q('[data-clear]')?.addEventListener('click', () => this.clearBets(true));
-    this.q('[data-now]')?.addEventListener('click', () => {
-      if (this.phase !== 'betting') return;
-      if (!this.bets.size) { toast('먼저 칩을 올려 주세요.', { type: 'info', timeout: 1600 }); return; }
-      this.closeRound();
-    });
     this.q('[data-action]')?.addEventListener('click', () => this.runAction());
+    this.$$('[data-fold]').forEach((card) => {
+      const btn = card.querySelector('[data-fold-toggle]');
+      btn?.addEventListener('click', () => {
+        const body = card.querySelector('.lvcard__body');
+        const open = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', String(!open));
+        btn.textContent = open ? '상세보기' : '접기';
+        card.classList.toggle('is-open', !open);
+        if (body) body.hidden = open;
+      });
+    });
   }
 
   bindZones() {
@@ -454,7 +541,12 @@ class TableBase {
 
   addChip(el) {
     if (this.phase !== 'betting') {
-      toast(this.phase === 'playing' ? '결과를 기다리는 중입니다.' : '다음 라운드를 기다려 주세요.', { type: 'info', timeout: 1400 });
+      const now = Date.now();
+      if (!this.phaseToastAt || now - this.phaseToastAt > 3200) {
+        this.phaseToastAt = now;
+        toast(this.phase === 'playing' || this.phase === 'closed' ? '베팅이 마감되었습니다. 다음 라운드를 기다려 주세요.' : '다음 라운드를 기다려 주세요.', { type: 'info', timeout: 1800 });
+        el.animate?.([{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 220 });
+      }
       return;
     }
     const type = el.dataset.betType || '';
@@ -469,6 +561,7 @@ class TableBase {
     this.order.push({ key, amount: this.chip });
     this.paintSpot(el, this.bets.get(key).amount);
     this.renderTotal();
+    if (this.cfg.onBet) this.cfg.onBet(this);
   }
 
   undo() {
@@ -489,7 +582,7 @@ class TableBase {
     this.bets.clear();
     this.order = [];
     this.$$('[data-betspot]').forEach((s) => { s.innerHTML = ''; s.removeAttribute('data-amt'); });
-    this.$$('[data-bet-type]').forEach((el) => { el.classList.remove('has-bet'); el.classList.remove('is-win'); });
+    this.$$('[data-bet-type]').forEach((el) => { el.classList.remove('has-bet', 'is-win', 'is-lose'); });
     this.renderTotal();
     if (notify) toast('베팅을 초기화했습니다.', { type: 'ok', timeout: 1500 });
   }
@@ -499,6 +592,7 @@ class TableBase {
     return this.$$('[data-bet-type]').find((el) => el.dataset.betType === type && String(el.dataset.betValue || '') === value) || null;
   }
 
+  /* 구역별 칩 표시: 같은 구역 누적 → 상위 칩 조합 + 총액 */
   paintSpot(el, amount) {
     let spot = el.querySelector('[data-betspot]');
     if (!spot) {
@@ -510,8 +604,17 @@ class TableBase {
     if (!amount) { spot.innerHTML = ''; spot.removeAttribute('data-amt'); el.classList.remove('has-bet'); return; }
     el.classList.add('has-bet');
     spot.setAttribute('data-amt', String(amount));
-    const n = Math.min(4, Math.max(1, Math.round(amount / this.chip)));
-    spot.innerHTML = `<span class="betspot__stack">${'<i></i>'.repeat(n)}</span><b>${shortChips(amount)}</b>`;
+    const mini = el.classList.contains('is-small-zone');
+    if (mini) {
+      const top = chipStack(amount, 1)[0];
+      spot.className = 'betspot betspot--mini';
+      spot.innerHTML = chipHTML(top, { size: 'xs', label: shortChips(amount), title: `${fmt(amount)} 칩` });
+      return;
+    }
+    spot.className = 'betspot';
+    const chips = chipStack(amount, 3);
+    spot.innerHTML = `<span class="betspot__chips">${chips.map((d) => chipHTML(d, { size: 'sm' })).join('')}</span>
+      <b class="betspot__amt">${fmt(amount)}</b>`;
   }
 
   renderTotal() {
@@ -528,22 +631,15 @@ class TableBase {
     if (pill) pill.textContent = fmt(this.ctx.balance());
   }
 
-  /* ---------------- 자동 라운드 ---------------- */
-  beginBetting() {
-    if (this.destroyed) return;
-    this.phase = 'betting';
-    this.roundId += 1;
-    this.pending = null;
-    this.clearBets(false);
-    this.clearHighlights();
-    this.setStatus('BETTING OPEN', '베팅을 받고 있습니다');
-    const ms = this.cfg.roundMs || 15000;
-    this.deadline = Date.now() + ms;
+  /* ---------------- 상태 표시 ---------------- */
+  setStatus(kind, msg) {
+    const round = this.q('[data-round]');
+    if (round && kind) round.textContent = kind;
     const track = this.q('[data-track]');
-    if (track) track.classList.remove('is-off');
-    this.tick();
-    clearInterval(this.timer);
-    this.timer = setInterval(() => this.tick(), 100);
+    if (track) track.classList.toggle('is-off', !String(kind).includes('BETTING'));
+    const clock = this.q('[data-clock]');
+    if (clock && !String(kind).includes('BETTING')) clock.textContent = '—';
+    if (msg) this.q('.lv__scene')?.setAttribute('data-hint', msg);
   }
 
   clearHighlights() {
@@ -552,121 +648,194 @@ class TableBase {
 
   clearResult() {
     const el = this.q('[data-result]');
-    if (el) { el.hidden = true; el.innerHTML = ''; }
+    if (el) { el.hidden = true; el.innerHTML = ''; el.className = 'lv__result'; }
   }
 
-  tick() {
-    if (this.destroyed || this.phase !== 'betting') return;
-    const left = Math.max(0, this.deadline - Date.now());
-    const ms = this.cfg.roundMs || 15000;
-    const ratio = left / ms;
+  /* ---------------- 서버 공유 라운드 ---------------- */
+  async startLive() {
+    this.phase = 'syncing';
+    this.setStatus('SYNC', '서버 라운드를 확인하는 중입니다');
+    await this.syncLive({ initial: true });
+    if (this.destroyed) return;
+    this.livePoll = setInterval(() => this.syncLive({}), 1500);
+    this.liveTick = setInterval(() => this.tickLive(), 100);
+  }
+
+  async syncLive({ initial = false } = {}) {
+    if (this.destroyed) return;
+    if (this.polling) return;
+    this.polling = true;
+    try {
+      const st = await api.live(this.slug, 60);
+      this.polling = false;
+      if (this.destroyed) return;
+      this.applyLive(st, initial);
+    } catch (err) {
+      this.polling = false;
+      if (err.isAuth) { this.ctx.onAuthError(); return; }
+      if (initial) setTimeout(() => { if (!this.destroyed) this.syncLive({ initial: true }); }, 1600);
+    }
+  }
+
+  applyLive(st, initial) {
+    this.clockSkew = new Date(st.server_now).getTime() - Date.now();
+    const r = st.round || {};
+    // 연출 중에 다음 라운드가 시작되면 연출이 끝난 뒤 반영한다
+    if (this.phase === 'playing' && this.roundNo !== r.no) { this.deferred = st; return; }
+    this.liveBetMs = Number(st.bet_ms) || 15000;
+    this.livePeriodMs = Number(st.period_ms) || 30000;
+
+    const isNew = this.roundNo !== r.no;
+    if (isNew) {
+      this.roundNo = r.no;
+      this.roundId += 1;
+      this.roundEnds = new Date(r.ends_at).getTime() - this.clockSkew;
+      this.deadline = new Date(r.closes_at).getTime() - this.clockSkew - 900;
+      this.roundStarted = new Date(r.started_at).getTime() - this.clockSkew;
+      this.phase = 'betting';
+      this.clearStage();
+      this.clearResult();
+      this.clearHighlights();
+      this.clearBets(false);
+      this.setStatus('BETTING OPEN', '베팅을 받고 있습니다');
+    }
+
+    // 공유 결과 → 그림장 + 최근 결과
+    if (Array.isArray(st.history)) this.applySharedHistory(st.history);
+
+    if (r.phase === 'reveal' && r.outcome && !this.pending) {
+      if (this.shownRound !== this.roundNo) this.animateShared(r.outcome, null);
+    }
+  }
+
+  applySharedHistory(history) {
+    const sig = history.length ? `${history.length}:${history[history.length - 1].no}` : '0';
+    if (sig === this.historySig) return;
+    this.historySig = sig;
+    this.shared = history.slice();
+    if (this.road && this.cfg.roadEntry) {
+      this.road.set(this.shared.map((h) => this.cfg.roadEntry(h.outcome)).filter(Boolean));
+    }
+    this.renderRecent();
+  }
+
+  tickLive() {
+    if (this.destroyed || !this.roundNo) return;
+    const now = this.serverNow();
     const bar = this.q('[data-timerbar]');
-    if (bar) bar.style.width = `${Math.max(0, Math.min(100, ratio * 100))}%`;
     const clock = this.q('[data-clock]');
-    if (clock) clock.textContent = `${(left / 1000).toFixed(1)}s`;
-    const round = this.q('[data-round]');
-    if (round) round.textContent = left > 0 ? 'BETTING OPEN' : 'NO MORE BETS';
-    if (left <= 0) { clearInterval(this.timer); this.closeRound(); }
+    if (this.phase === 'betting') {
+      const left = this.deadline - now;
+      if (clock) clock.textContent = `${Math.max(0, left / 1000).toFixed(1)}s`;
+      if (bar) bar.style.width = `${Math.max(0, Math.min(100, (left / this.liveBetMs) * 100))}%`;
+      const round = this.q('[data-round]');
+      if (round && left > 0) round.textContent = 'BETTING OPEN';
+      if (left <= 0) this.closeLive();
+    } else if (this.phase === 'closed' || this.phase === 'playing') {
+      const left = this.roundEnds - now;
+      if (clock) clock.textContent = left > 0 ? `다음 ${(left / 1000).toFixed(1)}s` : '—';
+      if (bar) bar.style.width = '0%';
+    } else {
+      // 결과 표시 구간: 다음 라운드까지 남은 시간
+      const left = this.roundEnds - now;
+      if (clock) clock.textContent = left > 0 ? `다음 ${(left / 1000).toFixed(1)}s` : '—';
+    }
   }
 
-  async closeRound() {
+  async closeLive() {
     if (this.phase !== 'betting') return;
-    clearInterval(this.timer);
     this.phase = 'closed';
-    const round = this.q('[data-round]');
-    if (round) round.textContent = 'NO MORE BETS';
-    const clock = this.q('[data-clock]');
-    if (clock) clock.textContent = '0.0s';
+    this.setStatus('NO MORE BETS', '베팅이 마감되었습니다');
     const bar = this.q('[data-timerbar]');
     if (bar) bar.style.width = '0%';
-
     const bets = [...this.bets.entries()].map(([key, b]) => ({ key, ...b }));
-    if (!bets.length) {
-      this.setStatus('ROUND PASSED', '베팅 없이 지나간 라운드 · 다음 라운드를 준비합니다');
-      await this.wait(1400);
-      if (!this.destroyed) this.beginBetting();
-      return;
-    }
     const total = this.totalBet();
-    if (total < this.min) {
-      toast(`최소 베팅은 ${fmt(this.min)} 칩입니다.`, { type: 'err' });
-      await this.wait(900);
-      if (!this.destroyed) this.beginBetting();
+    if (!bets.length || total < this.min) {
+      this.setStatus('RESULT', '결과를 기다리고 있습니다');
+      // 공개 시점에 맞춰 빠르게 결과를 확인한다(최대 4회)
+      for (let i = 0; i < 4; i += 1) {
+        await this.wait(450);
+        if (this.destroyed || this.shownRound === this.roundNo) return;
+        if (this.phase !== 'closed') return;
+        await this.syncLive({});
+      }
       return;
     }
-    await this.playRound(bets);
+    await this.submitLive(bets, total);
   }
 
-  async playRound(bets) {
+  async submitLive(bets, total) {
     this.phase = 'playing';
-    const rid = ++this.roundId;
-    this.clearResult();
-    this.clearHighlights();
-    this.setStatus('PLAYING', '서버가 결과를 만들고 있습니다');
+    this.setStatus('PLAYING', '베팅을 정산하고 있습니다');
     const key = randKey(`evo-${this.slug}`);
-    this.pending = { bets, key };
+    const round = this.roundNo;
+    this.pending = { bets, key, round };
+    this.shownRound = round;          // 이 라운드 연출은 내 응답으로만
     try {
       const res = await api.playBets({
         slug: this.slug,
         bets: bets.map((b) => ({ bet_type: b.type, value: b.value, amount: b.amount })),
         key,
+        live: true,
       });
-      if (this.destroyed || rid !== this.roundId) return;
       this.pending = null;
+      if (this.destroyed) return;
       this.syncBalance(res.balance);
+      this.myRounds[res.round_no ?? round] = { bet: res.bet, payout: res.payout, net: res.net };
+      if (res.result) {
+        this.shared = this.shared.filter((h) => h.no !== (res.round_no ?? round)).concat([{ no: res.round_no ?? round, outcome: res.result }])
+          .sort((a, b) => a.no - b.no);
+      }
+      this.phase = 'playing';
       await this.animateRound(res);
-      if (this.destroyed || rid !== this.roundId) return;
+      if (this.destroyed) return;
       this.showResult(res);
       this.pushRecent(res);
-      await this.wait(4200);
-      if (this.destroyed || rid !== this.roundId) return;
-      this.beginBetting();
+      this.phase = 'result';
+      this.setStatus(res.net > 0 ? 'WIN' : res.net === 0 ? 'PUSH' : 'NO WIN', '');
+      if (this.deferred) { const d = this.deferred; this.deferred = null; this.applyLive(d, false); }
     } catch (err) {
+      this.pending = null;
       if (this.destroyed) return;
       if (err.isAuth) { this.ctx.onAuthError(); return; }
+      if (err.code === 'round_closed' || err.code === 'round_missing') {
+        this.phase = 'closed';
+        this.shownRound = null;
+        this.clearBets(false);
+        toast('베팅 마감 직전이어서 이번 라운드는 참여하지 못했습니다. 결과는 함께 볼 수 있습니다.', { type: 'info', title: '마감' });
+        this.setStatus('RESULT', '결과를 기다리고 있습니다');
+        return;
+      }
       this.phase = 'result';
       this.setStatus('ERROR', err.message);
       this.showError(err, bets);
     }
   }
 
-  async retry() {
-    if (!this.pending || this.phase === 'playing') return;
-    const { bets } = this.pending;
-    this.phase = 'closed';
-    await this.playRound(bets);
+  /* 베팅 없는 관전 연출 — 잔액 변동 없음 */
+  async animateShared(outcome, res) {
+    if (this.shownRound === this.roundNo) return;
+    this.shownRound = this.roundNo;
+    this.phase = 'playing';
+    this.clearBets(false);
+    this.setStatus('PLAYING', '결과를 공개합니다');
+    const round = this.roundNo;
+    await this.animateRound({ result: outcome, bet: 0, payout: 0, net: 0, balance: this.ctx.balance(), spectator: true });
+    if (this.destroyed) return;
+    if (this.roundNo !== round) { this.phase = 'result'; return; }
+    if (res) this.showResult(res); else this.showSpectatorResult(outcome);
+    this.phase = 'result';
+    this.setStatus('ROUND CLOSED', '');
+    if (this.deferred) { const d = this.deferred; this.deferred = null; this.applyLive(d, false); }
   }
 
-  showError(err, bets) {
+  showSpectatorResult(outcome) {
     const el = this.q('[data-result]');
     if (!el) return;
     el.hidden = false;
-    el.className = 'lv__result is-error';
-    el.innerHTML = `<div><b>진행하지 못했습니다</b><span>${esc(err.message)}</span></div>
-      <div class="lv__result-actions">
-        ${!err.isNetwork ? '' : '<button type="button" data-retry>같은 베팅으로 다시 시도</button>'}
-        <button type="button" data-back>베팅 비우기</button>
-      </div>`;
-    el.querySelector('[data-retry]')?.addEventListener('click', () => { el.hidden = true; this.retry(); });
-    el.querySelector('[data-back]')?.addEventListener('click', () => {
-      el.hidden = true;
-      if (!err.isNetwork) this.pending = null;
-      this.phase = 'betting';
-      this.beginBetting();
-    });
-    if (bets) this.lastBets = bets;
-  }
-
-  setStatus(kind, msg) {
-    const round = this.q('[data-round]');
-    if (round && kind) round.textContent = kind;
-    const track = this.q('[data-track]');
-    if (track) track.classList.toggle('is-off', kind !== 'BETTING OPEN');
-    const clock = this.q('[data-clock]');
-    if (clock && kind !== 'BETTING OPEN') clock.textContent = '—';
-    const now = this.q('[data-now]');
-    if (now) now.disabled = kind !== 'BETTING OPEN';
-    if (msg) this.q('.lv__scene')?.setAttribute('data-hint', msg);
+    el.className = 'lv__result is-push is-spectate';
+    el.innerHTML = `<div class="lv__result-main"><b>결과</b><span>${esc(this.resultText({ result: outcome }))}</span></div>
+      <div class="lv__result-amt"><b>—</b><span>베팅 없이 지나간 라운드</span></div>`;
   }
 
   /* ---------------- 결과 표시 ---------------- */
@@ -674,12 +843,10 @@ class TableBase {
     const el = this.q('[data-result]');
     if (!el) return;
     const net = Number(res.net) || 0;
-    const zones0 = this.zoneResults(res);
-    const even = net === 0 && zones0.length > 1;
+    const zones = this.zoneResults(res);
+    const even = net === 0 && zones.length > 1;
     const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
     const title = net > 0 ? 'WIN' : net === 0 ? (even ? 'EVEN' : 'PUSH') : 'NO WIN';
-    this.setStatus(title, '');
-    const zones = this.zoneResults(res);
     el.hidden = false;
     el.className = `lv__result ${kind}`;
     el.innerHTML = `
@@ -698,46 +865,114 @@ class TableBase {
     const out = [];
     for (const b of res.result?.bets || []) {
       const key = `${b.bet_type}|${b.value || ''}`;
-      out.push({ ...b, label: this.bets.get(key)?.label || b.bet_type });
+      out.push({ ...b, label: this.bets.get(key)?.label || this.labelFor(b.bet_type) });
     }
     return out;
   }
 
+  labelFor(type) {
+    return {
+      player: '플레이어', banker: '뱅커', tie: '타이', player_pair: '플레이어 페어', banker_pair: '뱅커 페어',
+      dragon: '드래곤', tiger: '타이거',
+    }[type] || type;
+  }
+
   resultText(res) { return this.cfg.resultText ? this.cfg.resultText(res) : describeResult(this.slug, res.result); }
 
+  showError(err, bets) {
+    const el = this.q('[data-result]');
+    if (!el) return;
+    el.hidden = false;
+    el.className = 'lv__result is-error';
+    el.innerHTML = `<div><b>진행하지 못했습니다</b><span>${esc(err.message)}</span></div>
+      <div class="lv__result-actions">
+        <button type="button" data-back>확인</button>
+      </div>`;
+    el.querySelector('[data-back]')?.addEventListener('click', () => { el.hidden = true; this.phase = 'closed'; });
+    if (bets) this.lastBets = bets;
+  }
+
   /* ---------------- 기록 ---------------- */
-  async loadHistory() {
+  async loadPersonalHistory() {
     try {
-      const { history } = await api.history(40, this.slug);
-      const list = (history || []).slice().reverse();
-      this.recent = list.slice(-8).reverse().map((h) => ({
-        bet: Number(h.bet_amount), payout: Number(h.payout_amount), net: Number(h.net_delta), summary: h.result_summary,
+      const { history } = await api.history(30, this.slug);
+      this.personal = (history || []).map((h) => ({
+        bet: Number(h.bet_amount), payout: Number(h.payout_amount), net: Number(h.net_delta), summary: h.result_summary, at: h.played_at,
       }));
-      if (this.cfg.road) {
-        this.roadItems = list.map((h) => this.cfg.roadEntry(h.result_summary)).filter(Boolean);
-        this.road = new RoadBoard(this.q('[data-road]'), { entries: this.roadItems, letters: this.cfg.roadLetters });
-        this.road.render();
+      if (this.cfg.road && this.cfg.roadEntry) {
+        this.roadItems = this.personal.slice().reverse().map((h) => this.cfg.roadEntry(h.summary)).filter(Boolean);
+        if (!this.road) this.road = new RoadBoard(this.q('[data-road]'), { letters: this.cfg.roadLetters });
+        this.road.set(this.roadItems);
       }
       this.renderRecent();
-    } catch { /* 기록 없음 */ }
+    } catch { this.renderRecent(); }
   }
 
   pushRecent(res) {
-    this.recent = [{ bet: res.bet, payout: res.payout, net: res.net, summary: res.result }, ...this.recent].slice(0, 8);
+    if (!this.live) {
+      this.personal = [{ bet: res.bet, payout: res.payout, net: res.net, summary: res.result, at: new Date().toISOString() }, ...(this.personal || [])].slice(0, 30);
+    }
     this.renderRecent();
-    if (this.road && this.cfg.roadEntry) this.road.add(this.cfg.roadEntry(res.result));
+  }
+
+  shortOutcome(outcome) {
+    const o = outcome || {};
+    if (o.number !== undefined) return String(o.number);
+    if (o.total !== undefined) return String(o.total);
+    if (o.segment) return segmentKo(o.segment).replace(/배$/, 'x').slice(0, 4);
+    if (o.dice) return (o.dice || []).join('');
+    return '·';
+  }
+
+  winTag(outcome) {
+    const w = outcome?.winner;
+    if (w === 'player') return ['p', 'P'];
+    if (w === 'banker') return ['b', 'B'];
+    if (w === 'dragon') return ['d', 'D'];
+    if (w === 'tiger') return ['t', 'T'];
+    if (w === 'tie') return ['e', 'T'];
+    return ['x', '·'];
   }
 
   renderRecent() {
     const host = this.q('[data-recent]');
-    if (!host) return;
+    const sum = this.q('[data-recent-sum]');
     const cnt = this.q('[data-recent-count]');
-    if (cnt) cnt.textContent = this.recent.length ? `${this.recent.length}건` : '—';
-    if (!this.recent.length) {
-      host.innerHTML = '<p class="lv__empty">아직 기록이 없습니다.<br>첫 베팅을 올려 보세요.</p>';
+    if (!host) return;
+
+    const rows = this.live ? this.shared.slice(-8).reverse() : (this.personal || []).slice(0, 8);
+
+    if (cnt) cnt.textContent = rows.length ? `${rows.length}건` : '—';
+
+    if (!rows.length) {
+      if (sum) sum.innerHTML = '<span class="hint">아직 기록이 없습니다</span>';
+      host.innerHTML = '<p class="lv__empty">아직 기록이 없습니다.<br>결과가 나오면 자동으로 쌓입니다.</p>';
       return;
     }
-    host.innerHTML = this.recent.map((h) => {
+
+    if (this.live) {
+      // 간결 요약: 최근 6수 색상 태그
+      const tags = this.shared.slice(-7).map((h) => {
+        const [k, label] = this.winTag(h.outcome);
+        const txt = k === 'x' ? this.shortOutcome(h.outcome) : label;
+        return `<span class="rtag rtag--${k}" title="${esc(describeResult(this.slug, h.outcome))}">${esc(txt)}</span>`;
+      }).join('');
+      if (sum) sum.innerHTML = `<div class="rtags">${tags}</div><span class="hint">${this.shared.length}수 자동 기록</span>`;
+      host.innerHTML = rows.map((h) => {
+        const [k, label] = this.winTag(h.outcome);
+        const mine = this.myRounds[h.no];
+        const net = mine ? mine.net : null;
+        return `<div class="lvrow">
+          <span class="rtag rtag--${k}">${esc(k === 'x' ? this.shortOutcome(h.outcome) : label)}</span>
+          <span>${esc(describeResult(this.slug, h.outcome))}</span>
+          ${net === null ? `<b class="muted">#${String(h.no).slice(-4)}</b>` : `<b class="${outcomeKind(mine.payout, mine.bet)}">${net > 0 ? '+' : ''}${fmt(net)}</b>`}
+        </div>`;
+      }).join('');
+      return;
+    }
+
+    if (sum) sum.innerHTML = rows.slice(0, 5).map((h) => `<span class="rtag ${h.net > 0 ? 'rtag--p' : h.net < 0 ? 'rtag--b' : 'rtag--e'}">${h.net > 0 ? '+' : h.net < 0 ? '-' : ''}${shortChips(Math.abs(h.net))}</span>`).join('');
+    host.innerHTML = rows.map((h) => {
       const kind = outcomeKind(h.payout, h.bet);
       return `<div class="lvrow">
         <span>${esc(describeResult(this.slug, h.summary))}</span>
@@ -754,8 +989,27 @@ class TableBase {
   destroy() {
     this.destroyed = true;
     clearInterval(this.timer);
+    clearInterval(this.livePoll);
+    clearInterval(this.liveTick);
     this.wheel?.destroy?.();
   }
+
+  /* ---------------- 수동 게임 공통 ---------------- */
+  enterBetting() {
+    this.phase = 'betting';
+    this.setStatus('READY', '베팅 후 시작 버튼을 눌러 주세요');
+    const round = this.q('[data-round]');
+    if (round) round.textContent = 'PLACE YOUR BET';
+    const clock = this.q('[data-clock]');
+    if (clock) clock.textContent = '—';
+    this.$$('[data-chip]').forEach((b) => { b.disabled = false; });
+    const action = this.q('[data-action]');
+    if (action) { action.disabled = false; action.textContent = this.cfg.actionLabel || 'START'; }
+    const track = this.q('[data-track]');
+    if (track) { track.classList.add('is-off'); const b = track.querySelector('i'); if (b) b.style.width = '0%'; }
+  }
+
+  beginRoundLoop() { /* 공유 라운드 게임은 startLive 로 진행 (하위 호환용) */ }
 }
 
 /* ============================================================
@@ -764,25 +1018,38 @@ class TableBase {
 class BaccaratTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
-      auto: true, roundMs: 15000, road: true,
+      live: true, road: true,
       roadLetters: { a: 'P', b: 'B', t: 'T' },
       roadEntry: (r) => (r?.winner ? { w: r.winner === 'player' ? 'a' : r.winner === 'banker' ? 'b' : 't' } : null),
-      pays: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['타이 시 P/B', '반환']],
-      tip: '플레이어는 파란 구역, 뱅커는 빨간 구역, 타이는 초록 구역입니다. 한 라운드에 여러 구역에 동시에 베팅할 수 있습니다.',
+      pays: [
+        ['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'],
+        ['플레이어 페어', '12.00×'], ['뱅커 페어', '12.00×'],
+      ],
+      tip: '페어는 그쪽 첫 두 장이 같은 숫자일 때 11:1(12배)로 지급됩니다. 타이에서 플레이어·뱅커 베팅은 반환됩니다.',
       stage: () => `
         <div class="bac2">
           <div class="bac2__table">
             <div class="bac2__watermark">EVO BACCARAT</div>
             <div class="bac2__side bac2__side--player">
-              <div class="bac2__label">PLAYER</div>
-              <div class="bac2__hand" data-cards="player"></div>
-              <div class="bac2__score" data-score="player"></div>
+              <div class="bac2__row">
+                <span class="bac2__label">PLAYER</span>
+                <span class="bac2__pair" data-pair="player" hidden>PAIR</span>
+              </div>
+              <div class="bac2__slots" data-cards="player" aria-label="플레이어 카드">
+                <span class="bac2__slot"></span><span class="bac2__slot"></span><span class="bac2__slot"></span>
+              </div>
+              <div class="bac2__score" data-score="player">—</div>
             </div>
             <div class="bac2__mid"><span class="bac2__seal">R</span></div>
             <div class="bac2__side bac2__side--banker">
-              <div class="bac2__label">BANKER</div>
-              <div class="bac2__hand" data-cards="banker"></div>
-              <div class="bac2__score" data-score="banker"></div>
+              <div class="bac2__row">
+                <span class="bac2__label">BANKER</span>
+                <span class="bac2__pair" data-pair="banker" hidden>PAIR</span>
+              </div>
+              <div class="bac2__slots" data-cards="banker" aria-label="뱅커 카드">
+                <span class="bac2__slot"></span><span class="bac2__slot"></span><span class="bac2__slot"></span>
+              </div>
+              <div class="bac2__score" data-score="banker">—</div>
             </div>
           </div>
           <div class="bac2__zones">
@@ -790,9 +1057,17 @@ class BaccaratTable extends TableBase {
               <span class="bz__name">플레이어<small>PLAYER</small></span>
               <span class="bz__odds">2.00×</span><span class="betspot" data-betspot></span>
             </button>
+            <button type="button" class="bz bz--pair" data-bet-type="player_pair" data-bet-label="플레이어 페어">
+              <span class="bz__name">플레이어 페어<small>PAIR · 11:1</small></span>
+              <span class="betspot" data-betspot></span>
+            </button>
             <button type="button" class="bz bz--tie" data-bet-type="tie" data-bet-label="타이">
               <span class="bz__name">타이<small>TIE</small></span>
               <span class="bz__odds">9.00×</span><span class="betspot" data-betspot></span>
+            </button>
+            <button type="button" class="bz bz--pair" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
+              <span class="bz__name">뱅커 페어<small>PAIR · 11:1</small></span>
+              <span class="betspot" data-betspot></span>
             </button>
             <button type="button" class="bz bz--banker" data-bet-type="banker" data-bet-label="뱅커">
               <span class="bz__name">뱅커<small>BANKER</small></span>
@@ -802,12 +1077,18 @@ class BaccaratTable extends TableBase {
         </div>`,
       clearStage(s) {
         ['player', 'banker'].forEach((k) => {
-          const h = s.q(`[data-cards="${k}"]`);
-          if (h) h.innerHTML = '';
+          const box = s.q(`[data-cards="${k}"]`);
+          if (box) {
+            [...box.querySelectorAll('.c3d')].forEach((c) => c.remove());
+            box.classList.remove('is-dealt');
+          }
           const sc = s.q(`[data-score="${k}"]`);
-          if (sc) { sc.textContent = ''; sc.classList.remove('is-pop'); }
+          if (sc) { sc.textContent = '—'; sc.classList.remove('is-pop', 'is-final'); }
+          const pr = s.q(`[data-pair="${k}"]`);
+          if (pr) { pr.hidden = true; pr.classList.remove('is-on'); }
         });
         s.$$('.bz').forEach((z) => z.classList.remove('is-win', 'is-lose'));
+        s.revealed = { player: [], banker: [] };
       },
       async animate(s, res) {
         const r = res.result || {};
@@ -815,43 +1096,85 @@ class BaccaratTable extends TableBase {
         const b = r.banker_cards || [];
         const pBox = s.q('[data-cards="player"]');
         const bBox = s.q('[data-cards="banker"]');
-        pBox.innerHTML = '';
-        bBox.innerHTML = '';
+        s.revealed = { player: [], banker: [] };
+        s.syncScore('player');
+        s.syncScore('banker');
+
+        const pSlots = [...pBox.querySelectorAll('.bac2__slot')];
+        const bSlots = [...bBox.querySelectorAll('.bac2__slot')];
+
+        // 1) 딜 순서: P1 → B1 → P2 → B2 → P3? → B3?
         const seq = [];
         const maxLen = Math.max(p.length, b.length);
         for (let i = 0; i < maxLen; i += 1) {
-          if (p[i] !== undefined) seq.push({ box: pBox, card: p[i], side: 'player', i });
-          if (b[i] !== undefined) seq.push({ box: bBox, card: b[i], side: 'banker', i });
+          if (p[i] !== undefined) seq.push({ side: 'player', i, card: p[i] });
+          if (b[i] !== undefined) seq.push({ side: 'banker', i, card: b[i] });
         }
-        // 1) 카드 뒷면 배치
+        // 2) 뒷면 배치 (고정 슬롯 → 카드끼리 겹치지 않음)
         for (const it of seq) {
-          it.box.insertAdjacentHTML('beforeend', cardHTML(it.card, s.suitFor(it.side, it.i, it.card), { open: false }));
-          await s.wait(210);
+          const slot = (it.side === 'player' ? pSlots : bSlots)[it.i];
+          if (!slot) continue;
+          slot.innerHTML = cardHTML(it.card, s.suitFor(it.side, it.i, it.card), { open: false, cls: 'is-dealt' });
+          await s.wait(150);
         }
-        // 2) P1 → B1 → P2 → B2 → (3rd) 순차 3D 플립
-        const pCards = [...pBox.children];
-        const bCards = [...bBox.children];
-        for (let i = 0; i < maxLen; i += 1) {
-          if (pCards[i]) { pCards[i].classList.add('c3d--open'); await s.wait(320); }
-          if (bCards[i]) { bCards[i].classList.add('c3d--open'); await s.wait(320); }
+        await s.wait(180);
+
+        // 3) 한 장씩 완전히 공개 → 그때마다 점수 갱신
+        for (const it of seq) {
+          const slot = (it.side === 'player' ? pSlots : bSlots)[it.i];
+          const card = slot?.querySelector('.c3d');
+          if (!card) continue;
+          card.classList.add('c3d--open');
+          await s.wait(540);
+          s.revealed[it.side].push(it.card);
+          s.syncScore(it.side);
+          s.syncPair(it.side);
+          await s.wait(120);
         }
-        const pt = s.q('[data-score="player"]');
-        const bt = s.q('[data-score="banker"]');
-        if (pt) pt.textContent = r.player_total ?? '—';
-        if (bt) bt.textContent = r.banker_total ?? '—';
-        if (pt) pt.classList.add('is-pop');
-        if (bt) bt.classList.add('is-pop');
+        await s.wait(120);
+        s.syncScore('player', true);
+        s.syncScore('banker', true);
+
         s.q(`.bz--${r.winner}`)?.classList.add('is-win');
         s.$$('.bz').forEach((z) => {
           if (!z.classList.contains(`bz--${r.winner}`)) z.classList.add('is-lose');
         });
+        if (r.player_pair) { s.q('[data-bet-type="player_pair"]')?.classList.remove('is-lose'); s.q('[data-bet-type="player_pair"]')?.classList.add('is-win'); }
+        if (r.banker_pair) { s.q('[data-bet-type="banker_pair"]')?.classList.remove('is-lose'); s.q('[data-bet-type="banker_pair"]')?.classList.add('is-win'); }
       },
       resultText(res) {
         const r = res.result || {};
         const w = { player: '플레이어', banker: '뱅커', tie: '타이' }[r.winner] || '—';
-        return `P ${r.player_total} : ${r.banker_total} B · ${w} 승`;
+        const pairs = [r.player_pair ? 'P페어' : '', r.banker_pair ? 'B페어' : ''].filter(Boolean).join(' · ');
+        return `P ${r.player_total} : ${r.banker_total} B · ${w} 승${pairs ? ` · ${pairs}` : ''}`;
       },
     });
+    this.revealed = { player: [], banker: [] };
+    this.scoreEl = {};
+  }
+
+  syncScore(side, final = false) {
+    const el = this.q(`[data-score="${side}"]`);
+    if (!el) return;
+    const cards = this.revealed?.[side] || [];
+    const txt = cards.length ? String(bacTotal(cards)) : '—';
+    if (el.textContent !== txt) {
+      el.textContent = txt;
+      el.classList.remove('is-pop');
+      void el.offsetWidth;
+      el.classList.add('is-pop');
+    }
+    el.classList.toggle('is-final', final);
+  }
+
+  syncPair(side) {
+    const cards = this.revealed?.[side] || [];
+    const badge = this.q(`[data-pair="${side}"]`);
+    if (!badge || cards.length < 2) return;
+    if (cards[0] === cards[1]) {
+      badge.hidden = false;
+      badge.classList.add('is-on');
+    }
   }
 }
 
@@ -861,7 +1184,7 @@ class BaccaratTable extends TableBase {
 class DragonTigerTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
-      auto: true, roundMs: 15000, road: true,
+      live: true, road: true,
       roadLetters: { a: 'D', b: 'T', t: 'E' },
       roadEntry: (r) => (r?.winner ? { w: r.winner === 'dragon' ? 'a' : r.winner === 'tiger' ? 'b' : 't' } : null),
       pays: [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '9.00×']],
@@ -913,11 +1236,11 @@ class DragonTigerTable extends TableBase {
         tBox.innerHTML = '';
         dBox.insertAdjacentHTML('beforeend', cardHTML(r.dragon_card, s.suitFor('dragon', 0, r.dragon_card)));
         tBox.insertAdjacentHTML('beforeend', cardHTML(r.tiger_card, s.suitFor('tiger', 0, r.tiger_card)));
-        await s.wait(420);
+        await s.wait(360);
         const dc = dBox.firstElementChild;
         const tc = tBox.firstElementChild;
-        if (dc) { dc.classList.add('c3d--open'); await s.wait(480); }
-        if (tc) { tc.classList.add('c3d--open'); await s.wait(380); }
+        if (dc) { dc.classList.add('c3d--open'); await s.wait(520); }
+        if (tc) { tc.classList.add('c3d--open'); await s.wait(360); }
         s.q('[data-rank="dragon"]').textContent = rankLabel(r.dragon_card);
         s.q('[data-rank="tiger"]').textContent = rankLabel(r.tiger_card);
         s.q(`.dtz--${r.winner}`)?.classList.add('is-win');
@@ -938,12 +1261,12 @@ class DragonTigerTable extends TableBase {
 class RouletteTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
-      auto: true, roundMs: 18000,
+      live: true,
       pays: [['컬러 · 홀짝 · 하프', '2×'], ['더즌 · 컬럼', '3×'], ['숫자', '36×']],
       tip: '보드의 원하는 구역을 클릭할 때마다 칩이 쌓입니다. 여러 구역에 동시에 베팅할 수 있습니다.',
       stage: () => {
         const nums = Array.from({ length: 36 }, (_, i) => i + 1);
-        const cell = (n) => `<button type="button" class="rl2__num ${rouletteColor(n)}" data-bet-type="number" data-bet-value="${n}" data-bet-label="숫자 ${n}">${n}<span class="betspot" data-betspot></span></button>`;
+        const cell = (n) => `<button type="button" class="rl2__num is-small-zone ${rouletteColor(n)}" data-bet-type="number" data-bet-value="${n}" data-bet-label="숫자 ${n}">${n}<span class="betspot" data-betspot></span></button>`;
         return `
         <div class="rl2">
           <div class="rl2__wheel">
@@ -952,22 +1275,22 @@ class RouletteTable extends TableBase {
           </div>
           <div class="rl2__board">
             <div class="rl2__main">
-              <button type="button" class="rl2__zero" data-bet-type="number" data-bet-value="0" data-bet-label="숫자 0">0<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__zero is-small-zone" data-bet-type="number" data-bet-value="0" data-bet-label="숫자 0">0<span class="betspot" data-betspot></span></button>
               <div class="rl2__nums">${nums.map(cell).join('')}</div>
               <div class="rl2__cols">
-                ${[3, 2, 1].map((c) => `<button type="button" class="rl2__col" data-bet-type="column" data-bet-value="${c}" data-bet-label="${c}열">2:1<span class="betspot" data-betspot></span></button>`).join('')}
+                ${[3, 2, 1].map((c) => `<button type="button" class="rl2__col is-small-zone" data-bet-type="column" data-bet-value="${c}" data-bet-label="${c}열">2:1<span class="betspot" data-betspot></span></button>`).join('')}
               </div>
             </div>
             <div class="rl2__dozens">
-              ${[1, 2, 3].map((d) => `<button type="button" class="rl2__dozen" data-bet-type="dozen" data-bet-value="${d}" data-bet-label="${d}구간">${d === 1 ? '1st' : d === 2 ? '2nd' : '3rd'} 12<span class="betspot" data-betspot></span></button>`).join('')}
+              ${[1, 2, 3].map((d) => `<button type="button" class="rl2__dozen is-small-zone" data-bet-type="dozen" data-bet-value="${d}" data-bet-label="${d}구간">${d === 1 ? '1st' : d === 2 ? '2nd' : '3rd'} 12<span class="betspot" data-betspot></span></button>`).join('')}
             </div>
             <div class="rl2__outside">
-              <button type="button" class="rl2__out" data-bet-type="half" data-bet-value="low" data-bet-label="1–18">1–18<span class="betspot" data-betspot></span></button>
-              <button type="button" class="rl2__out" data-bet-type="parity" data-bet-value="even" data-bet-label="짝">EVEN<span class="betspot" data-betspot></span></button>
-              <button type="button" class="rl2__out is-red" data-bet-type="color" data-bet-value="red" data-bet-label="레드">RED<span class="betspot" data-betspot></span></button>
-              <button type="button" class="rl2__out is-black" data-bet-type="color" data-bet-value="black" data-bet-label="블랙">BLACK<span class="betspot" data-betspot></span></button>
-              <button type="button" class="rl2__out" data-bet-type="parity" data-bet-value="odd" data-bet-label="홀">ODD<span class="betspot" data-betspot></span></button>
-              <button type="button" class="rl2__out" data-bet-type="half" data-bet-value="high" data-bet-label="19–36">19–36<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__out is-small-zone" data-bet-type="half" data-bet-value="low" data-bet-label="1–18">1–18<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__out is-small-zone" data-bet-type="parity" data-bet-value="even" data-bet-label="짝">EVEN<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__out is-small-zone is-red" data-bet-type="color" data-bet-value="red" data-bet-label="레드">RED<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__out is-small-zone is-black" data-bet-type="color" data-bet-value="black" data-bet-label="블랙">BLACK<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__out is-small-zone" data-bet-type="parity" data-bet-value="odd" data-bet-label="홀">ODD<span class="betspot" data-betspot></span></button>
+              <button type="button" class="rl2__out is-small-zone" data-bet-type="half" data-bet-value="high" data-bet-label="19–36">19–36<span class="betspot" data-betspot></span></button>
             </div>
           </div>
         </div>`;
@@ -994,7 +1317,7 @@ class RouletteTable extends TableBase {
           const win = res.result?.bets?.find((b) => b.bet_type === z.dataset.betType && String(b.value || '') === String(z.dataset.betValue || ''));
           if (win) z.classList.add(win.payout > 0 ? 'is-win' : 'is-lose');
         }
-        await s.wait(500);
+        await s.wait(400);
       },
       resultText(res) {
         const r = res.result || {};
@@ -1011,7 +1334,7 @@ class RouletteTable extends TableBase {
 class SicboTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
-      auto: true, roundMs: 18000,
+      live: true,
       pays: [['빅 · 스몰 · 홀짝', '2×'], ['합계', '7~61×'], ['트리플', '31 / 181×'], ['싱글', '2~4×']],
       tip: '주사위 3개의 합으로 결과가 정해집니다. 트리플이 나오면 빅/스몰·홀짝은 지급되지 않습니다.',
       stage: () => `
@@ -1024,26 +1347,26 @@ class SicboTable extends TableBase {
           </div>
           <div class="sb2__board">
             <div class="sb2__row sb2__row--4">
-              <button type="button" class="sbz is-big" data-bet-type="big" data-bet-label="빅">빅<small>11–17 · 2×</small><span class="betspot" data-betspot></span></button>
-              <button type="button" class="sbz is-big" data-bet-type="small" data-bet-label="스몰">스몰<small>4–10 · 2×</small><span class="betspot" data-betspot></span></button>
-              <button type="button" class="sbz" data-bet-type="odd" data-bet-label="홀">홀<small>2×</small><span class="betspot" data-betspot></span></button>
-              <button type="button" class="sbz" data-bet-type="even" data-bet-label="짝">짝<small>2×</small><span class="betspot" data-betspot></span></button>
+              <button type="button" class="sbz is-big is-small-zone" data-bet-type="big" data-bet-label="빅">빅<small>11–17 · 2×</small><span class="betspot" data-betspot></span></button>
+              <button type="button" class="sbz is-big is-small-zone" data-bet-type="small" data-bet-label="스몰">스몰<small>4–10 · 2×</small><span class="betspot" data-betspot></span></button>
+              <button type="button" class="sbz is-small-zone" data-bet-type="odd" data-bet-label="홀">홀<small>2×</small><span class="betspot" data-betspot></span></button>
+              <button type="button" class="sbz is-small-zone" data-bet-type="even" data-bet-label="짝">짝<small>2×</small><span class="betspot" data-betspot></span></button>
             </div>
             <div class="sb2__lbl">합계 TOTAL</div>
             <div class="sb2__row sb2__row--7">
-              ${[4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="sbz" data-bet-type="sum" data-bet-value="${n}" data-bet-label="합계 ${n}">${n}<small>${sumOdds(n)}×</small><span class="betspot" data-betspot></span></button>`).join('')}
+              ${[4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="sum" data-bet-value="${n}" data-bet-label="합계 ${n}">${n}<small>${sumOdds(n)}×</small><span class="betspot" data-betspot></span></button>`).join('')}
             </div>
             <div class="sb2__row sb2__row--7">
-              ${[11, 12, 13, 14, 15, 16, 17].map((n) => `<button type="button" class="sbz" data-bet-type="sum" data-bet-value="${n}" data-bet-label="합계 ${n}">${n}<small>${sumOdds(n)}×</small><span class="betspot" data-betspot></span></button>`).join('')}
+              ${[11, 12, 13, 14, 15, 16, 17].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="sum" data-bet-value="${n}" data-bet-label="합계 ${n}">${n}<small>${sumOdds(n)}×</small><span class="betspot" data-betspot></span></button>`).join('')}
             </div>
             <div class="sb2__lbl">트리플 TRIPLE</div>
             <div class="sb2__row sb2__row--7">
-              <button type="button" class="sbz" data-bet-type="any_triple" data-bet-label="애니 트리플">ANY<small>31×</small><span class="betspot" data-betspot></span></button>
-              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz" data-bet-type="specific_triple" data-bet-value="${n}-${n}-${n}" data-bet-label="${n} 트리플">${n}${n}${n}<small>181×</small><span class="betspot" data-betspot></span></button>`).join('')}
+              <button type="button" class="sbz is-small-zone" data-bet-type="any_triple" data-bet-label="애니 트리플">ANY<small>31×</small><span class="betspot" data-betspot></span></button>
+              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="specific_triple" data-bet-value="${n}-${n}-${n}" data-bet-label="${n} 트리플">${n}${n}${n}<small>181×</small><span class="betspot" data-betspot></span></button>`).join('')}
             </div>
             <div class="sb2__lbl">싱글 SINGLE</div>
             <div class="sb2__row sb2__row--6">
-              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz" data-bet-type="single" data-bet-value="${n}" data-bet-label="싱글 ${n}">${n}<small>2~4×</small><span class="betspot" data-betspot></span></button>`).join('')}
+              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="single" data-bet-value="${n}" data-bet-label="싱글 ${n}">${n}<small>2~4×</small><span class="betspot" data-betspot></span></button>`).join('')}
             </div>
           </div>
         </div>`,
@@ -1066,14 +1389,14 @@ class SicboTable extends TableBase {
         const spin = setInterval(() => {
           els.forEach((d) => { d.querySelector('.die2__face').innerHTML = pipHTML(1 + Math.floor(Math.random() * 6)); });
         }, 90);
-        await s.wait(760);
+        await s.wait(720);
         for (let i = 0; i < 3; i += 1) {
           els[i].querySelector('.die2__face').innerHTML = pipHTML(dice[i]);
           els[i].classList.add('is-locked');
-          await s.wait(240);
+          await s.wait(220);
         }
         clearInterval(spin);
-        await s.wait(200);
+        await s.wait(160);
         els.forEach((d) => { d.classList.remove('is-roll', 'is-locked'); });
         const t = s.q('[data-dice-total]');
         if (t) t.textContent = `합계 ${r.total}${r.triple ? ' · 트리플' : ''}`;
@@ -1096,7 +1419,7 @@ class SicboTable extends TableBase {
 class CrazyTimeTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
-      auto: true, roundMs: 18000,
+      live: true,
       pays: [['1배', '2×'], ['2배', '3×'], ['5배', '6×'], ['10배', '11×'], ['보너스', '15~25×']],
       tip: '휠에는 ×(꽝) 구간이 있습니다. 선택한 구역에 멈춰야 지급됩니다.',
       stage: () => `
@@ -1129,7 +1452,7 @@ class CrazyTimeTable extends TableBase {
           const b = res.result?.bets?.find((x) => x.bet_type === z.dataset.betType);
           if (b) z.classList.add(b.payout > 0 ? 'is-win' : 'is-lose');
         }
-        await s.wait(600);
+        await s.wait(500);
       },
       resultText(res) { return segmentKo(res.result?.segment || 'loss'); },
     });
@@ -1149,7 +1472,10 @@ class BlackjackTable extends TableBase {
       tip: 'HIT 로 카드를 더 받고, STAND 로 딜러와 승부합니다. 21을 넘으면 자동 버스트입니다.',
       stage: () => `
         <div class="bj2">
-          <div class="bj2__arc" aria-hidden="true"><span></span></div>
+          <svg class="bj2__arc" viewBox="0 0 800 460" preserveAspectRatio="none" aria-hidden="true">
+            <path class="bj2__arc-band" d="M -40 20 C 170 470 630 470 840 20" />
+            <path class="bj2__arc-dash" d="M -40 52 C 172 492 628 492 840 52" />
+          </svg>
           <span class="bj2__rule" aria-hidden="true">BLACKJACK PAYS 3:2 · DEALER STANDS ON 17</span>
           <div class="bj2__dealer">
             <span class="bj2__label">DEALER <b data-bj-total="dealer">—</b></span>
@@ -1193,11 +1519,12 @@ class BlackjackTable extends TableBase {
   enterBetting() {
     this.phase = 'betting';
     this.setBjPhase('bet');
-    this.setStatus('READY', '베팅 후 DEAL 을 눌러 주세요');
     const round = this.q('[data-round]');
     if (round) round.textContent = 'MAKE YOUR BET';
     const clock = this.q('[data-clock]');
     if (clock) clock.textContent = '—';
+    const track = this.q('[data-track]');
+    if (track) { track.classList.add('is-off'); const bar = track.querySelector('i'); if (bar) bar.style.width = '0%'; }
   }
 
   setBjPhase(p) {
@@ -1218,6 +1545,24 @@ class BlackjackTable extends TableBase {
   setBjBusy(b) {
     this.bjBusy = b;
     ['[data-bj-hit]', '[data-bj-stand]'].forEach((sel) => { const el = this.q(sel); if (el) el.disabled = b; });
+  }
+
+  playerCards() { return [...(this.q('[data-bj-cards="player"]')?.querySelectorAll('.c3d') || [])]; }
+
+  /** 화면에 공개된 카드만으로 점수 계산 (미공개 카드 점수 노출 금지) */
+  syncBjTotals({ dealerFinal = false } = {}) {
+    const pc = this.playerCards().map((c) => Number(c.dataset.rank));
+    const dc = [...(this.q('[data-bj-cards="dealer"]')?.querySelectorAll('.c3d') || [])]
+      .filter((c) => c.classList.contains('c3d--open'))
+      .map((c) => Number(c.dataset.rank));
+    const pEl = this.q('[data-bj-total="player"]');
+    const dEl = this.q('[data-bj-total="dealer"]');
+    if (pEl) pEl.textContent = pc.length ? String(bjTotal(pc)) : '—';
+    if (dEl) {
+      const hidden = [...(this.q('[data-bj-cards="dealer"]')?.querySelectorAll('.c3d') || [])].some((c) => !c.classList.contains('c3d--open'));
+      dEl.textContent = dc.length ? `${bjTotal(dc)}${hidden ? '+' : ''}` : '—';
+      if (dealerFinal) dEl.textContent = String(bjTotal(dc));
+    }
   }
 
   async restoreBj() {
@@ -1244,16 +1589,20 @@ class BlackjackTable extends TableBase {
     pBox.innerHTML = '';
     const pc = hand.player_cards || [];
     const dc = hand.dealer_cards || [];
-    pc.forEach((c, i) => pBox.insertAdjacentHTML('beforeend', cardHTML(c, this.suitFor('player', i, c), { open: true })));
+    pc.forEach((c, i) => pBox.insertAdjacentHTML('beforeend', cardHTML(c, this.suitFor('player', i, c), { open: true, cls: 'is-dealt' })));
     dc.forEach((c, i) => {
       const hidden = hand.dealer_hidden && i > 0;
-      dBox.insertAdjacentHTML('beforeend', cardHTML(c, this.suitFor('dealer', i, c), { open: !hidden }));
+      dBox.insertAdjacentHTML('beforeend', cardHTML(c, this.suitFor('dealer', i, c), { open: !hidden, cls: 'is-dealt' }));
+      const el = dBox.lastElementChild;
+      if (el) el.dataset.rank = String(c);
     });
     if (hand.dealer_hidden && dc.length === 1) {
-      dBox.insertAdjacentHTML('beforeend', cardHTML(10, 's', { open: false }));
+      dBox.insertAdjacentHTML('beforeend', cardHTML(10, 's', { open: false, cls: 'is-dealt' }));
+      const el = dBox.lastElementChild;
+      if (el) el.dataset.rank = '';
     }
-    this.q('[data-bj-total="player"]').textContent = hand.player_total ?? '—';
-    this.q('[data-bj-total="dealer"]').textContent = hand.dealer_hidden ? `${hand.dealer_total ?? '—'}+` : (hand.dealer_total ?? '—');
+    pBox.querySelectorAll('.c3d').forEach((el, i) => { el.dataset.rank = String(pc[i]); });
+    this.syncBjTotals();
     if (restore) {
       const betzone = this.q('[data-bj-betzone]');
       if (betzone) betzone.hidden = true;
@@ -1295,6 +1644,18 @@ class BlackjackTable extends TableBase {
     }
   }
 
+  async cardInto(box, card, suitIdx, { open = true } = {}) {
+    box.insertAdjacentHTML('beforeend', cardHTML(card, this.suitFor(box.dataset.bjCards, suitIdx, card), { open: false, cls: 'is-dealt' }));
+    const el = box.lastElementChild;
+    if (el) el.dataset.rank = String(card);
+    await this.wait(190);
+    if (open) {
+      el?.classList.add('c3d--open');
+      await this.wait(560);
+    }
+    return el;
+  }
+
   async dealBj(hand, status) {
     const dBox = this.q('[data-bj-cards="dealer"]');
     const pBox = this.q('[data-bj-cards="player"]');
@@ -1302,32 +1663,25 @@ class BlackjackTable extends TableBase {
     pBox.innerHTML = '';
     const dc = hand.dealer_cards || [];
     const pc = hand.player_cards || [];
-    // P1 → 딜러 오픈 → P2 → 딜러 홀카드(뒷면)
-    pBox.insertAdjacentHTML('beforeend', cardHTML(pc[0], this.suitFor('player', 0, pc[0]), { open: false }));
-    await this.wait(240);
-    pBox.lastElementChild?.classList.add('c3d--open');
-    dBox.insertAdjacentHTML('beforeend', cardHTML(dc[0], this.suitFor('dealer', 0, dc[0]), { open: false }));
-    await this.wait(240);
-    dBox.lastElementChild?.classList.add('c3d--open');
-    if (pc[1] !== undefined) {
-      pBox.insertAdjacentHTML('beforeend', cardHTML(pc[1], this.suitFor('player', 1, pc[1]), { open: false }));
-      await this.wait(240);
-      pBox.lastElementChild?.classList.add('c3d--open');
-    }
+    // P1 → 딜러 오픈 → P2 → 딜러 홀카드(뒷면) — 한 장씩 공개하며 점수 갱신
+    await this.cardInto(pBox, pc[0], 0);
+    this.syncBjTotals();
+    await this.cardInto(dBox, dc[0], 0);
+    this.syncBjTotals();
+    if (pc[1] !== undefined) { await this.cardInto(pBox, pc[1], 1); this.syncBjTotals(); }
     if (dc[1] !== undefined) {
-      dBox.insertAdjacentHTML('beforeend', cardHTML(dc[1], this.suitFor('dealer', 1, dc[1]), { open: false }));
+      await this.cardInto(dBox, dc[1], 1, { open: status === 'settled' });
     } else if (status === 'playing') {
-      // 서버는 플레이 중 딜러 홀카드를 내려주지 않는다 → 뒷면 한 장으로 표시
-      dBox.insertAdjacentHTML('beforeend', cardHTML(10, 's', { open: false }));
+      dBox.insertAdjacentHTML('beforeend', cardHTML(10, 's', { open: false, cls: 'is-dealt' }));
+      const el = dBox.lastElementChild;
+      if (el) el.dataset.rank = '';
     }
-    await this.wait(300);
-    this.q('[data-bj-total="player"]').textContent = hand.player_total ?? '—';
-    this.q('[data-bj-total="dealer"]').textContent = status === 'playing'
-      ? `${hand.dealer_total ?? '—'}+` : String(hand.dealer_total ?? '—');
+    await this.wait(260);
+    this.syncBjTotals();
     if (status === 'settled') {
-      // 내추럴: 딜러 카드까지 공개
       dBox.querySelectorAll('.c3d').forEach((c) => c.classList.add('c3d--open'));
       await this.wait(420);
+      this.syncBjTotals({ dealerFinal: true });
     }
   }
 
@@ -1341,14 +1695,17 @@ class BlackjackTable extends TableBase {
       const cards = res.hand.player_cards || [];
       const pBox = this.q('[data-bj-cards="player"]');
       for (let i = before; i < cards.length; i += 1) {
-        pBox.insertAdjacentHTML('beforeend', cardHTML(cards[i], this.suitFor('player', i, cards[i]), { open: false }));
+        pBox.insertAdjacentHTML('beforeend', cardHTML(cards[i], this.suitFor('player', i, cards[i]), { open: false, cls: 'is-dealt' }));
+        const el = pBox.lastElementChild;
+        if (el) el.dataset.rank = String(cards[i]);
         await this.wait(180);
-        pBox.lastElementChild?.classList.add('c3d--open');
-        await this.wait(260);
+        el?.classList.add('c3d--open');
+        await this.wait(560);
+        this.syncBjTotals();
       }
       this.bj = res.hand;
-      this.q('[data-bj-total="player"]').textContent = res.hand.player_total ?? '—';
       if (res.status === 'settled') {
+        await this.wait(180);
         await this.revealDealer(res.hand);
         await this.finishBj(res);
       } else {
@@ -1383,19 +1740,33 @@ class BlackjackTable extends TableBase {
     let rendered = [...dBox.querySelectorAll('.c3d')];
     // 플레이 중에는 실제 홀카드 대신 뒷면 한 장을 그려 두었다 → 실제 카드로 교체 후 공개
     if (rendered.length >= 2 && cards.length >= 2) {
-      rendered[1].outerHTML = cardHTML(cards[1], this.suitFor('dealer', 1, cards[1]), { open: false });
-      rendered = [...dBox.querySelectorAll('.c3d')];
+      const hole = rendered[1];
+      if (!hole.classList.contains('c3d--open')) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = cardHTML(cards[1], this.suitFor('dealer', 1, cards[1]), { open: false });
+        const fresh = tmp.firstElementChild;
+        fresh.dataset.rank = String(cards[1]);
+        fresh.classList.add('is-dealt');
+        hole.replaceWith(fresh);
+        rendered = [...dBox.querySelectorAll('.c3d')];
+        await this.wait(150);
+        fresh.classList.add('c3d--open');
+        await this.wait(560);              // 카드가 완전히 뒤집힌 뒤 점수 갱신
+        this.syncBjTotals();
+        await this.wait(160);
+      }
+    }
+    for (let i = rendered.length; i < cards.length; i += 1) {
+      dBox.insertAdjacentHTML('beforeend', cardHTML(cards[i], this.suitFor('dealer', i, cards[i]), { open: false, cls: 'is-dealt' }));
+      const el = dBox.lastElementChild;
+      if (el) el.dataset.rank = String(cards[i]);
+      await this.wait(320);
+      el?.classList.add('c3d--open');
+      await this.wait(560);                // 공개 완료 → 딜러 점수 즉시 반영
+      this.syncBjTotals();
       await this.wait(140);
     }
-    if (rendered[1]) { rendered[1].classList.add('c3d--open'); await this.wait(520); }
-    for (let i = rendered.length; i < cards.length; i += 1) {
-      dBox.insertAdjacentHTML('beforeend', cardHTML(cards[i], this.suitFor('dealer', i, cards[i]), { open: false }));
-      await this.wait(320);
-      dBox.lastElementChild?.classList.add('c3d--open');
-      await this.wait(240);
-    }
-    this.q('[data-bj-total="dealer"]').textContent = hand.dealer_total ?? '—';
-    this.q('[data-bj-total="player"]').textContent = hand.player_total ?? '—';
+    this.syncBjTotals({ dealerFinal: true });
   }
 
   async finishBj(res) {
@@ -1433,7 +1804,7 @@ class BlackjackTable extends TableBase {
 
   clearResult() {
     const el = this.q('[data-result]');
-    if (el) { el.hidden = true; el.innerHTML = ''; }
+    if (el) { el.hidden = true; el.innerHTML = ''; el.className = 'lv__result'; }
   }
 
   destroy() { super.destroy(); }
@@ -1507,18 +1878,6 @@ class SlotsTable extends TableBase {
       this.phase = 'betting';
       this.enterBetting();
     }
-  }
-
-  enterBetting() {
-    this.phase = 'betting';
-    this.setStatus('READY', '베팅 후 SPIN 을 눌러 주세요');
-    const round = this.q('[data-round]');
-    if (round) round.textContent = 'PLACE YOUR BET';
-    const clock = this.q('[data-clock]');
-    if (clock) clock.textContent = '—';
-    this.$$('[data-chip]').forEach((b) => { b.disabled = false; });
-    const action = this.q('[data-action]');
-    if (action) { action.disabled = false; action.textContent = 'SPIN · 릴 회전'; }
   }
 
   async animateSlots(res) {
@@ -1607,18 +1966,6 @@ class CoinFlipTable extends TableBase {
       },
       action: (s) => s.flipCoin(),
     });
-  }
-
-  enterBetting() {
-    this.phase = 'betting';
-    this.setStatus('READY', '앞면·뒷면에 칩을 올리고 던지세요');
-    const round = this.q('[data-round]');
-    if (round) round.textContent = 'PLACE YOUR BET';
-    const clock = this.q('[data-clock]');
-    if (clock) clock.textContent = '—';
-    this.$$('[data-chip]').forEach((b) => { b.disabled = false; });
-    const action = this.q('[data-action]');
-    if (action) { action.disabled = false; action.textContent = 'COIN FLIP · 던지기'; }
   }
 
   async flipCoin() {

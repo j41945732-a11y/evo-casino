@@ -88,9 +88,11 @@ export const api = {
     method: 'POST', body: { game_slug: slug, bet, choice, idempotency_key: key },
   }),
   /* 다중·누적 베팅: 한 라운드에 1번의 서버 결과로 전 구역 정산 */
-  playBets: ({ slug, bets, key }) => request('play', {
-    method: 'POST', body: { game_slug: slug, bets, idempotency_key: key },
+  playBets: ({ slug, bets, key, live = false }) => request('play', {
+    method: 'POST', body: { game_slug: slug, bets, idempotency_key: key, round: live === true },
   }),
+  /* 서버 공유 라이브 라운드 (모든 접속자가 같은 라운드·같은 결과) */
+  live: (slug, history = 60) => request('live', { query: { game: slug, history } }),
   /* 블랙잭 수동 HIT / STAND */
   bjStart: (bet, key) => request('blackjack/start', { method: 'POST', body: { bet, idempotency_key: key } }),
   bjHit: (handId) => request('blackjack/hit', { method: 'POST', body: { hand_id: handId } }),
