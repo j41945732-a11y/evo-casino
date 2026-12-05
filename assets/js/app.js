@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612071';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612072';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips,
-} from './ui.js?v=202612071';
-import { gameArt, heroArt, authArt } from './art.js?v=202612071';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612071';
+} from './ui.js?v=202612072';
+import { gameArt, heroArt, authArt } from './art.js?v=202612072';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612072';
 import {
   ROOM_CATEGORIES, roomsFor, roomById, roomHref, roomCrowd, categoryOf, parseGameHash,
-} from './rooms.js?v=202612071';
-import { sound } from './sound.js?v=202612071';
+} from './rooms.js?v=202612072';
+import { sound } from './sound.js?v=202612072';
 
 const app = document.getElementById('app');
 

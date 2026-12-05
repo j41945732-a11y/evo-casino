@@ -221,3 +221,16 @@
   .hdr--game .hdr__game b{max-width:78px}
   .hdr--game .brand__txt{display:none}
 }
+
+/* v5.1 · 모바일 상단 스튜디오 스트립 압축 (Evolution처럼 한 줄) */
+@media(max-width:560px){
+  .lvstudio{min-height:0; padding:6px 10px; gap:8px; flex-wrap:nowrap; row-gap:0}
+  .lvstudio__dealer,.lvstudio__eyebrow{display:none}
+  .lvstudio__copy{flex:1 1 auto; flex-direction:row; align-items:center; gap:6px; min-width:0}
+  .lvstudio__name{font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .lvstudio__players{margin-top:0; font-size:9px; white-space:nowrap}
+  .lvstudio__trend{flex:0 0 88px; min-width:0; max-width:none; margin-left:auto; gap:3px}
+  .trend__hd{font-size:7px; letter-spacing:.06em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .trend__lg{display:none}
+  .trend__bar{height:4px}
+}
