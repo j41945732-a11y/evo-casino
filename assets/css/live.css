@@ -1471,3 +1471,6 @@ body > .ct2__bonus[hidden]{display:none}
   .lv--blackjack .lv__scene { min-height: clamp(232px, 32vh, 340px); }
   .lv--blackjack .lj2, .lv--blackjack .bj2 { min-height: 220px; padding-top: 4px; }
 }
+
+/* 칩 스택 뒤쪽 칩의 액면 글자는 감춘다(중앙 스택 글자 겹침 방지) */
+.lvctl__stack .cchip--sh1 b, .lvctl__stack .cchip--sh2 b, .bct__stack .cchip--sh1 b, .bct__stack .cchip--sh2 b { opacity: 0; }
