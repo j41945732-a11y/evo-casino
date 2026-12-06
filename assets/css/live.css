@@ -1464,3 +1464,10 @@ body > .ct2__bonus[hidden]{display:none}
   .bline b { font-size: 15px; }
   .bline--tb b, .bline--tb em { font-size: 13px; }
 }
+
+/* 모바일 — 컨트롤 바 라벨은 자리만 차지하므로 숨기고, 블랙잭 무대를 줄여 한 화면에 맞춘다 */
+@media (max-width: 640px) {
+  .lvctl .clabel { display: none; }
+  .lv--blackjack .lv__scene { min-height: clamp(232px, 32vh, 340px); }
+  .lv--blackjack .lj2, .lv--blackjack .bj2 { min-height: 220px; padding-top: 4px; }
+}
