@@ -883,39 +883,41 @@ body.is-evo-table .page { padding: 0; }
 @media (min-width: 1000px) {
   .bct {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 520px;
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) 470px;
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       "stage bets"
-      "board bets"
       "board ctrl"
       "foot  foot";
-    gap: 12px;
-    padding: 14px 16px;
-    --stage-h: auto;
-    --road-h: 210px;
+    align-content: center;
+    gap: 14px 18px;
+    padding: 18px 22px;
+    max-width: 1360px;
+    margin: 0 auto;
+    --stage-h: 350px;
+    --road-h: 206px;
     --rdw: 18px; --cdw: 17px; --cdh: 18px;
-    --quad-h: 52px; --tri-h: 50px;
-    --ctrl-h: 74px; --foot-h: 58px;
+    --quad-h: 54px; --tri-h: 52px;
+    --ctrl-h: 74px; --foot-h: 60px;
   }
-  .bct__stage { grid-area: stage; height: min(40vh, 400px); border-radius: 10px; }
+  .bct__stage { grid-area: stage; border-radius: 12px; }
   .bct__board { grid-area: board; padding: 0; }
-  .bct__bets { grid-area: bets; padding: 0; }
-  .bct__ctrl { grid-area: ctrl; border-radius: 10px; padding: 0 16px; }
-  .bct__foot { grid-area: foot; border-radius: 10px; padding: 0 16px; }
+  .bct__bets { grid-area: bets; padding: 0; height: 350px; }
+  .bct__ctrl { grid-area: ctrl; border-radius: 10px; padding: 0 16px; align-self: start; }
+  .bct__foot { grid-area: foot; border-radius: 10px; padding: 0 18px; }
   .bct__pager {
-    display: flex; align-items: center; gap: 6px; height: 22px; padding: 3px 2px 0;
+    display: flex; align-items: center; gap: 6px; height: 24px; padding: 4px 2px 0;
   }
   .bct__ptab {
     border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .06);
-    color: rgba(255, 255, 255, .7); font-family: inherit; font-size: 10px; font-weight: 700;
-    padding: 3px 9px; border-radius: 99px; cursor: pointer;
+    color: rgba(255, 255, 255, .7); font-family: inherit; font-size: 11px; font-weight: 700;
+    padding: 3px 10px; border-radius: 99px; cursor: pointer;
   }
   .bct__ptab.is-on { background: rgba(246, 227, 163, .18); color: #F6E3A3; border-color: rgba(246, 227, 163, .5); }
-  .bct__pghint { margin-left: auto; font-size: 10px; color: rgba(255, 255, 255, .4); }
+  .bct__pghint { margin-left: auto; font-size: 11px; color: rgba(255, 255, 255, .4); }
   .bct__statbar { padding: 0; }
   .bst__fee { height: 30px; min-width: 46px; font-size: 14px; }
-  .bst__pred { height: 30px; }
+  .bst__pred { height: 30px; min-width: 84px; }
   .bct__zlabel { font-size: 26px; }
   .bct__pct { width: 50px; height: 50px; }
   .bct__pct b { font-size: 14px; }
@@ -924,25 +926,32 @@ body.is-evo-table .page { padding: 0; }
   .clabel { font-size: 13px; }
   .cbtn { width: 50px; height: 50px; }
   .cbtn svg { width: 22px; height: 22px; }
-  .bct__stack { width: 66px; height: 60px; }
-  .bct__stack .cchip { --cs: 56px; }
-  .bct__stack .cchip--sh1, .bct__stack .cchip--sh2 { --cs: 46px; }
+  .bct__stack { width: 56px; height: 54px; }
+  .bct__stack .cchip { --cs: 50px; }
+  .bct__stack .cchip--sh1, .bct__stack .cchip--sh2 { --cs: 36px; }
   .bct__foot-l em, .bct__foot-l b { font-size: 14px; }
   .bct__foottb b, .bct__foottb em { font-size: 13px; }
   .bct__foottb b { max-width: 260px; }
-  .bct__feed { max-width: 46%; bottom: calc(30% + 52px); }
+  .bct__footno { font-size: 12px; }
+  .bct__feed { max-width: 52%; bottom: calc(34% + 14px); }
   .bct__feed-hd { font-size: 15px; }
   .bct__feed-row { font-size: 13px; }
-  .bct__ring { width: 68px; height: 68px; }
-  .bct__ring b { font-size: 36px; }
-  .bct__fold { width: 42px; height: 42px; right: 36px; }
+  .bct__ring { width: 66px; height: 66px; right: 14px; top: 14px; }
+  .bct__ring b { font-size: 34px; }
+  .bct__fold { width: 42px; height: 42px; right: 38px; top: 9px; }
   .bct__recentcol { flex-basis: 30px; width: 30px; }
   .bct__rc { font-size: 13px; }
   .bct__topbar { font-size: 11px; }
   .bct__topbar b, .bct__topbar [data-clock] { display: inline; }
-  .bct__result { top: 48px; }
+  .bct__result { top: 54px; }
   .bct__result-main > b { font-size: 15px; }
   .bct__result-amt b { font-size: 19px; }
+  .bct__zone--t { margin-top: 16px; }
   .bct__zone--t .bct__pct { top: 18px; width: 48px; height: 48px; }
   .bct__zone--t .bct__zinfo { top: 74px; }
+  .bct__trophy { left: -6px; top: -18px; width: 42px; height: 38px; }
+  .bct__trophy svg { width: 32px; height: 32px; }
+  .bct__felt-word { font-size: 11px; }
+  .bct__score { font-size: 24px; }
+  .lv--baccarat { --cw: 34px; }
 }
