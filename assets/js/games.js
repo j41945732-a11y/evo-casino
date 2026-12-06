@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612220';
+import { api } from './api.js?v=202612230';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612220';
+} from './ui.js?v=202612230';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612220';
-import { sound } from './sound.js?v=202612220';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612220';
+} from './art.js?v=202612230';
+import { sound } from './sound.js?v=202612230';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612230';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -680,7 +680,7 @@ class TableBase {
     const room = this.room;
     const accent = this.roomAccent ? ` style="--rr:${esc(this.roomAccent)}"` : '';
     return `
-      <div class="lv lv--${esc(this.slug)}"${accent}>
+      <div class="lv lv--${esc(this.slug)}${cfg.hideSide ? ' lv--noside' : ''}"${accent}>
         <div class="gp__hd">
           <a class="gp__back" href="#/lobby" aria-label="로비로">${icons.arrowLeft}</a>
           <div class="gp__title">
@@ -719,7 +719,7 @@ class TableBase {
             <div class="lv__result" data-result hidden></div>
           </section>
 
-          <aside class="lv__side">
+          ${cfg.hideSide ? '' : `<aside class="lv__side">
             ${cfg.road ? `
             <div class="lvcard lvcard--road">
               <div class="lvcard__hd"><span>그림장</span><b data-road-meta>AUTO</b></div>
@@ -746,7 +746,7 @@ class TableBase {
                 <p class="lv__tip">${esc(cfg.tip || '모든 결과·지급·잔액은 서버에서 계산됩니다.')}</p>
               </div>
             </div>
-          </aside>
+          </aside>`}
         </div>
 
         ${this.controlHTML()}
@@ -3656,6 +3656,9 @@ class BlackjackTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
       auto: false, actionLabel: 'DEAL · 베팅 시작',
+      /* 블랙잭은 무대·카드 영역을 넓히기 위해 오른쪽 '최근 결과 · 베팅 안내' 패널을 쓰지 않는다.
+         (기록·배당은 ≡ 테이블 메뉴 → 배팅기록 / 게임 방식에서 그대로 볼 수 있다) */
+      hideSide: true,
       pays: [
         ['블랙잭', '3:2'], ['승리', '1:1'], ['푸시', '반환'], ['인슈어런스', '2:1'],
         ['퍼펙트 페어 · 믹스드', '6:1'], ['퍼펙트 페어 · 컬러', '12:1'], ['퍼펙트 페어 · 퍼펙트', '25:1'],
@@ -3765,6 +3768,8 @@ class BlackjackTable extends TableBase {
         s.q('[data-bj-cards="player"]').innerHTML = '';
         s.q('[data-bj-total="dealer"]').textContent = '—';
         s.q('[data-bj-total="player"]').textContent = '—';
+        s.q('.bj3__pill--dealer')?.classList.add('is-off');
+        s.q('.bj3__pill--player')?.classList.add('is-off');
         s.q('[data-bj-banner]').textContent = 'PLACE YOUR BET';
         const other = s.q('[data-bj-other]');
         if (other) { other.hidden = true; other.innerHTML = ''; }
@@ -3815,15 +3820,22 @@ class BlackjackTable extends TableBase {
       if (round) round.textContent = 'INSURANCE?';
     }
     if (action) {
-      /* 베팅·정산 때만 DEAL 버튼을 보여 준다(플레이 중에는 결정 버튼이 그 자리를 쓴다) */
-      action.hidden = p === 'insurance' || p === 'playing';
-      action.classList.toggle('is-dim', p === 'dealing' || p === 'closed');
+      /* DEAL 자리는 항상 같은 높이로 둔다(베팅→플레이 때 하단 UI가 위아래로 튀지 않게).
+         플레이 중에는 누를 수 없는 진행 상태 줄로 바뀐다. */
+      const status = p === 'insurance' || p === 'playing' || p === 'dealing';
+      action.hidden = false;
+      action.classList.toggle('is-status', status);
+      action.classList.toggle('is-dim', p === 'closed');
       action.disabled = !(p === 'bet' || p === 'settled');
       action.textContent = p === 'bet' ? 'DEAL · 베팅 시작'
         : p === 'settled' ? '다음 핸드 →'
-          : p === 'insurance' ? '인슈어런스 선택'
-            : p === 'playing' ? '결과 대기' : '분배 중…';
+          : p === 'insurance' ? 'INSURANCE · 선택 대기'
+            : p === 'playing' ? 'IN PLAY · HIT / STAND' : 'DEALING…';
     }
+    const undoBtn = this.q('[data-undo]');
+    if (undoBtn) undoBtn.disabled = p !== 'bet';
+    const dblBtn = this.q('[data-double]');
+    if (dblBtn) dblBtn.disabled = p !== 'bet';
     this.paintChipMenu();
     this.$$('[data-bet-type]').forEach((z) => z.classList.toggle('is-locked', p !== 'bet'));
     this.paintDecisions();
@@ -3844,10 +3856,12 @@ class BlackjackTable extends TableBase {
     const cards = hand.hands ? (hand.hands[active]?.cards || []) : (hand.player_cards || []);
     const two = cards.length === 2;
     const pair = two && Math.min(Number(cards[0]), 10) === Math.min(Number(cards[1]), 10);
-    const canSplit = pair && !hand.hands;
-    const bet = Number(hand.hands ? (hand.hands[active]?.bet ?? hand.bet) : (hand.bet ?? hand.main_bet)) || 0;
-    /* 더블 다운 — 첫 두 장에서만, 스플릿한 손패는 불가(에볼루션 규칙) + 같은 금액을 더 걸 잔액이 있을 때만 */
-    const canDouble = two && !hand.hands && this.ctx.balance() >= bet;
+    const bet = Number(hand.hands ? (hand.hands[active]?.bet ?? hand.bet) : (hand.main_bet ?? hand.bet)) || 0;
+    /* 잔고는 라운드가 끝날 때만 정산되므로 더블·스플릿은 '잔고 - 이번 핸드 기베팅'으로 판단한다 */
+    const avail = this.ctx.balance() - (Number(hand.bet) || 0);
+    const canSplit = pair && !hand.hands && avail >= bet;
+    /* 더블 다운 — 첫 두 장에서만, 스플릿한 손패는 불가(에볼루션 규칙) + 같은 금액을 더 걸 가용 잔고가 있을 때만 */
+    const canDouble = two && !hand.hands && avail >= bet;
     if (dbl) dbl.disabled = !canDouble || this.bjBusy;
     if (spl) spl.disabled = !canSplit || this.bjBusy;
   }
@@ -3896,6 +3910,13 @@ class BlackjackTable extends TableBase {
     }
   }
 
+  /* 베팅~플레이 중에는 잔고를 바꾸지 않는다. 결과가 공개된 뒤(finishBj)에 한 번만 반영한다. */
+  applyBalance(res) {
+    if (!res) return;
+    if (res.status === 'settled') { this.pendingBalance = res.balance; return; }
+    if (typeof res.balance === 'number') this.syncBalance(res.balance);
+  }
+
   /** 화면에 공개된 카드만으로 점수 계산 (미공개 카드 점수 노출 금지) */
   syncBjTotals({ dealerFinal = false } = {}) {
     const pc = this.playerCards().map((c) => Number(c.dataset.rank));
@@ -3926,6 +3947,7 @@ class BlackjackTable extends TableBase {
         this.setBjBusy(true);
         this.q('[data-bj-banner]').textContent = 'INSURANCE?';
         this.showInsurance({ amount: res.hand.insurance_amount || Number(res.hand.main_bet || 0) / 2 });
+        this.seedCommittedBet(res.hand);
         return;
       }
       if (res.hand && res.hand.status === 'playing') {
@@ -3936,9 +3958,18 @@ class BlackjackTable extends TableBase {
         this.q('[data-bj-banner]').textContent = 'MAKE YOUR DECISION';
         const round = this.q('[data-round]');
         if (round) round.textContent = 'IN PLAY';
-        this.paintSpot(this.q('[data-bj-betzone]'), Number(res.hand.bet));
+        this.seedCommittedBet(res.hand);
       }
     } catch { /* 핸드 없음 */ }
+  }
+
+  /* 새로고침으로 진행 중인 핸드를 복원했을 때도 하단 '총 베팅금'이 실제 건 금액을 보여 준다 */
+  seedCommittedBet(hand) {
+    const main = Number(hand?.bet) || Number(hand?.main_bet) || 0;
+    if (main <= 0) return;
+    this.bets.set('bet|', { type: 'bet', value: '', label: '블랙잭 베팅', amount: main });
+    this.paintSpot(this.q('[data-bj-betzone]'), main);
+    this.renderTotal();
   }
 
   suitOf(suits, i, side, card = 0) {
@@ -3983,8 +4014,11 @@ class BlackjackTable extends TableBase {
     if (hands.length < 2) { host.hidden = true; host.innerHTML = ''; return; }
     const active = Number(hand.active_hand ?? 0);
     const settled = hand.status === 'settled';
+    /* 플레이 중에는 지금 치는 손패를 큰 화면에 이미 보여 주므로, 다른 손패만 작게 표시한다 */
+    const list = settled ? hands.map((h, i) => [h, i]) : hands.map((h, i) => [h, i]).filter(([, i]) => i !== active);
+    if (!list.length) { host.hidden = true; host.innerHTML = ''; return; }
     host.hidden = false;
-    host.innerHTML = hands.map((h, i) => {
+    host.innerHTML = list.map(([h, i]) => {
       const isOn = !settled && i === active;
       const total = Number.isFinite(Number(h.total)) ? Number(h.total) : bjTotal(h.cards || []);
       const tag = settled
@@ -3996,6 +4030,15 @@ class BlackjackTable extends TableBase {
         <span class="bj3__oh-total">${total}</span>
       </div>`;
     }).join('');
+  }
+
+  undo() {
+    if (this.phase !== 'betting') {
+      toast('게임이 시작된 뒤에는 실행 취소할 수 없습니다.', { type: 'info', timeout: 1800 });
+      return;
+    }
+    super.undo();
+    this.renderTotal();
   }
 
   /* 스플릿으로 활성 손패가 바뀌었을 때 — 큰 카드 영역을 새 손패로 다시 그린다 */
@@ -4054,6 +4097,8 @@ class BlackjackTable extends TableBase {
     if (total > this.max) { toast(`최대 베팅 ${fmt(this.max)} 칩을 넘을 수 없습니다.`, { type: 'err' }); return; }
     if (total > this.ctx.balance()) { toast('보유 칩이 부족합니다.', { type: 'err' }); return; }
     this.captureBets();
+    /* 이번 라운드의 '기본 베팅' — 더블/스플릿으로 늘어난 금액은 재베팅에서 제외한다 */
+    this.roundBaseBets = (this.lastBets || []).map((b) => ({ ...b }));
     this.phase = 'closed';
     this.setBjPhase('dealing');
     this.clearResult();
@@ -4063,7 +4108,7 @@ class BlackjackTable extends TableBase {
     try {
       const res = await api.bjStart(main, key, side);
       this.pending = null;
-      this.syncBalance(res.balance);
+      this.applyBalance(res);
       this.bj = res.hand;
       await this.dealBj(res.hand, res.status === 'settled' ? 'settled' : 'playing');
       this.showSideResult(res.hand?.side_result);
@@ -4157,7 +4202,7 @@ class BlackjackTable extends TableBase {
     try {
       const before = (this.bj.player_cards || []).length;
       const res = await api.bjHit(this.bj.id);
-      this.syncBalance(res.balance);
+      this.applyBalance(res);
       const cards = res.hand.player_cards || [];
       const suits = res.hand.player_suits || [];
       await this.dealMoreCards(cards, suits, before);
@@ -4197,7 +4242,7 @@ class BlackjackTable extends TableBase {
     this.setBjBusy(true);
     try {
       const res = await api.bjStand(this.bj.id);
-      this.syncBalance(res.balance);
+      this.applyBalance(res);
       this.bj = res.hand;
       if (res.status === 'settled') {
         this.dealerTurn();
@@ -4226,9 +4271,10 @@ class BlackjackTable extends TableBase {
       toast('더블 다운은 첫 두 장에서만 가능합니다.', { type: 'info', timeout: 1800 });
       return;
     }
-    const bet = Number(this.bj.hands ? (this.bj.hands[active]?.bet ?? this.bj.bet) : (this.bj.bet ?? this.bj.main_bet)) || 0;
-    if (this.ctx.balance() < bet) {
-      toast(`더블 다운에는 베팅액 ${fmt(bet)} 만큼의 잔액이 더 필요합니다. 보유 ${fmt(this.ctx.balance())}`, { type: 'err', timeout: 2400 });
+    const bet = Number(this.bj.hands ? (this.bj.hands[active]?.bet ?? this.bj.bet) : (this.bj.main_bet ?? this.bj.bet)) || 0;
+    const avail = this.ctx.balance() - (Number(this.bj.bet) || 0);
+    if (avail < bet) {
+      toast(`더블 다운에는 베팅액 ${fmt(bet)} 만큼의 가용 잔액이 더 필요합니다. 가용 ${fmt(Math.max(0, avail))}`, { type: 'err', timeout: 2400 });
       return;
     }
     this.setBjBusy(true);
@@ -4238,7 +4284,7 @@ class BlackjackTable extends TableBase {
     if (banner) banner.textContent = 'DOUBLE DOWN…';
     try {
       const res = await api.bjDouble(this.bj.id);
-      this.syncBalance(res.balance);
+      this.applyBalance(res);
       const before = this.q('[data-bj-cards="player"]')?.querySelectorAll('.c3d').length || 0;
       this.bj = res.hand;
       /* 추가 베팅 반영 + 한 장 공개 */
@@ -4277,9 +4323,12 @@ class BlackjackTable extends TableBase {
     this.setBjBusy(true);
     try {
       const res = await api.bjSplit(this.bj.id);
-      this.syncBalance(res.balance);
+      this.applyBalance(res);
       this.bj = res.hand;
       await this.wait(240);
+      const sb = (Number(res.hand?.main_bet || 0) * 2) || Number(res.hand?.bet || 0) || 0;
+      const se = this.bets.get('bet|');
+      if (se && sb > 0) { se.amount = sb; this.paintSpot(this.q('[data-bj-betzone]'), sb); this.renderTotal(); }
       if (res.status === 'settled') {
         this.renderActiveFromHand(res.hand);
         this.dealerTurn();
@@ -4308,7 +4357,7 @@ class BlackjackTable extends TableBase {
     panel.hidden = false;
     const yes = this.q('[data-bj-ins-yes]');
     const no = this.q('[data-bj-ins-no]');
-    if (yes) yes.disabled = this.ctx.balance() < v;
+    if (yes) yes.disabled = this.ctx.balance() - (Number(this.bj?.bet) || 0) < v;
     if (no) no.disabled = false;
   }
 
@@ -4319,7 +4368,7 @@ class BlackjackTable extends TableBase {
     this.q('[data-bj-ins-no]')?.setAttribute('disabled', '');
     try {
       const res = await api.bjInsurance(this.bj.id, accept);
-      this.syncBalance(res.balance);
+      this.applyBalance(res);
       this.bj = res.hand;
       this.q('[data-bj-ins]')?.setAttribute('hidden', '');
       if (res.status === 'settled') {
@@ -4332,6 +4381,8 @@ class BlackjackTable extends TableBase {
         this.setBjPhase('playing');
         this.setBjBusy(false);
         this.q('[data-bj-banner]').textContent = 'MAKE YOUR DECISION';
+        const rl = this.q('[data-round]');
+        if (rl) rl.textContent = 'IN PLAY';
         toast(accept ? '인슈어런스 — 딜러 블랙잭이 아닙니다. 보험금은 잃고 게임을 계속합니다.' : '인슈어런스를 받지 않았습니다.', { type: 'info', timeout: 2600 });
       }
     } catch (err) {
@@ -4395,14 +4446,22 @@ class BlackjackTable extends TableBase {
     this.phase = 'settled';
     this.bj = res.hand;
     /* 이전 베팅 — 본 베팅과 사이드 베팅을 구역 그대로 복원한다 */
-    const main = Number(res.hand?.main_bet) || Number(res.bet) || 0;
-    const sideMap = res.hand?.side_bets || {};
-    this.lastBets = [];
-    if (main > 0) this.lastBets.push({ type: 'bet', value: '', label: '블랙잭 베팅', amount: main });
-    for (const [k, v] of Object.entries(sideMap)) {
-      if (Number(v) > 0) this.lastBets.push({ type: k, value: '', label: k === 'perfect_pair' ? '퍼펙트 페어' : '21+3', amount: Number(v) });
+    if (this.roundBaseBets?.length) {
+      /* 이번 라운드에 실제로 건 기본 베팅(더블·스플릿 제외)을 그대로 재베팅 재료로 쓴다 */
+      this.lastBets = this.roundBaseBets.map((b) => ({ ...b }));
+    } else {
+      const main = Number(res.hand?.main_bet) || Number(res.bet) || 0;
+      const sideMap = res.hand?.side_bets || {};
+      this.lastBets = [];
+      if (main > 0) this.lastBets.push({ type: 'bet', value: '', label: '블랙잭 베팅', amount: main });
+      for (const [k, v] of Object.entries(sideMap)) {
+        if (Number(v) > 0) this.lastBets.push({ type: k, value: '', label: k === 'perfect_pair' ? '퍼펙트 페어' : '21+3', amount: Number(v) });
+      }
+      if (!this.lastBets.length && res.bet) this.lastBets.push({ type: 'bet', value: '', label: '블랙잭 베팅', amount: Number(res.bet) });
     }
-    if (!this.lastBets.length && res.bet) this.lastBets.push({ type: 'bet', value: '', label: '블랙잭 베팅', amount: Number(res.bet) });
+    this.roundBaseBets = null;
+    /* 결과 공개(딜러 카드·정산)가 끝난 지금 잔고를 한 번 반영한다 */
+    this.flushBalance();
     this.setBjPhase('settled');
     /* 총 베팅·칩 표시를 정산 즉시 비운다(다음 핸드 준비) */
     this.clearBets(false);
@@ -4428,8 +4487,7 @@ class BlackjackTable extends TableBase {
         el.className = `lv__result ${net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose'}`;
         el.innerHTML = `<div class="lv__result-main"><b>${net > 0 ? 'WIN' : net === 0 ? 'PUSH' : 'NO WIN'}</b>
             <span>${esc(txt)} · ${res.hand?.player_total} vs ${res.hand?.dealer_total} · 지급 ${fmt(res.payout)}</span>${handRows}</div>
-          <div class="lv__result-amt"><b>${net > 0 ? '+' : net < 0 ? '-' : ''}${fmt(Math.abs(net))}</b><span>보유 ${fmt(res.balance)}</span></div>
-          <div class="lv__result-actions"><button type="button" data-bj-next>다음 핸드 →</button></div>`;
+          <div class="lv__result-amt"><b>${net > 0 ? '+' : net < 0 ? '-' : ''}${fmt(Math.abs(net))}</b><span>보유 ${fmt(res.balance)}</span></div>`;
         el.querySelector('[data-bj-next]')?.addEventListener('click', () => this.resetBjTable());
       }
       this.unlockChips(true);

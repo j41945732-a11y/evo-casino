@@ -1775,3 +1775,129 @@ body > .ct2__bonus[hidden]{display:none}
 @media (max-width: 640px) {
   .lvcbar .bline small { display: none; }
 }
+
+/* ============================================================
+   v13 · 블랙잭 전면 수정
+   - 최근 결과 · 베팅 안내 패널 제거 → 무대·카드 영역 확장
+   - 딜러(위) / 플레이어(아래) 카드·점수 배지가 리본과 겹치지 않게 재배치
+   - 결과는 무대 위 오버레이(자동 다음 라운드는 JS 3.2초)
+   ============================================================ */
+.lv--blackjack.lv--noside .lv__grid{grid-template-columns:minmax(0,1fr)}
+.lv--blackjack .lv__result{
+  position:absolute; left:10px; right:10px; bottom:10px; top:auto; z-index:24;
+  border:1px solid var(--line-gold); border-radius:12px;
+  background:rgba(7,9,13,.965); box-shadow:0 18px 40px -18px #000;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+.lv--blackjack .lv__result[hidden]{display:none}
+.lv--blackjack .bj3{height:clamp(360px,48vh,520px)}
+
+/* 카드와 점수 배지를 한 줄에 — 배지가 카드·리본을 가리지 않는다 */
+.bj3__dealer,.bj3__player{flex-direction:row;align-items:flex-end;gap:7px}
+.bj3__dealer .bj3__pill,.bj3__pill--player{
+  position:static; left:auto; right:auto; top:auto; bottom:auto;
+  align-self:flex-end; margin-bottom:2px;
+}
+.bj3__cards .c3d + .c3d{margin-left:-10px}
+.bj3__cards--player .c3d:nth-child(n+4){margin-left:-16px}
+.bj3__dealer{top:22%}
+.bj3__player{top:54%}
+.bj3__spot--bet{top:84%}
+.bj3__spot--pairs,.bj3__spot--tri{top:82%}
+
+@media (max-width:920px){
+  /* 한 화면(100dvh) 고정: 상태줄 + 무대(남는 높이 전부) + 하단 도크 */
+  .lv--blackjack{flex:1;display:flex;flex-direction:column;min-height:0;padding-bottom:0}
+  .lv--blackjack .lv__grid{flex:1;display:flex;flex-direction:column;min-height:0;gap:0;align-items:stretch}
+  .lv--blackjack .lv__table{flex:1;min-height:0;width:100%;border-radius:12px}
+  .lv--blackjack .lv__scene{flex:1;min-height:0;padding:0;display:block;overflow:hidden}
+  .lv--blackjack .bj3{position:absolute;inset:0;width:auto;height:auto;min-height:0;border-radius:12px}
+  .lv--blackjack .lv__result{left:6px;right:6px;bottom:6px;padding:8px 10px;gap:6px}
+  .lv--blackjack .lv__result-main > b{font-size:15px}
+  .lv--blackjack .lv__result-main > span{font-size:10px}
+  .lv--blackjack .lv__result-amt b{font-size:15px}
+  .bj3__dealerart{width:15%;min-width:56px;max-width:66px}
+  .bj3__dealer{top:21%}
+  .bj3__player{top:55%}
+  .bj3__cards--dealer .c3d{--cw:52px}
+  .bj3__cards--player .c3d{--cw:64px}
+  .bj3__spot--bet{width:78px;height:78px;top:85%}
+  .bj3__spot--pairs,.bj3__spot--tri{width:64px;height:64px;top:82%}
+  .bj3__decision{bottom:2.5%}
+  .bj3__shoe{top:47%}
+  .bj3__tray{top:49%}
+  .bj3__sideres{top:44%}
+  .bj3__other{top:44%}
+}
+@media (max-width:430px){
+  .bj3__cards--player .c3d{--cw:58px}
+}
+
+/* 데스크톱도 한 화면: 남는 높이를 무대가 모두 차지한다 */
+@media (min-width:921px){
+  .app:has(.lv--blackjack) .site-foot{display:none}
+  .page:has(.lv--blackjack){display:flex;flex-direction:column;min-height:0;padding-top:12px;padding-bottom:10px}
+  .page:has(.lv--blackjack) .gp__hd{margin-bottom:10px}
+  .page:has(.lv--blackjack) .gp__crumb,
+  .page:has(.lv--blackjack) .gp__sub{display:none}
+  .lv--blackjack .bj3__dealerart{width:13%;max-width:118px}
+  .lv--blackjack .bj3__dealer{top:17%}
+  .lv--blackjack .bj3__player{top:52%}
+  .lv--blackjack .bj3__spot--bet{top:86%}
+  .lv--blackjack .bj3__spot--pairs,.lv--blackjack .bj3__spot--tri{top:83%}
+  .lv--blackjack .bj3__cards--dealer .c3d{--cw:56px}
+  .lv--blackjack .bj3__cards--player .c3d{--cw:62px}
+  .page:has(.lv--blackjack) > .wrap{flex:1;display:flex;flex-direction:column;min-height:0}
+  .page:has(.lv--blackjack) [data-game-host]{flex:1;display:flex;flex-direction:column;min-height:0}
+  .lv--blackjack{flex:1;display:flex;flex-direction:column;min-height:0}
+  .lv--blackjack .lv__grid{flex:1;display:flex;flex-direction:column;min-height:0;align-items:stretch}
+  .lv--blackjack .lv__table{flex:1;min-height:0;width:100%}
+  .lv--blackjack .lv__scene{flex:1;min-height:0;padding:0;overflow:hidden}
+  .lv--blackjack .bj3{position:absolute;inset:0;width:auto;height:auto;max-height:none}
+}
+.lvctl__go.is-reserved{visibility:hidden;pointer-events:none}
+.lvctl__go.is-status{
+  background:rgba(255,255,255,.055); color:rgba(255,255,255,.6);
+  border:1px dashed rgba(255,255,255,.16); box-shadow:none; cursor:default;
+  font-size:11px; letter-spacing:.14em; font-weight:800;
+}
+.lvctl__go.is-status:disabled{opacity:1}
+
+/* 인슈어런스·결정 UI는 무대 아래 한 줄로 — 플레이어 카드를 가리지 않는다 */
+.bj3__ins{
+  flex-direction:row; align-items:center; gap:10px;
+  width:min(640px,95%); padding:6px 10px; bottom:2.5%;
+}
+.bj3__ins b{font-size:12px; letter-spacing:.12em; white-space:nowrap}
+.bj3__ins span{font-size:10px; white-space:nowrap}
+.bj3__ins small{display:none}
+.bj3__ins-btns{display:flex; gap:6px; width:auto; margin-left:auto}
+.bj3__ins-yes,.bj3__ins-no{height:38px; padding:0 14px; font-size:11.5px; white-space:nowrap}
+@media (max-width:920px){
+  .bj3__ins{gap:6px; padding:5px 8px}
+  .bj3__ins b{font-size:10.5px}
+  .bj3__ins span{font-size:9px}
+  .bj3__ins-yes,.bj3__ins-no{height:34px; padding:0 9px; font-size:10.5px}
+}
+/* 베팅 시간이 아니면 스팟은 자리만 비운다(플레이·결과 화면 정리) */
+.bj3:not(.is-bet) .bj3__spot{opacity:0;pointer-events:none}
+
+/* 스플릿 손패 패널 — 오른쪽 위 펠트에 작게, 활성 손패는 큰 화면에만 */
+.bj3__other{right:2%; top:27%; gap:4px; transform:none}
+.bj3__oh{padding:2px 6px; gap:4px; border-radius:8px}
+.bj3__oh-lb{font-size:6.5px; letter-spacing:.06em}
+.bj3__oh-lb b{font-size:6px}
+.bj3__oh-cards .c3d{--cw:18px}
+.bj3__oh-cards .c3d + .c3d{margin-left:-7px}
+.bj3__oh-total{font-size:10px; min-width:14px}
+@media (max-width:920px){
+  .bj3__other{top:29%; right:2%}
+  .bj3__oh{padding:2px 5px}
+  .bj3__oh-cards .c3d{--cw:16px}
+}
+
+/* 인슈어런스 바: 한 줄에 다 들어가지 않으면 글 → 버튼 두 줄로 */
+.bj3__ins{flex-wrap:wrap; justify-content:center; row-gap:5px; column-gap:8px}
+.bj3__ins span{white-space:normal; text-align:center; line-height:1.35}
+.bj3__ins-btns{width:100%; margin-left:0; display:grid; grid-template-columns:1fr 1fr; gap:6px}
+.bj3__ins-yes,.bj3__ins-no{width:100%; padding:0 8px}
