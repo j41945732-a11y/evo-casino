@@ -2285,6 +2285,7 @@ class BaccaratTable extends TableBase {
   renderTotal() {
     this.paintRedouble();
     this.paintZoneAmounts();
+    this.paintChipMenu();
     this.paintFoot();
   }
 
