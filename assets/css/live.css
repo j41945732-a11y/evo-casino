@@ -1758,8 +1758,8 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__ins-yes, .bj3__ins-no { height: 38px; font-size: 11.5px; }
   .bj3__sideres { bottom: 18%; }
   .bj3__other { top: 26%; right: 1%; }
-  /* 플레이 중에는 스팟을 비워 결정 버튼 자리를 만든다 */
-  .bj3.is-playing .bj3__spot { opacity: 0; pointer-events: none; }
+  /* 베팅 시간이 아니면 스팟을 비워 결정 버튼·결과 자리를 만든다 */
+  .bj3:not(.is-bet) .bj3__spot { opacity: 0; pointer-events: none; }
 }
 
 @media (max-width: 430px) {
