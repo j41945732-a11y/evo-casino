@@ -988,7 +988,7 @@ class TableBase {
     clearTimeout(this._nomoreTimer);
     el.hidden = false;
     el.classList.remove('is-out');
-    this._nomoreTimer = setTimeout(() => this.hideNoMoreBets(), 2600);
+    this._nomoreTimer = setTimeout(() => this.hideNoMoreBets(), 4200);
   }
 
   hideNoMoreBets() {
