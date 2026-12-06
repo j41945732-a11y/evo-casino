@@ -183,8 +183,8 @@ body.is-evo-table .page { padding: 0; }
 .bct__slots { display: flex; gap: 3px; align-items: flex-end; }
 .bct__slot {
   display: block; width: var(--cw); height: calc(var(--cw) * 1.42);
-  border-radius: 4px; border: 1px dashed rgba(90, 62, 32, .35);
-  background: rgba(255, 255, 255, .16); box-sizing: border-box; position: relative;
+  border-radius: 4px; border: 0;
+  background: transparent; box-sizing: border-box; position: relative;
 }
 .bct__slot.is-filled { border-color: transparent; background: none; }
 .bct__slot--bonus { width: calc(var(--cw) * 1.42); height: var(--cw); }
