@@ -162,14 +162,6 @@ body.is-evo-table .page { padding: 0; }
   content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px;
   background: linear-gradient(180deg, rgba(0, 0, 0, .35), transparent);
 }
-.bct__felt-word {
-  position: absolute; bottom: 7%; font-family: Georgia, "Times New Roman", serif;
-  font-size: 8.5px; font-weight: 700; letter-spacing: .3em;
-  color: rgba(86, 60, 32, .55); text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
-}
-.bct__felt-word--p { left: 6%; }
-.bct__felt-word--b { right: 6%; }
-
 /* 카드 슬롯 */
 .bct__hands {
   position: absolute; left: 4%; right: 4%; bottom: 10.5%;
@@ -192,7 +184,10 @@ body.is-evo-table .page { padding: 0; }
   width: calc(var(--cw) * 1.42 + 2px); height: calc(var(--cw) + 2px);
   margin: 0 5px;
 }
-.bct__hand--p .bct__slot--bonus { order: -1; }
+.bct__hand--p .bct__slot--bonus { order: -1; }   /* 플레이어 3번째 카드 = 바깥(왼쪽) */
+.bct__hand--b .bct__slot--bonus { order: 1; }    /* 뱅커 3번째 카드 = 바깥(오른쪽) */
+/* 뱅커 3번째 카드는 오른쪽에서 뒤집히듯 반대 방향으로 눕힌다 */
+.bct__hand--b .pcard-rot.is-rot { transform: rotate(-90deg); }
 .bct__slot--bonus:not(.is-filled) { border-color: transparent; background: none; }
 .bct__score {
   font-family: var(--font-num, "Barlow Condensed", system-ui, sans-serif);
@@ -247,13 +242,6 @@ body.is-evo-table .page { padding: 0; }
 .bct__shoe-cards i:nth-child(3) { transform: translate(2px, -4px); }
 .bct__shoe.is-dealing .bct__shoe-cards i:nth-child(3) { animation: bctShoePull .34s ease-out; }
 @keyframes bctShoePull { 0% { transform: translate(2px, -4px); opacity: 1 } 100% { transform: translate(-12px, -2px) rotate(-9deg); opacity: 0 } }
-.bct__shoe-meter {
-  position: absolute; left: -4px; top: -13px;
-  font-family: var(--font-num, system-ui); font-size: 9px; font-weight: 800;
-  color: #FFF0C9; padding: 0 4px; border-radius: 99px;
-  background: rgba(8, 6, 14, .55); border: 1px solid rgba(255, 255, 255, .18);
-}
-.bct__shoe-meter.is-low { color: #FFC9BF; border-color: rgba(248, 114, 114, .6); }
 
 /* 카운트다운 링 — 옅은 원 + 노란 아크 + 큰 숫자 */
 .bct__ring {
@@ -468,46 +456,27 @@ body.is-evo-table .page { padding: 0; }
 .bst__fold.is-fold svg { transform: rotate(180deg); }
 .bst__fold:active { transform: scale(.94); }
 
-/* 페이지 점 */
-.bct__dots {
-  position: absolute; left: 7px; bottom: 4px; z-index: 4;
-  display: flex; gap: 3px; pointer-events: none;
-}
-.bct__dots i { width: 4px; height: 4px; border-radius: 50%; background: #C9CFD8; }
-.bct__dots i.is-on { width: 10px; border-radius: 2px; background: #2F6BDE; }
-
-/* 비드플레이트 */
-.bct__roadcard--bead { padding: 4px 4px 4px 5px; }
+/* 비드플레이트 — 흰 바탕 · 정사각 칸 · 고른 격자 (결과는 이번 업데이트에서 그리지 않는다) */
+.bct__roadcard--bead { padding: 0; background: #FFF; }
 .bct__beadscroll {
   flex: 1 1 auto; min-width: 0;
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  overflow: hidden; background: #FFF;
 }
-.bct__beadscroll::-webkit-scrollbar { display: none; }
 .bd {
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(6, 1fr);
-  grid-auto-columns: calc(var(--rdw) + 1px);
-  height: 100%; width: max-content;
+  grid-auto-columns: var(--bdw, 24px);
+  height: 100%; width: 100%;
+  background: #FFF; box-sizing: border-box;
 }
 .bd__c {
-  display: grid; place-items: center; position: relative;
-  box-sizing: border-box;
-  border-right: 1px solid #F0F3F6; border-bottom: 1px solid #F0F3F6;
+  display: block; position: relative; box-sizing: border-box; min-width: 0; min-height: 0;
+  border-right: 1px solid #DCE1E8; border-bottom: 1px solid #DCE1E8;
+  background: #FFF;
 }
-.bd__c::before {
-  content: ""; width: 82%; aspect-ratio: 1; border-radius: 50%;
-  border: 1.6px solid #2F6BDE;
-}
-.bd__c--b::before { border-color: #E5352B; }
-.bd__c--t::before { border-color: #17A34A; }
-.bd__c .rd__dot { position: absolute; }
-.bd__c--p .rd__dot--p { right: 2px; bottom: 2px; }
-.bd__empty { font-size: 8px; color: #98A0AD; }
-.bct__beadcount {
-  position: absolute; right: 8px; top: 4px;
-  font-family: var(--font-num, system-ui); font-size: 8.5px; font-weight: 800; color: #C2333B;
-}
+/* 기록은 데이터(data-win)로 남아 있고, 표시만 꺼 둔다 — 나중에 아래 규칙을 켜면 된다 */
+.bd__c[data-win]::before { content: none; }
 
 /* 통계 바 */
 .bct__statbar {
@@ -554,7 +523,16 @@ body.is-evo-table .page { padding: 0; }
 .bst__pred.is-active { outline: 2px solid rgba(255, 255, 255, .85); outline-offset: 1px; }
 
 /* 페이지 탭 (데스크톱 전용) */
-.bct__pager { display: none; }
+/* 그림장 페이지 전환 — 그림장이나 버튼 위에 겹치지 않도록 보드 아래 한 줄에 둔다 */
+.bct__pager { display: flex; align-items: center; gap: 4px; height: 20px; padding: 2px 1px 0; }
+.bct__ptab {
+  border: 1px solid rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .66); font-family: inherit; font-size: 10px; font-weight: 700;
+  padding: 2px 8px; border-radius: 99px; cursor: pointer; line-height: 1.3;
+}
+.bct__ptab.is-on { background: rgba(246, 227, 163, .18); color: #F6E3A3; border-color: rgba(246, 227, 163, .5); }
+.bct__pghint { margin-left: auto; font-size: 10px; color: rgba(255, 255, 255, .38); }
+@media (max-width: 480px) { .bct__pghint { display: none; } }
 
 /* ============================================================
    3. 메인 베팅 — 플레이어 | 무 8:1 아치 | 뱅커
@@ -968,7 +946,6 @@ body.is-evo-table .page { padding: 0; }
   .bct__zone--t { top: 18px; }
   .bct__zone--t .bct__pct { top: 18px; width: 48px; height: 48px; }
   .bct__zone--t .bct__zinfo { top: 74px; }
-  .bct__felt-word { font-size: 11px; }
   .bct__score { font-size: 24px; }
   .lv--baccarat { --cw: 34px; }
 }

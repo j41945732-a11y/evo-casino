@@ -1474,3 +1474,13 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* 칩 스택 뒤쪽 칩의 액면 글자는 감춘다(중앙 스택 글자 겹침 방지) */
 .lvctl__stack .cchip--sh1 b, .lvctl__stack .cchip--sh2 b, .bct__stack .cchip--sh1 b, .bct__stack .cchip--sh2 b { opacity: 0; }
+
+/* 잔고로 감당할 수 없는 칩 — 어둡게, 실제로도 선택 불가(disabled + pointer-events:none) */
+.chipopt.is-off, .chipopt[disabled] {
+  opacity: .26; filter: grayscale(.9) brightness(.85);
+  pointer-events: none; cursor: not-allowed;
+}
+.chipopt.is-off .cchip, .chipopt[disabled] .cchip { transform: none; box-shadow: none; }
+.chipopt.is-off:hover .cchip, .chipopt[disabled]:hover .cchip { transform: none; }
+/* 칩을 하나도 살 수 없을 때는 스택을 흐리게 */
+.lvctl__stack.is-poor, .bct__stack.is-poor { opacity: .45; }
