@@ -1288,7 +1288,10 @@ class TableBase {
     this.shoe = shoe;
     if (rotated) {
       this.roadUpTo = Math.min(this.roadUpTo ?? this.roundNo - 1, this.roundNo - 1);
-      toast(`새 슈 #${shoe.no} 로 교체했습니다 (${shoe.cut_pct}% 사용 시 교체)`, { type: 'info', timeout: 2200, title: 'SHOE' });
+      const burn = shoe.burn
+        ? ` · 번 카드 ${rankLabel(shoe.burn.rank)}${SUIT[SUITS[Number(shoe.burn.suit)] || 's']}`
+        : '';
+      toast(`새 슈 #${shoe.no} 로 교체했습니다 (${shoe.total}장 · ${shoe.cut_pct}% 사용 시 교체${burn})`, { type: 'info', timeout: 2600, title: 'SHOE' });
       /* 새 슈 = 새 그림장: 이전 슈 기록을 즉시 지운다 */
       this.renderRoad();
       this.renderStats?.();

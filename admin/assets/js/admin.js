@@ -1,10 +1,10 @@
 /* EVO CASINO · 관리자 콘솔 */
 
-import { adminApi, adminSession, AdminApiError } from './admin-api.js?v=202612170';
+import { adminApi, adminSession, AdminApiError } from './admin-api.js?v=202612171';
 import {
   fmt, dt, timeAgo, esc, toast, openModal, confirmModal, statusBadge, icons, emptyState,
   describeResult, outcomeKind, TX_LABEL, randKey,
-} from '../../../assets/js/ui.js?v=202612170';
+} from '../../../assets/js/ui.js?v=202612171';
 
 const app = document.getElementById('app');
 const S = {
@@ -1085,7 +1085,7 @@ async function viewSettings() {
         <div class="panel-bd"><div class="form-grid">
           <div class="field"><label for="s-cut">슈 교체 비율 (%)</label>
             <input class="input num" id="s-cut" inputmode="numeric" min="80" max="90" value="${Number(val('baccarat_cut_pct', 85))}">
-            <span class="hint">6덱 312장 중 이 비율(80~90%)을 사용하면 새 슈로 교체합니다. 현재 ${Number(val('baccarat_cut_pct', 85))}% = ${Math.floor(312 * Number(val('baccarat_cut_pct', 85)) / 100)}장 사용 시.</span>
+            <span class="hint">8덱 416장(새 슈마다 카드 1장 번) 중 이 비율(80~90%)을 사용하면 새 슈로 교체합니다. 현재 ${Number(val('baccarat_cut_pct', 85))}% = ${Math.floor(416 * Number(val('baccarat_cut_pct', 85)) / 100)}장 사용 시.</span>
           </div>
           <div class="save-row"><button class="btn btn--gold" data-save="shoe">저장</button></div>
         </div></div>
