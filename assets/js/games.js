@@ -1145,7 +1145,16 @@ class TableBase {
     if (isNew) {
       this.roundNo = r.no;
       this.roundId += 1;
-      this.settled = null;          // 새 라운드 → 이번 정산 표시는 지난 게임 당첨금으로 넘어간다
+      /* 이번 정산 표시(당첨금)는 잠깐 유지한 뒤 지난 게임 기록으로 넘긴다 */
+      if (this.settled) {
+        const left = Math.max(0, (this.footHoldUntil || 0) - Date.now());
+        clearTimeout(this._footTimer);
+        this._footTimer = setTimeout(() => {
+          if (this.destroyed) return;
+          this.settled = null;
+          this.paintFoot?.();
+        }, left + 80);
+      }
       this.roundEnds = new Date(r.ends_at).getTime() - this.clockSkew;
       this.closesAt = new Date(r.closes_at).getTime() - this.clockSkew;
       /* 마감 직전에 베팅을 잠그고 그 즉시 서버로 제출 */
@@ -1321,6 +1330,7 @@ class TableBase {
         this.pushRecent(res);
         this.phase = 'result';
         this.setStatus(res.net > 0 ? 'WIN' : res.net === 0 ? 'PUSH' : 'NO WIN', '');
+        this.footHoldUntil = Date.now() + 5200;   // 당첨금 표시를 잠시 유지(다음 라운드가 바로 와도 읽을 시간)
         this.paintFoot?.();
         if (this.deferred) { const d = this.deferred; this.deferred = null; this.applyLive(d, false); }
         return;
@@ -2298,7 +2308,8 @@ class BaccaratTable extends TableBase {
   footState() {
     const t = this.totalBet();
     const prev = this.lastSettle;
-    if (this.settled && (this.phase === 'result' || this.phase === 'settled')) {
+    if (this.settled && (this.phase === 'result' || this.phase === 'settled'
+        || Date.now() < (this.footHoldUntil || 0))) {
       return {
         key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
         sub: `지급 ₩${fmt(this.settled.payout)}`,

@@ -759,6 +759,7 @@ body.is-evo-table .page { padding: 0; }
 /* 좁은 화면 — 라벨·금액만 한 줄로 (보조 문구는 숨겨 잘림을 막는다) */
 @media (max-width: 520px) {
   .bct__footmain small { display: none; }
+  .bct__ctrl .clabel { display: none; }
 }
 
 /* ============================================================
