@@ -4260,9 +4260,10 @@ class BlackjackTable extends TableBase {
     if (dbox) dbox.innerHTML = '';
     if (dscore) dscore.hidden = true;
 
-    const cardIn = async (box, card, suit, { open = true } = {}) => {
+    const cardIn = async (box, card, suit, { open = true, after = null } = {}) => {
       box.insertAdjacentHTML('beforeend', cardHTML(card, suit, { open: false, cls: 'is-dealt' }));
       const el = box.lastElementChild;
+      after?.();
       await this.wait(70);
       sound.card();
       if (open) el?.classList.add('c3d--open');
@@ -4298,7 +4299,14 @@ class BlackjackTable extends TableBase {
     /* 4) 딜러 홀카드 — 뒷면 (정산이 끝난 핸드도 홀카드는 여기서 뒷면으로 놓고 공개 연출로 넘긴다) */
     if (dbox && (hand.dealer_hidden || (hand.dealer_cards || []).length > 1)) {
       await this.wait(80);
-      await cardIn(dbox, 10, 's', { open: false });
+      /* 홀카드가 뒷면으로 놓이는 순간부터 업카드 합 + '+' 로 표시 */
+      const sc = this.q('[data-dealer-score]');
+      const plus = () => {
+        if (!sc || !hand.dealer_cards?.length) return;
+        sc.hidden = false;
+        sc.textContent = `${bjTotal([hand.dealer_cards[0]])}+`;
+      };
+      await cardIn(dbox, 10, 's', { open: false, after: plus });
     }
     this.$$('[data-seatbox]').forEach((b) => b.classList.remove('is-dealing'));
   }
