@@ -1518,7 +1518,7 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__rib--l { left: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
 .bj3__rib--r { right: 0; background: linear-gradient(270deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
 .bj3__dealerart {
-  position: absolute; left: 50%; top: -9%; width: 16%; min-width: 96px; max-width: 150px;
+  position: absolute; left: 50%; top: 1%; width: 16%; min-width: 92px; max-width: 132px;
   transform: translateX(-50%); z-index: 1; pointer-events: none;
 }
 .bj3__dealerart .dealer-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .55)); }
@@ -1724,13 +1724,14 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* ---------- 좁은 화면 ---------- */
 @media (max-width: 920px) {
-  .bj3 { height: clamp(360px, 55vh, 460px); border-radius: 12px; }
-  .bj3__dealerart { width: 18%; min-width: 78px; }
-  .bj3__cards--dealer .c3d { --cw: 54px; }
-  .bj3__cards--player .c3d { --cw: 58px; }
+  .bj3 { height: clamp(340px, 48vh, 430px); border-radius: 12px; }
+  .bj3__dealerart { width: 16%; min-width: 64px; max-width: 76px; top: 1%; }
+  .bj3__cards--dealer .c3d { --cw: 50px; }
+  .bj3__cards--player .c3d { --cw: 54px; }
   .bj3__cards .c3d + .c3d { margin-left: -10px; }
-  .bj3__dealer { top: 25%; }
+  .bj3__dealer { top: 24%; }
   .bj3__player { top: 52%; }
+  .bj3__pill--dealer { left: auto; right: calc(100% + 6px); bottom: 4px; }
   .bj3__spot--bet { width: 82px; height: 82px; top: 74%; }
   .bj3__spot--pairs, .bj3__spot--tri { width: 70px; height: 70px; top: 70%; }
   .bj3__spot--pairs { left: 19%; }
