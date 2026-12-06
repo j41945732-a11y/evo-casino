@@ -129,7 +129,7 @@
   left: -6%;
   right: -6%;
   top: 118px;
-  bottom: 34px;
+  bottom: 6px;
   min-height: 200px;
   border-top: 3px solid #D4AF37;
   border-bottom: 11px solid #3F2410;
@@ -151,7 +151,7 @@
 .bjv__ribbon {
   position: absolute;
   left: 50%;
-  top: 30%;
+  top: 34%;
   transform: translateX(-50%);
   font-size: 8.5px;
   font-weight: 800;
@@ -165,7 +165,7 @@
   .bjv__ribbon { font-size: 7.6px; letter-spacing: .08em; }
 }
 /* 좁은 화면에서도 리본이 딜러 카드·자리와 겹치지 않게 */
-.bjv__ribbon { top: 30%; }
+.bjv__ribbon { top: 34%; }
 
 /* 딜러 카드 */
 .bjv__dealerzone {
@@ -206,7 +206,7 @@
   left: 0;
   right: 0;
   top: 118px;
-  bottom: 34px;
+  bottom: 6px;
   z-index: 7;
   pointer-events: none;
 }
@@ -399,6 +399,7 @@
 /* 베팅 중에는 상단 HUD 알약이 상태를 말하므로 패널 배너를 숨긴다(시안과 동일) */
 .bjv[data-phase="bet"] .bjv__banner,
 .bjv[data-phase="dealing"] .bjv__banner { display: none; }
+.bjv[data-phase="bet"] .bjv__panel { padding-top: 34px; }
 .bjv__banner {
   min-height: 26px;
   padding: 4px 14px;
@@ -612,8 +613,8 @@
   --cs: 40px;
   transform: translate(-50%, -50%);
 }
-.bjv__stack .cchip--sh1 { --cs: 34px; transform: translate(calc(-50% - 17px), -50%) scale(.96); opacity: .92; }
-.bjv__stack .cchip--sh2 { --cs: 34px; transform: translate(calc(-50% + 17px), -50%) scale(.96); opacity: .92; }
+.bjv__stack .cchip--sh1 { --cs: 30px; transform: translate(calc(-50% - 24px), -50%); opacity: .95; }
+.bjv__stack .cchip--sh2 { --cs: 30px; transform: translate(calc(-50% + 24px), -50%); opacity: .95; }
 .bjv__stack .cchip:not(.cchip--sh1):not(.cchip--sh2) { z-index: 2; --cs: 44px; }
 .bjv__chipmenu {
   position: absolute;
@@ -720,8 +721,8 @@
 @media (min-width: 900px) {
   .bjv { --cw: 34px; align-items: center; }
   .bjv__stage { width: 100%; max-width: 920px; flex: 0 0 auto; height: 54%; }
-  .bjv__felt { left: -2%; right: -2%; top: 140px; bottom: 30px; }
-  .bjv__seats { top: 140px; bottom: 30px; }
+  .bjv__felt { left: -2%; right: -2%; top: 140px; bottom: 6px; }
+  .bjv__seats { top: 140px; bottom: 6px; }
   .bjv__dealer { width: 190px; height: 128px; top: 10px; }
   .bjv__shoe { right: max(24px, calc(50% - 280px)); top: 118px; }
   .bjv__dcards .c3d { --cw: 52px; }
@@ -741,8 +742,8 @@
 }
 @media (min-width: 900px) and (max-height: 760px) {
   .bjv__stage { height: 52%; }
-  .bjv__felt { top: 106px; bottom: 24px; }
-  .bjv__seats { top: 106px; bottom: 24px; }
+  .bjv__felt { top: 106px; bottom: 6px; }
+  .bjv__seats { top: 106px; bottom: 6px; }
   .bjv__dealer { width: 150px; height: 100px; top: 6px; }
   .bjv__shoe { top: 92px; }
   .bjv__actions { height: 100px; }
