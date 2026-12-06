@@ -281,40 +281,6 @@ body.is-evo-table .page { padding: 0; }
 .bct__live { display: inline-flex; align-items: center; gap: 3px; color: #8CF6CF; font-size: 8px; letter-spacing: .1em; }
 .bct__live .dot { width: 4px; height: 4px; }
 
-/* 좌측 베팅 피드 — 영상 위에 겹치는 반투명 정보 */
-.bct__feed {
-  position: absolute; left: 9px; bottom: calc(34% + 6px); z-index: 6;
-  display: flex; flex-direction: column; gap: 3px; max-width: 76%;
-  pointer-events: none;
-}
-.bct__feed::before {
-  content: ""; position: absolute; inset: -14px -18px -6px -10px; z-index: -1;
-  background: radial-gradient(120% 120% at 0% 60%, rgba(4, 4, 10, .55), rgba(4, 4, 10, 0) 72%);
-}
-.bct__feed-hd {
-  display: flex; align-items: center; gap: 4px;
-  font-size: 12.5px; font-weight: 800; color: #fff;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, .9);
-}
-.bct__feed-hd u { text-decoration: none; color: #fff; }
-.bct__feed-hd .bct__ppl {
-  width: 11px; height: 11px; display: inline-block;
-  background: #E7DCC4;
-  -webkit-mask: var(--ppl-mask) center / contain no-repeat;
-  mask: var(--ppl-mask) center / contain no-repeat;
-}
-.bct__feed-hd em { font-style: normal; color: #F6E3A3; }
-.bct__feed-row {
-  display: flex; align-items: center; gap: 6px;
-  font-size: 11px; color: rgba(255, 255, 255, .78);
-  text-shadow: 0 1px 5px rgba(0, 0, 0, .9);
-}
-.bct__feed-row em { font-style: normal; font-family: var(--font-num, system-ui); color: #fff; }
-.bct__feed-row i { font-style: normal; font-size: 10px; opacity: .9; }
-.bct__feed-row .is-p { color: #9CC2FF; }
-.bct__feed-row .is-b { color: #FFB0A3; }
-.bct__feed-row .is-t { color: #A7E7B4; }
-
 /* 결과 오버레이 */
 .bct__result {
   position: absolute; left: 8px; right: 8px; top: 40px; z-index: 8;
@@ -772,9 +738,15 @@ body.is-evo-table .page { padding: 0; }
 }
 .bct__foot-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .bct__foot-l span { display: flex; align-items: baseline; gap: 5px; }
-.bct__foot-l em { font-style: normal; font-size: 11.5px; color: rgba(255, 255, 255, .8); }
-.bct__foot-l b { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; color: #F7C93B; }
+.bct__foot-l em { font-style: normal; font-size: 11.5px; color: rgba(255, 255, 255, .8); transition: color .2s ease; }
+.bct__foot-l b { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; color: #F7C93B; transition: color .2s ease; }
 .bct__foot-l small { font-size: 9px; color: rgba(255, 255, 255, .45); }
+/* 하단 바 상태 — 총 베팅금 / 이전 게임 당첨금 / 당첨금 */
+.bct__footmain[data-state="prev"] em { color: rgba(255, 255, 255, .62); }
+.bct__footmain[data-state="won"] em { color: #F6E3A3; }
+.bct__foot-l b.is-win { color: #6EE7A8; }
+.bct__foot-l b.is-lose { color: #FF8E82; }
+.bct__foot-l b.is-push { color: rgba(255, 255, 255, .78); }
 .bct__foot-r { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; text-align: right; }
 .bct__footno { font-family: var(--font-num, system-ui); font-size: 10.5px; color: rgba(255, 255, 255, .62); }
 .bct__foottb { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
@@ -929,9 +901,6 @@ body.is-evo-table .page { padding: 0; }
   .bct__foottb b, .bct__foottb em { font-size: 13px; }
   .bct__foottb b { max-width: 260px; }
   .bct__footno { font-size: 12px; }
-  .bct__feed { max-width: 52%; bottom: calc(34% + 14px); }
-  .bct__feed-hd { font-size: 15px; }
-  .bct__feed-row { font-size: 13px; }
   .bct__ring { width: 66px; height: 66px; right: 14px; top: 14px; }
   .bct__ring b { font-size: 34px; }
   .bst__fold { width: 32px; height: 30px; }

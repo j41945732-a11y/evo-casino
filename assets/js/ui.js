@@ -175,6 +175,7 @@ export const TX_LABEL = {
   signup_bonus: '가입 축하 칩',
   bet: '게임 베팅',
   win: '게임 지급',
+  settle: '게임 정산',
   admin_grant: '관리자 지급',
   admin_revoke: '관리자 회수',
   settlement_hold: '정산 신청 보류',

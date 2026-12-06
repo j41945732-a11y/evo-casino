@@ -19,7 +19,7 @@ import { roomCrowd, roomsFor } from './rooms.js?v=202612163';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
-const LOCK_MS = 2000;
+const LOCK_MS = 1200;   // 마감 1.2초 전에 잠그고 제출한다(서버 round_closed 를 피할 최소 여유)
 
 /* ============================================================
    공용 헬퍼
@@ -466,6 +466,9 @@ class TableBase {
     this.wheel = null;
     this.roundNo = null;
     this.shownRound = null;
+    this.pendingBalance = null;   // 서버가 정산한 잔고 — 결과 공개 뒤에 화면에 반영
+    this.settled = null;          // 이번 라운드 정산 {net, bet, payout, round}
+    this.lastSettle = null;       // 지난 게임 정산(서버 기록에서 읽거나 방금 정산한 값)
     this.clockSkew = 0;
     this.closesAt = 0;
   }
@@ -1142,6 +1145,7 @@ class TableBase {
     if (isNew) {
       this.roundNo = r.no;
       this.roundId += 1;
+      this.settled = null;          // 새 라운드 → 이번 정산 표시는 지난 게임 당첨금으로 넘어간다
       this.roundEnds = new Date(r.ends_at).getTime() - this.clockSkew;
       this.closesAt = new Date(r.closes_at).getTime() - this.clockSkew;
       /* 마감 직전에 베팅을 잠그고 그 즉시 서버로 제출 */
@@ -1295,7 +1299,11 @@ class TableBase {
         const res = await api.playBets({ slug: this.slug, bets: payload, key, live: true, no_commission: this.noCommission === true });
         this.pending = null;
         if (this.destroyed) return;
-        this.syncBalance(res.balance);
+        /* 서버 정산은 이미 끝났지만 화면의 잔고는 결과가 공개된 뒤에 바꾼다.
+           베팅 중에도, 카드 공개 중에도 잔고는 그대로 → 결과 후 순액만 한 번 반영 */
+        this.pendingBalance = res.balance;
+        this.settled = { net: res.net, bet: res.bet, payout: res.payout, round: res.round_no ?? round };
+        this.lastSettle = { net: res.net, bet: res.bet, payout: res.payout, round_no: res.round_no ?? round };
         this.myRounds[res.round_no ?? round] = { bet: res.bet, payout: res.payout, net: res.net };
         if (res.result) {
           this.shared = this.shared.filter((h) => h.no !== (res.round_no ?? round)).concat([{ no: res.round_no ?? round, outcome: res.result }])
@@ -1305,6 +1313,7 @@ class TableBase {
         this.phase = 'playing';
         await this.animateRound(res);
         if (this.destroyed) return;
+        this.flushBalance();
         this.roadUpTo = Math.max(this.roadUpTo ?? 0, Number(res.round_no ?? round));
         this.renderRoad();
         this.renderRecent();
@@ -1312,12 +1321,14 @@ class TableBase {
         this.pushRecent(res);
         this.phase = 'result';
         this.setStatus(res.net > 0 ? 'WIN' : res.net === 0 ? 'PUSH' : 'NO WIN', '');
+        this.paintFoot?.();
         if (this.deferred) { const d = this.deferred; this.deferred = null; this.applyLive(d, false); }
         return;
       } catch (err) {
         this.pending = null;
         if (this.destroyed) return;
         if (err.isAuth) { this.ctx.onAuthError(); return; }
+        this.flushBalance();
         if (err.isNetwork && attempt === 0) {
           /* 같은 idempotency_key 로 한 번만 재시도(이중 차감 없음) */
           await this.wait(320);
@@ -1355,6 +1366,7 @@ class TableBase {
     if (res) this.showResult(res); else this.showSpectatorResult(outcome);
     this.phase = 'result';
     this.setStatus('ROUND CLOSED', '');
+    this.paintFoot?.();
     if (this.deferred) { const d = this.deferred; this.deferred = null; this.applyLive(d, false); }
   }
 
@@ -1524,6 +1536,20 @@ class TableBase {
     clearInterval(this.livePoll);
     clearInterval(this.liveTick);
     this.wheel?.destroy?.();
+    /* 결과 공개 전에 화면을 떠나도 정산된 잔고는 앱 상태에 남긴다 */
+    if (this.pendingBalance !== null && this.pendingBalance !== undefined) {
+      const next = this.pendingBalance;
+      this.pendingBalance = null;
+      try { this.ctx.onBalance(next); } catch { /* 무시 */ }
+    }
+  }
+
+  /* 정산 잔고를 화면에 반영 — 카드 공개가 끝난 뒤 호출한다 */
+  flushBalance() {
+    if (this.pendingBalance === null || this.pendingBalance === undefined) return;
+    const next = this.pendingBalance;
+    this.pendingBalance = null;
+    this.syncBalance(next);
   }
 
   /* ---------------- 수동 게임 공통 ---------------- */
@@ -1856,7 +1882,6 @@ class BaccaratTable extends TableBase {
             <span class="bct__shoe-cards"><i></i><i></i><i></i></span>
             <span class="bct__shoe-body"><span class="bct__shoe-lamp"></span><span class="bct__shoe-label">SHOE</span></span>
           </div>
-          <div class="bct__feed" data-feed aria-hidden="true"></div>
           <div class="bct__topbar">
             <a class="bct__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
             <span class="bct__live"><i class="dot dot--live"></i>LIVE</span>
@@ -1972,7 +1997,9 @@ class BaccaratTable extends TableBase {
 
         <div class="bct__foot">
           <div class="bct__foot-l">
-            <span><em>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
+            <span class="bct__footmain" aria-live="polite" aria-atomic="true">
+              <em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small>
+            </span>
             <span><em>잔고</em><b data-bal>₩0</b></span>
           </div>
           <div class="bct__foot-r">
@@ -2036,6 +2063,24 @@ class BaccaratTable extends TableBase {
     this.renderTotal();
     this.setCommission(this.noCommission, { announce: false });
     this.renderDetail();
+    this.paintFoot();
+    this.loadLastSettle();
+  }
+
+  /* 지난 게임 정산(순액) — 서버 기록에서 읽어 대기 화면에 보여 준다 */
+  async loadLastSettle() {
+    try {
+      const { history } = await api.history(6, 'baccarat');
+      const row = (history || []).find((h) => h && h.net_delta !== undefined && h.net_delta !== null);
+      if (!row) return;
+      this.lastSettle = {
+        net: Number(row.net_delta) || 0,
+        bet: Number(row.bet_amount) || 0,
+        payout: Number(row.payout_amount) || 0,
+        round_no: (row.result_summary || {}).round_no,
+      };
+      this.paintFoot();
+    } catch { /* 기록을 못 읽어도 베팅은 그대로 가능하다 */ }
   }
 
   /* ============================================================
@@ -2238,40 +2283,85 @@ class BaccaratTable extends TableBase {
   }
 
   renderTotal() {
-    const total = this.totalBet();
-    const t = this.q('[data-total]');
-    if (t) t.textContent = `₩${fmt(total)}`;
-    const cnt = this.q('[data-betcount]');
-    if (cnt) cnt.textContent = this.bets.size ? ` · ${this.bets.size}구역${this.betOrigin === 'rebet' ? ' · 이전 라운드' : ''}` : '';
-    const bal = this.q('[data-bal]');
-    if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
     this.paintRedouble();
     this.paintZoneAmounts();
-    this.renderFeed(this.roadEntries());
+    this.paintFoot();
   }
 
-  /* 무대 좌측 오버레이 — 이번 라운드 베팅 금액 + 최근 결과 (모두 실제 값) */
-  renderFeed(rows) {
-    const host = this.q('[data-feed]');
-    if (!host) return;
-    const myBet = this.totalBet();
-    const head = myBet > 0
-      ? `<b class="bct__feed-hd"><em>이번 라운드 ₩${fmt(myBet)}</em></b>`
-      : '';
-    const list = (rows || []).slice(-4).reverse().map((h) => {
-      const o = h.outcome || {};
-      const k = o.winner === 'player' ? 'p' : o.winner === 'banker' ? 'b' : 't';
-      const w = { p: '플레이어', b: '뱅커', t: '타이' }[k];
-      return `<span class="bct__feed-row"><em>P ${o.player_total ?? '—'} : ${o.banker_total ?? '—'} B</em><i class="is-${k}">${w}</i></span>`;
-    }).join('');
-    host.innerHTML = head + list;
-    host.hidden = !(head || list);
+  /* ============================================================
+     하단 바 — 총 베팅금 ↔ 당첨금 ↔ 이전 게임 당첨금
+       대기(이번 라운드 베팅 없음) : 이전 게임 당첨금 (±순액)
+       베팅 중                     : 총 베팅금 (이번 라운드 합계)
+       결과 공개 뒤                 : 당첨금 (이번 라운드 순액)
+     ============================================================ */
+  footState() {
+    const t = this.totalBet();
+    const prev = this.lastSettle;
+    if (this.settled && (this.phase === 'result' || this.phase === 'settled')) {
+      return {
+        key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
+        sub: `지급 ₩${fmt(this.settled.payout)}`,
+      };
+    }
+    const idle = (this.phase === 'betting' && t === 0) || this.phase === 'result' || this.phase === 'settled';
+    if (idle) {
+      return {
+        key: 'prev', label: '이전 게임 당첨금',
+        net: prev ? Number(prev.net) || 0 : null,
+        sub: prev ? `지난 게임 ₩${fmt(prev.bet)} 베팅` : '아직 기록 없음',
+      };
+    }
+    return {
+      key: 'bet', label: '총 베팅금', total: t,
+      sub: this.bets.size ? `${this.bets.size}구역${this.betOrigin === 'rebet' ? ' · 이전 라운드' : ''}` : '',
+    };
   }
+
+  paintFoot() {
+    const host = this.q('.bct__footmain');
+    if (!host) return;
+    const label = host.querySelector('[data-footlabel]');
+    const val = host.querySelector('[data-total]');
+    const sub = host.querySelector('[data-betcount]');
+    if (!label || !val) return;
+    const bal = this.q('[data-bal]');
+    if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
+    const st = this.footState();
+    const changed = this._footKey !== st.key;
+    this._footKey = st.key;
+    host.dataset.state = st.key;
+    label.textContent = st.label;
+    let txt = '₩0';
+    let tone = '';
+    if (st.key === 'bet') {
+      txt = `₩${fmt(st.total)}`;
+    } else if (st.net === null || st.net === undefined) {
+      txt = '—';
+    } else {
+      const n = Number(st.net) || 0;
+      txt = `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(n))}`;
+      tone = n > 0 ? 'win' : n < 0 ? 'lose' : 'push';
+    }
+    val.textContent = txt;
+    val.classList.toggle('is-win', tone === 'win');
+    val.classList.toggle('is-lose', tone === 'lose');
+    val.classList.toggle('is-push', tone === 'push');
+    if (sub) sub.textContent = st.sub ? ` · ${st.sub}` : '';
+    if (changed) {
+      label.animate?.([{ opacity: .25, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 220, easing: 'ease-out' });
+      val.animate?.([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }],
+        { duration: 280, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
+    }
+  }
+
+  /* 무대 좌측 오버레이는 없앴다(지난 결과 문구 제거) — 무대에는 딜러·카드·슈만 남는다 */
 
   syncBalance(balance) {
     super.syncBalance(balance);
     const bal = this.q('[data-bal]');
     if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
+    this.paintFoot();
   }
 
   clearBets(notify = false) {
@@ -2330,9 +2420,9 @@ class BaccaratTable extends TableBase {
         return `<i class="bct__rc is-${k}">${k.toUpperCase()}</i>`;
       }).join('') || '<i class="bct__rc is-e">·</i>';
     }
-    this.renderFeed(rows);
     this.renderDetail();
     this.setBetLock();
+    this.paintFoot();
   }
 
   /* ---------------- 카운트다운 링 ---------------- */
@@ -2407,6 +2497,7 @@ class BaccaratTable extends TableBase {
     super.applyLive(st, initial);
     this.paintRoundNo();
     this.setBetLock();
+    this.paintFoot();
   }
 
   paintRing() {
