@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612246';
+import { api } from './api.js?v=202612247';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612246';
+} from './ui.js?v=202612247';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612246';
-import { sound } from './sound.js?v=202612246';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612246';
+} from './art.js?v=202612247';
+import { sound } from './sound.js?v=202612247';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612247';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -4520,7 +4520,10 @@ class BlackjackTable extends TableBase {
         return out;
       });
       const ins = hand?.insurance_result;
-      if (ins && Number(ins.payout) > 0) rows.push(`<span class="bjv__sum is-win">보험 <b>+${fmt(ins.payout - ins.bet)}</b></span>`);
+      if (ins && Number(ins.bet) > 0) {
+        const n = (Number(ins.payout) || 0) - (Number(ins.bet) || 0);
+        rows.push(`<span class="bjv__sum ${n > 0 ? 'is-win' : 'is-lose'}">보험 <b>${n > 0 ? '+' : n < 0 ? '-' : ''}${fmt(Math.abs(n))}</b></span>`);
+      }
       sum.innerHTML = rows.join('') + side.join('');
     }
     if (net > 0) sound.win(); else if (net < 0) sound.lose();
