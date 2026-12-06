@@ -1845,8 +1845,10 @@ body > .ct2__bonus[hidden]{display:none}
   .lv--blackjack .bj3__player{top:52%}
   .lv--blackjack .bj3__spot--bet{top:86%}
   .lv--blackjack .bj3__spot--pairs,.lv--blackjack .bj3__spot--tri{top:83%}
-  .lv--blackjack .bj3__cards--dealer .c3d{--cw:56px}
-  .lv--blackjack .bj3__cards--player .c3d{--cw:62px}
+  .lv--blackjack .bj3__cards--dealer .c3d{--cw:66px}
+  .lv--blackjack .bj3__cards--player .c3d{--cw:74px}
+  .lv--blackjack .bj3__player{top:53%}
+  .lv--blackjack .bj3__dealer{top:16%}
   .page:has(.lv--blackjack) > .wrap{flex:1;display:flex;flex-direction:column;min-height:0}
   .page:has(.lv--blackjack) [data-game-host]{flex:1;display:flex;flex-direction:column;min-height:0}
   .lv--blackjack{flex:1;display:flex;flex-direction:column;min-height:0}
