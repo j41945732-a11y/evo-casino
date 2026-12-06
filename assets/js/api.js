@@ -101,6 +101,10 @@ export const api = {
   /* 서버 공유 라이브 라운드 (모든 접속자가 같은 라운드·같은 결과) */
   live: (slug, history = 60) => request('live', { query: { game: slug, history } }),
   /* 블랙잭 수동 HIT / STAND / DOUBLE / SPLIT (+ 사이드 베팅) */
+  /* 1~5자리 멀티 시트 시작 — seats: [{seat, bet, side_bets}] */
+  bjStartSeats: (seats, key) => request('blackjack/start', {
+    method: 'POST', body: { seats, idempotency_key: key },
+  }),
   bjStart: (bet, key, side = null) => request('blackjack/start', {
     method: 'POST', body: { bet, idempotency_key: key, ...(side && Object.keys(side).length ? { side_bets: side } : {}) },
   }),

@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612230';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612240';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612230';
-import { gameArt, authArt } from './art.js?v=202612230';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612230';
+} from './ui.js?v=202612240';
+import { gameArt, authArt } from './art.js?v=202612240';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612240';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612230';
-import { sound } from './sound.js?v=202612230';
+} from './rooms.js?v=202612240';
+import { sound } from './sound.js?v=202612240';
 
 const app = document.getElementById('app');
 
@@ -1327,7 +1327,7 @@ function renderGamePage(slug, roomId = '') {
   rememberRecent(key);
 
   /* 바카라는 Evolution 실화면처럼 헤더·푸터 없이 화면 전체를 쓴다 */
-  document.body.classList.toggle('is-evo-table', slug === 'baccarat');
+  document.body.classList.toggle('is-evo-table', slug === 'baccarat' || slug === 'blackjack');
   document.body.classList.add('is-game');
   app.innerHTML = shell(`#/game/${slug}${room ? `/${room.id}` : ''}`, '<div class="wrap" data-game-host></div>');
   bindShell();
