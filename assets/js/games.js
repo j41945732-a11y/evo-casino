@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612252';
+import { api } from './api.js?v=202612253';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612252';
+} from './ui.js?v=202612253';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612252';
-import { sound } from './sound.js?v=202612252';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612252';
+} from './art.js?v=202612253';
+import { sound } from './sound.js?v=202612253';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612253';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3971,6 +3971,7 @@ class BlackjackTable extends TableBase {
     }
     s[field] += chip;
     this.order.push({ seat, field, amount: chip });
+    this.doubleSnapshot = null;
     this.paintSeatBets();
     this.paintBar();
     this.paintChipface();
@@ -3980,6 +3981,18 @@ class BlackjackTable extends TableBase {
 
   undoBet() {
     if (this.phase !== 'bet') return;
+    if (this.doubleSnapshot) {
+      this.slots = new Map(this.doubleSnapshot.map(([seat, s]) => [seat, { ...s }]));
+      this.doubleSnapshot = null;
+      this.order = [];
+      this.paintSeatBets();
+      this.paintBar();
+      this.paintChipface();
+      this.paintChipMenu();
+      sound.chipBack();
+      toast('2배 베팅을 취소하고 직전 베팅으로 되돌렸습니다.', { type: 'ok', timeout: 1600 });
+      return;
+    }
     const last = this.order.pop();
     if (!last) { toast('되돌릴 칩이 없습니다.', { type: 'info', timeout: 1400 }); return; }
     const s = this.slot(last.seat);
@@ -3999,6 +4012,7 @@ class BlackjackTable extends TableBase {
     const need = total * 2;
     if (need > this.max) { toast(`두 배로 늘리면 ${fmt(need)} 로 최대 베팅 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
     if (need > this.ctx.balance()) { toast(`보유 칩이 부족해 두 배로 늘릴 수 없습니다. 필요 ${fmt(need)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
+    this.doubleSnapshot = [...this.slots.entries()].map(([seat, s]) => [seat, { ...s }]);
     for (const [seat, s] of this.slots) {
       for (const f of ['main', 'perfect_pair', 'twenty_one_three']) {
         if (s[f] > 0) { this.order.push({ seat, field: f, amount: s[f] }); s[f] *= 2; }
@@ -4033,6 +4047,7 @@ class BlackjackTable extends TableBase {
   clearSlots(notify = false) {
     if (this.phase !== 'bet') return;
     this.slots = new Map();
+    this.doubleSnapshot = null;
     this.order = [];
     this.paintSeatBets();
     this.paintBar();
@@ -4133,6 +4148,7 @@ class BlackjackTable extends TableBase {
     if (hint) hint.hidden = false;
     this.slots = new Map();
     this.order = [];
+    this.doubleSnapshot = null;
     this.setPhase('bet');
     this.paintSeatBets();
     this.paintDock();
