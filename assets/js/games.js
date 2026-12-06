@@ -4335,8 +4335,8 @@ class BlackjackTable extends TableBase {
         this.paintBar();
         return;
       }
-      this.beginPlay(res.hand);
       this.busy = false;
+      this.beginPlay(res.hand);
     } catch (err) {
       this.busy = false;
       if (err.isAuth) return this.ctx.onAuthError();
