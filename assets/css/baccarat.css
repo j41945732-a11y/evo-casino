@@ -172,7 +172,7 @@ body.is-evo-table .page { padding: 0; }
 
 /* 카드 슬롯 */
 .bct__hands {
-  position: absolute; left: 4%; right: 4%; bottom: 26.5%;
+  position: absolute; left: 4%; right: 4%; bottom: 10.5%;
   display: flex; justify-content: space-between; align-items: flex-end;
   gap: 8px; z-index: 4; pointer-events: none;
 }
@@ -212,7 +212,7 @@ body.is-evo-table .page { padding: 0; }
 
 /* 아크릴 슈 */
 .bct__shoe {
-  position: absolute; right: 2.5%; bottom: 23%; width: 46px; height: 40px;
+  position: absolute; right: 2.5%; bottom: 26%; width: 46px; height: 40px;
   z-index: 5; pointer-events: none;
   transform: perspective(60px) rotateY(-12deg);
 }
@@ -598,7 +598,7 @@ body.is-evo-table .page { padding: 0; }
 .bct__zone--b { grid-column: 2; border-radius: 0 7px 7px 0; background: linear-gradient(165deg, #C4402C 0%, #A72C1D 44%, #7C1A10 100%); }
 .bct__zone--t {
   position: absolute;
-  left: 50%; top: 14px; bottom: 0; width: 33%;
+  left: 50%; top: 14px; bottom: 0; width: 27%;
   transform: translateX(-50%);
   z-index: 4;
   border-radius: 50% 50% 7px 7px / 32% 32% 7px 7px;
