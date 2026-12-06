@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612203';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612204';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612203';
-import { gameArt, authArt } from './art.js?v=202612203';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612203';
+} from './ui.js?v=202612204';
+import { gameArt, authArt } from './art.js?v=202612204';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612204';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612203';
-import { sound } from './sound.js?v=202612203';
+} from './rooms.js?v=202612204';
+import { sound } from './sound.js?v=202612204';
 
 const app = document.getElementById('app');
 
@@ -647,7 +647,7 @@ const LIVE_SLUGS = ['baccarat', 'roulette', 'sicbo', 'dragon-tiger', 'crazy-time
 const PAY_FACTS = {
   baccarat: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['플레이어/뱅커 페어', '12.00×'], ['노커미션 뱅커 6', '1.50×']],
   roulette: [['스트레이트', '36×'], ['컬럼 · 더즌', '3×'], ['레드 · 블랙', '2×'], ['홀 · 짝', '2×']],
-  blackjack: [['블랙잭', '3:2'], ['일반 승', '2.00×'], ['푸시', '1.00×'], ['6덱 · HIT/STAND', '']],
+  blackjack: [['블랙잭', '3:2'], ['일반 승', '2.00×'], ['푸시', '1.00×'], ['8덱 · S17 · HIT/STAND', '']],
   sicbo: [['빅 · 스몰', '2×'], ['애니 트리플', '31×'], ['스페시픽 트리플', '181×'], ['홀 · 짝', '2×']],
   'dragon-tiger': [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '12.00×'], ['수티드 타이', '51.00×'], ['타이 시 D/T', '절반 반환']],
   slots: [['다이아 3', '50×'], ['세븐 3', '25×'], ['바 3', '15×'], ['체리 3', '4×'], ['다이아 2', '5×']],

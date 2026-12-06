@@ -1544,7 +1544,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 딜러 카드 · 점수 --- */
 .bj3__dealer {
-  position: absolute; left: 50%; top: 25%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 28%; transform: translateX(-50%);
   z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px;
   pointer-events: none;
 }
@@ -1577,7 +1577,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 플레이어 카드 --- */
 .bj3__player {
-  position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 50%; transform: translateX(-50%);
   z-index: 5; display: flex; align-items: flex-end; justify-content: center;
   pointer-events: none;
 }
@@ -1594,15 +1594,16 @@ body > .ct2__bonus[hidden]{display:none}
 }
 .bj3__spot:hover:not(.is-locked):not(.is-idle) { background: radial-gradient(circle at 50% 32%, rgba(255, 255, 255, .3), rgba(255, 220, 150, .18) 70%); box-shadow: 0 0 0 3px rgba(255, 246, 216, .25); }
 .bj3__spot:active { transform: translate(-50%, -50%) scale(.97); }
-.bj3__spot--bet { width: 104px; height: 104px; left: 50%; top: 84%; border-style: solid; border-width: 3px; border-color: rgba(255, 255, 255, .8); }
-.bj3__spot--pairs { width: 92px; height: 92px; left: 19%; top: 80%; }
-.bj3__spot--tri { width: 92px; height: 92px; left: 81%; top: 80%; }
+.bj3__spot--bet { width: 104px; height: 104px; left: 50%; top: 76%; border-style: solid; border-width: 3px; border-color: rgba(255, 255, 255, .8); }
+.bj3__spot--pairs { width: 92px; height: 92px; left: 19%; top: 72%; }
+.bj3__spot--tri { width: 92px; height: 92px; left: 81%; top: 72%; }
 .bj3__spotin { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
 .bj3__spotin b { font-size: 17px; letter-spacing: .14em; font-weight: 800; }
 .bj3__spot--bet .bj3__spotin b { font-size: 21px; }
 .bj3__spotin small { font-family: var(--font-num); font-size: 8px; letter-spacing: .02em; opacity: .82; }
 .bj3__spot.is-idle { opacity: .82; }
 .bj3__spot.is-locked { cursor: default; }
+.bj3__spot.has-bet .bj3__spotin { opacity: 0; }
 .bj3__spot.has-bet { border-color: rgba(255, 240, 190, .95); box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 0 14px rgba(255, 240, 190, .35); }
 .bj3__spot.is-win { border-color: #8CF6CF; box-shadow: 0 0 0 2px rgba(140, 246, 207, .35), 0 0 18px rgba(140, 246, 207, .45); }
 .bj3__spot.is-lose { filter: saturate(.5) brightness(.82); }
@@ -1727,10 +1728,10 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__cards--dealer .c3d { --cw: 54px; }
   .bj3__cards--player .c3d { --cw: 58px; }
   .bj3__cards .c3d + .c3d { margin-left: -10px; }
-  .bj3__dealer { top: 25%; }
-  .bj3__player { top: 57%; }
-  .bj3__spot--bet { width: 82px; height: 82px; top: 82%; }
-  .bj3__spot--pairs, .bj3__spot--tri { width: 70px; height: 70px; top: 78%; }
+  .bj3__dealer { top: 27%; }
+  .bj3__player { top: 50%; }
+  .bj3__spot--bet { width: 82px; height: 82px; top: 76%; }
+  .bj3__spot--pairs, .bj3__spot--tri { width: 70px; height: 70px; top: 72%; }
   .bj3__spot--pairs { left: 19%; }
   .bj3__spot--tri { left: 81%; }
   .bj3__spotin b { font-size: 13px; }

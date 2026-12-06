@@ -17,7 +17,7 @@ export const ROOMS = {
   ],
   blackjack: [
     R('blackjack', 'table-1', '01', '클래식 블랙잭', 'CLASSIC', 1000, 1000000, '#2ED3A0', {
-      hero: '6덱 · 딜러 17 스탠드 · 1,000 ~ 1,000,000',
+      hero: '8덱 · 딜러 17 스탠드 · 1,000 ~ 1,000,000',
     }),
   ],
   slots: [
