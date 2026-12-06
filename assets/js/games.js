@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612142';
+import { api } from './api.js?v=202612143';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612142';
+} from './ui.js?v=202612143';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612142';
-import { sound } from './sound.js?v=202612142';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612142';
+} from './art.js?v=202612143';
+import { sound } from './sound.js?v=202612143';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612143';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1764,10 +1764,10 @@ class BaccaratTable extends TableBase {
     const name = room?.name || g.name;
     const no = room?.no || '01';
     const zone = (type, cls, label, odds, sub) => `
-      <button type="button" class="bct__zone ${cls}" data-bet-type="${type}" data-bet-label="${label}" aria-label="${label} ${odds} 베팅">
+      <button type="button" class="bct__zone ${cls}" data-bet-type="${type}" data-bet-label="${label}" aria-label="${label}${odds ? ` ${odds}` : ''} 베팅">
         <span class="bct__pct" data-pct style="--v:0"><b>0%</b></span>
         <span class="bct__zinfo"><b data-zoneamt></b><em data-zoneppl></em></span>
-        <span class="bct__zlabel">${label}<i>${odds}</i></span>
+        <span class="bct__zlabel">${label}${odds ? `<i>${odds}</i>` : ''}</span>
         <span class="bct__spot" data-betspot></span>
         ${sub ? `<span class="bct__zsub">${sub}</span>` : ''}
       </button>`;
@@ -1881,9 +1881,9 @@ class BaccaratTable extends TableBase {
 
         <section class="bct__bets" aria-label="베팅 구역">
           <div class="bct__main">
-            ${zone('player', 'bct__zone--p', '플레이어', '2.00×', '')}
+            ${zone('player', 'bct__zone--p', '플레이어', '', '')}
             ${zone('tie', 'bct__zone--t', '무', '8:1', '')}
-            ${zone('banker', 'bct__zone--b', '뱅커', '1.95×', '')}
+            ${zone('banker', 'bct__zone--b', '뱅커', '', '')}
             <span class="bct__trophy" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v4a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6M10 17h4"/></svg>
             </span>
