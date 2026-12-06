@@ -225,6 +225,26 @@ export function describeResult(slug, r) {
       return `${segmentKo(r.segment)}${r.win ? ` 적중${m > 0 ? ` · ${m}배` : ''}` : ''}`;
     }
     case 'coin-flip': return `${r.side === 'heads' ? '앞면' : '뒷면'} · ${r.win ? '적중' : '빗나감'}`;
+    case 'lightning-roulette': {
+      const c = r.color === 'red' ? '레드' : r.color === 'black' ? '블랙' : '그린';
+      const hit = (r.lucky || []).find((l) => Number(l.number) === Number(r.number));
+      return `${r.number} ${c}${hit ? ` · ⚡${hit.multiplier}×` : ''}`;
+    }
+    case 'lightning-baccarat':
+    case 'xxxtreme-baccarat': {
+      const w = pickKo[r.winner] || r.winner;
+      const lc = (r.lightning_cards || []).length;
+      return `P ${r.player_total} : ${r.banker_total} B · ${w} 승 · ⚡${lc}장`;
+    }
+    case 'lightning-dragon-tiger': {
+      const w = pickKo[r.winner] || r.winner;
+      return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${w}${r.suited_tie ? ' (수티드)' : ''} · ⚡${r.lightning_multiplier}×`;
+    }
+    case 'race-track': {
+      const hs = r.horses || [];
+      const h = hs.find((x) => Number(x.lane) === Number(r.winner_lane));
+      return `${h ? h.name : r.winner_name || '—'} 우승${h ? ` · ${(h.mult_x100 / 100).toFixed(2)}×` : ''}`;
+    }
     default: return '—';
   }
 }

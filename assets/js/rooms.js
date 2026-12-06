@@ -15,6 +15,31 @@ export const ROOMS = {
       squeeze: 'standard', hero: '대표 테이블 · 1,000 ~ 1,000,000',
     }),
   ],
+  'lightning-baccarat': [
+    R('lightning-baccarat', 'table-1', '01', '⚡ 라이트닝 바카라', 'LIGHTNING BACCARAT', 1000, 1000000, '#F2C14E', {
+      squeeze: 'standard', hero: '20% 라이트닝 피 · 라이트닝 카드 1~5장 · 2~8배',
+    }),
+  ],
+  'xxxtreme-baccarat': [
+    R('xxxtreme-baccarat', 'table-1', '01', '⚡ XXXtreme 라이트닝 바카라', 'XXXTREME LIGHTNING BACCARAT', 1000, 1000000, '#F5A623', {
+      squeeze: 'standard', hero: '50% 피 · 라이트닝 카드 4~8장 · 최대 10배',
+    }),
+  ],
+  'lightning-roulette': [
+    R('lightning-roulette', 'table-1', '01', '⚡ 라이트닝 룰렛', 'LIGHTNING ROULETTE', 1000, 1000000, '#F2C14E', {
+      hero: '럭키 넘버 1~5개 · 스트레이트 최대 500배',
+    }),
+  ],
+  'lightning-dragon-tiger': [
+    R('lightning-dragon-tiger', 'table-1', '01', '⚡ 라이트닝 드래곤 타이거', 'LIGHTNING DRAGON TIGER', 1000, 1000000, '#F2A03C', {
+      hero: '라이트닝 수트 2~8배 · 20% 피 · 수티드 타이 최대 1,280배',
+    }),
+  ],
+  'race-track': [
+    R('race-track', 'table-1', '01', '🏇 레이스 트랙', 'RACE TRACK', 1000, 1000000, '#3BA7E8', {
+      hero: '50마리 중 6마리 경주 · 단승 · RTP 96%',
+    }),
+  ],
   blackjack: [
     R('blackjack', 'table-1', '01', '스피드 블랙잭', 'SPEED BLACKJACK', 1000, 1000000, '#2ED3A0', {
       hero: '8덱 · 1~5자리 · 딜러 17 스탠드 · 1,000 ~ 1,000,000',
@@ -102,5 +127,10 @@ export function categoryOf(slug) {
   if (slug === 'roulette') return 'roulette';
   if (slug === 'sicbo') return 'sicbo';
   if (slug === 'dragon-tiger') return 'dragon-tiger';
+  /* 라이트닝 계열은 원작 카테고리에, 레이스 트랙은 게임쇼로 노출 */
+  if (slug === 'lightning-baccarat' || slug === 'xxxtreme-baccarat') return 'baccarat';
+  if (slug === 'lightning-roulette') return 'roulette';
+  if (slug === 'lightning-dragon-tiger') return 'dragon-tiger';
+  if (slug === 'race-track') return 'show';
   return 'show';
 }

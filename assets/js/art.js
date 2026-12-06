@@ -143,8 +143,39 @@ export function gameArt(slug, opts = {}) {
   return svg;
 }
 
+function boltOverlay(id, strong = false) {
+  const bolt = (x, y, s, o) => `<g transform="translate(${x} ${y}) scale(${s})" opacity="${o}" filter="url(#glow${id})">
+    <path d="M8 0 L22 0 L14 17 L26 17 L4 48 L11 24 L0 24 Z" fill="url(#goldH${id})"/></g>`;
+  return `<g pointer-events="none">
+    ${bolt(300, 18, 1.15, .85)}${bolt(340, 78, .7, .55)}${bolt(44, 128, .55, .4)}
+    ${strong ? `${bolt(96, 12, .9, .7)}${bolt(250, 120, .5, .45)}` : ''}
+    <g transform="translate(200 232)">
+      <rect x="-86" y="-13" width="172" height="24" rx="12" fill="#120E05" opacity=".82" stroke="url(#goldH${id})" stroke-opacity=".8"/>
+      <text x="0" y="4" text-anchor="middle" font-family="monospace" font-size="11" letter-spacing="3" fill="#F6E3A3">⚡ LIGHTNING</text>
+    </g>
+  </g>`;
+}
+
 function artBody(slug, id, opts = {}) {
   switch (slug) {
+    /* ================= 라이트닝 계열 ================= */
+    case 'lightning-roulette': return `${artBody('roulette', id, opts)}${boltOverlay(id)}`;
+    case 'lightning-baccarat': return `${artBody('baccarat', id, { ...opts, sub: 'LIGHTNING BACCARAT' })}${boltOverlay(id)}`;
+    case 'xxxtreme-baccarat': return `${artBody('baccarat', id, { ...opts, sub: 'XXXTREME LIGHTNING BACCARAT' })}${boltOverlay(id, true)}`;
+    case 'lightning-dragon-tiger': return `${artBody('dragon-tiger', id, opts)}${boltOverlay(id)}`;
+    /* ================= 레이스 트랙 ================= */
+    case 'race-track': return `${defs(id)}
+      <rect width="400" height="250" fill="#071018"/>
+      <rect width="400" height="250" fill="url(#spot${id})"/>
+      ${bokeh(id, [[60, 30, 22, .09], [330, 26, 26, .08]])}
+      <rect x="24" y="42" width="352" height="176" rx="16" fill="#0C3A2A" stroke="url(#goldH${id})" stroke-opacity=".45"/>
+      ${Array.from({ length: 6 }, (_, i) => `<rect x="34" y="${58 + i * 25}" width="332" height="18" rx="4" fill="${i % 2 ? '#0F4634' : '#0D3D2E'}" stroke="#052018" stroke-width=".7"/>`).join('')}
+      <rect x="332" y="48" width="30" height="164" fill="url(#goldH${id})" opacity=".22"/>
+      ${Array.from({ length: 6 }, (_, i) => `<g transform="translate(${52 + (i % 3) * 96} ${62 + i * 25}) scale(.55)" opacity=".92">
+        <path d="M2 14c7-2 10-6 13-10l3-3 4 1 2 4 5 2 7 1-1 3-6 1-3 3-2 5h-3l1-4-5 1-3 4H6l2-4-6 1z" fill="#E8D7AE"/>
+        <circle cx="20" cy="4" r="2.6" fill="#E8D7AE"/></g>`).join('')}
+      <text x="200" y="236" text-anchor="middle" font-family="monospace" font-size="10" letter-spacing="4" fill="#F6E3A3" opacity=".8">RACE TRACK · WIN</text>
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
     /* ================= 바카라 ================= */
     case 'baccarat': return `${defs(id)}${feltTable(id, { top: 58, skew: 30, label: 'B A C C A R A T', sub: opts.sub || 'EVO LIVE STUDIO · TABLE 01' })}
       <ellipse cx="128" cy="196" rx="54" ry="24" fill="none" stroke="url(#goldH${id})" stroke-opacity=".38" stroke-width="1.2"/>

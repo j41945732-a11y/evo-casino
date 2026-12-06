@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612271';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612272';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612271';
-import { gameArt, authArt } from './art.js?v=202612271';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612271';
+} from './ui.js?v=202612272';
+import { gameArt, authArt } from './art.js?v=202612272';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612272';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612271';
-import { sound } from './sound.js?v=202612271';
+} from './rooms.js?v=202612272';
+import { sound } from './sound.js?v=202612272';
 
 const app = document.getElementById('app');
 
@@ -51,6 +51,11 @@ const GAME_DESC = {
   slots: '3릴 심볼 매치 · 최대 50배',
   'crazy-time': 'Evolution 54칸 휠 · 보너스 4종 게임쇼',
   'coin-flip': '앞면 아니면 뒷면 · 적중 1.97배',
+  'lightning-roulette': '럭키 넘버 1~5개 · 스트레이트 업 최대 500배',
+  'lightning-baccarat': '라이트닝 카드 2~8배 · 20% 라이트닝 피',
+  'xxxtreme-baccarat': '라이트닝 카드 4~8장 · 최대 10배 · 50% 피',
+  'lightning-dragon-tiger': '라이트닝 수트 2~8배 · 20% 피',
+  'race-track': '50마리 중 6마리 · 말별 가변 배당 단승',
 };
 const GAME_KEYWORDS = {
   baccarat: '바카라 baccarat 카드 player banker 뱅커 타이 tie 펠트',
@@ -61,6 +66,11 @@ const GAME_KEYWORDS = {
   slots: '슬롯 slot 슬롯머신 릴 reel 잭팟 세븐 체리',
   'crazy-time': '크레이지타임 crazy time 게임쇼 wheel 휠 멀티플라이어',
   'coin-flip': '코인플립 coin flip 동전 앞면 뒷면 heads tails',
+  'lightning-roulette': '라이트닝 룰렛 lightning roulette 럭키 넘버 배수 500배',
+  'lightning-baccarat': '라이트닝 바카라 lightning baccarat 라이트닝 카드 피 수수료',
+  'xxxtreme-baccarat': 'XXX트림 라이트닝 바카라 xxxtreme 10배 50% 피',
+  'lightning-dragon-tiger': '라이트닝 드래곤 타이거 수트 수티드 타이 배수',
+  'race-track': '레이스 트랙 race track 경마 말 경주 단승',
 };
 
 let pageCleanup = null;
@@ -634,15 +644,24 @@ const LOBBY_CATS = [
   { key: 'slots', title: '슬롯', icon: 'reels' },
   { key: 'crazy-time', title: '크레이지 타임', icon: 'sparkles' },
   { key: 'coin-flip', title: '코인 플립', icon: 'chip' },
+  { key: 'lightning-baccarat', title: '⚡ 라이트닝 바카라', icon: 'bolt' },
+  { key: 'xxxtreme-baccarat', title: '⚡ XXXtreme', icon: 'bolt' },
+  { key: 'lightning-roulette', title: '⚡ 라이트닝 룰렛', icon: 'bolt' },
+  { key: 'lightning-dragon-tiger', title: '⚡ 라이트닝 드래곤', icon: 'bolt' },
+  { key: 'race-track', title: '🏇 레이스 트랙', icon: 'trophy' },
 ];
 const SECTION_TITLE = { slots: '슬롯머신 인기 게임', 'coin-flip': '코인 플립 인기 게임' };
 const GAME_EN = {
   baccarat: 'BACCARAT', roulette: 'ROULETTE', blackjack: 'BLACKJACK', sicbo: 'SIC BO',
   'dragon-tiger': 'DRAGON TIGER', slots: 'SLOTS', 'crazy-time': 'CRAZY TIME', 'coin-flip': 'COIN FLIP',
+  'lightning-roulette': 'LIGHTNING ROULETTE', 'lightning-baccarat': 'LIGHTNING BACCARAT',
+  'xxxtreme-baccarat': 'XXXTREME LIGHTNING BACCARAT', 'lightning-dragon-tiger': 'LIGHTNING DRAGON TIGER',
+  'race-track': 'RACE TRACK',
 };
 const PICK_GAMES = ['crazy-time', 'baccarat', 'roulette', 'coin-flip'];
 const POPULAR_GAMES = ['baccarat', 'blackjack', 'roulette', 'slots'];
-const LIVE_SLUGS = ['baccarat', 'roulette', 'sicbo', 'dragon-tiger', 'crazy-time'];
+const LIVE_SLUGS = ['baccarat', 'roulette', 'sicbo', 'dragon-tiger', 'crazy-time',
+  'lightning-roulette', 'lightning-baccarat', 'xxxtreme-baccarat', 'lightning-dragon-tiger', 'race-track'];
 /* 서버 배당(ui.js 의 MUL · README)과 동일한 값만 표기 */
 const PAY_FACTS = {
   baccarat: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['플레이어/뱅커 페어', '12.00×'], ['노커미션 뱅커 6', '1.50×']],
@@ -653,6 +672,11 @@ const PAY_FACTS = {
   slots: [['다이아 3', '50×'], ['세븐 3', '25×'], ['바 3', '15×'], ['체리 3', '4×'], ['다이아 2', '5×']],
   'crazy-time': [['1배', '2×'], ['10배', '11×'], ['캐시 헌트', '20×'], ['파친코', '25×']],
   'coin-flip': [['앞면', '1.97×'], ['뒷면', '1.97×']],
+  'lightning-roulette': [['럭키 스트레이트', '50×~500×'], ['스트레이트', '30×'], ['컬러·더즌', '2~3×']],
+  'lightning-baccarat': [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '6.00×'], ['페어', '10.00×']],
+  'xxxtreme-baccarat': [['플레이어', '2.00×'], ['뱅커', '1.97×'], ['타이', '3.85×'], ['페어', '9.00×']],
+  'lightning-dragon-tiger': [['드래곤·타이거', '2.00×'], ['타이', '7.50×'], ['수티드 타이', '21.00×']],
+  'race-track': [['우승마 단승', '1.05×~89×'], ['RTP', '96%']],
 };
 
 const heartIcon = `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.4C7.3 17.4 4 14.3 4 10.7A4.35 4.35 0 0 1 12 8a4.35 4.35 0 0 1 8 2.7c0 3.6-3.3 6.7-8 9.7Z"/></svg>`;
@@ -728,6 +752,10 @@ const rpFor = (slug, o) => {
   if (slug === 'sicbo') return [o.triple ? 't' : (Number(o.total) || 0) >= 11 ? 'b' : 'p', String(o.total)];
   if (slug === 'dragon-tiger') return o.winner === 'dragon' ? ['b', 'D'] : o.winner === 'tiger' ? ['p', 'T'] : ['t', 'X'];
   if (slug === 'crazy-time') return [o.segment === 'loss' ? 't' : 'p', segmentKo(o.segment)];
+  if (slug === 'lightning-roulette') return [o.color === 'red' ? 'b' : o.color === 'black' ? 'p' : 't', String(o.number)];
+  if (slug === 'lightning-baccarat' || slug === 'xxxtreme-baccarat') return o.winner === 'player' ? ['p', 'P'] : o.winner === 'banker' ? ['b', 'B'] : ['t', 'T'];
+  if (slug === 'lightning-dragon-tiger') return o.winner === 'dragon' ? ['b', 'D'] : o.winner === 'tiger' ? ['p', 'T'] : ['t', 'X'];
+  if (slug === 'race-track') return ['p', String(o.winner_lane || '—')];
   return ['t', '—'];
 };
 
@@ -1327,7 +1355,7 @@ function renderGamePage(slug, roomId = '') {
   rememberRecent(key);
 
   /* 바카라는 Evolution 실화면처럼 헤더·푸터 없이 화면 전체를 쓴다 */
-  document.body.classList.toggle('is-evo-table', slug === 'baccarat' || slug === 'blackjack');
+  document.body.classList.toggle('is-evo-table', ['baccarat', 'blackjack', 'lightning-baccarat', 'xxxtreme-baccarat'].includes(slug));
   document.body.classList.add('is-game');
   app.innerHTML = shell(`#/game/${slug}${room ? `/${room.id}` : ''}`, '<div class="wrap" data-game-host></div>');
   bindShell();
