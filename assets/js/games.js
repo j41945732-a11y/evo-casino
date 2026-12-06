@@ -5036,6 +5036,25 @@ class LightningRouletteTable extends RouletteTable {
     const hit = (r.lucky || []).find((l) => Number(l.number) === Number(r.number));
     return `${r.number} · ${c} · ${r.parity === 'odd' ? '홀' : r.parity === 'even' ? '짝' : '제로'}${hit ? ` · ⚡${hit.multiplier}배` : ''}`;
   }
+
+  showResult(res) {
+    this.shownAt = Date.now();
+    super.showResult(res);
+  }
+
+  /* 연출이 길어 다음 라운드가 먼저 와도 방금 결과를 잠깐 더 보여 준다 */
+  clearResult() {
+    const el = this.q('[data-result]');
+    if (!el) return;
+    const clear = () => { el.hidden = true; el.innerHTML = ''; el.className = 'lv__result'; };
+    const age = Date.now() - (this.shownAt || 0);
+    clearTimeout(this._resTimer);
+    if (this.shownAt && age < 3500) {
+      this._resTimer = setTimeout(clear, 3500 - age);
+      return;
+    }
+    clear();
+  }
 }
 
 /* ============================================================
