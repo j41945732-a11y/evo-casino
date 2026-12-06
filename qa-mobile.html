@@ -9,4 +9,10 @@
 <body>
 <div class="bar">QA preview · 390 × 844 (iPhone 14 폭)</div>
 <div class="phone"><iframe id="f" src="./?qa=1#/game/baccarat/table-1"></iframe></div>
+<script>
+  const f = document.getElementById('f');
+  const sync = () => { if (location.hash) f.src = './?qa=1' + location.hash; };
+  window.addEventListener('hashchange', sync);
+  sync();
+</script>
 </body></html>
