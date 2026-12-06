@@ -28,7 +28,7 @@ admin/assets/js/admin-api.js   관리자 API 클라이언트 (sessionStorage 전
 admin/assets/js/admin.js       대시보드 · 회원 · 정산 · 게임기록 · 설정 · 공지 · 로그
 ```
 
-## 15.0 ⚡ 라이트닝 4종 + 🏇 레이스 트랙 (2026-12-07, build 2026-12-08x, player 11.8.0)
+## 15.0 ⚡ 라이트닝 4종 + 🏇 레이스 트랙 (2026-12-07, build 2026-12-08y, player 11.8.0)
 
 Evolution 공식 규칙서(Lightning Roulette · Lightning Baccarat · First Person XXXtreme Lightning Baccarat · Lightning Dragon Tiger · Race Track)를 대조해
 **5개 게임을 추가**했습니다. 기존 8개 게임의 룰·배당·정산·화면은 건드리지 않았고, 모든 서버 함수는 라이브 DB 정의를 그대로 복사한 뒤 신규 slug 분기만 더했습니다
