@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612163';
+import { api } from './api.js?v=202612171';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612163';
+} from './ui.js?v=202612171';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612163';
-import { sound } from './sound.js?v=202612163';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612163';
+} from './art.js?v=202612171';
+import { sound } from './sound.js?v=202612171';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612171';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -815,6 +815,7 @@ class TableBase {
     this.betOrigin = '';
     this.paintSpot(el, this.bets.get(key).amount);
     this.renderTotal();
+    this.saveSlip();
     sound.chip();
     if (this.cfg.onBet) this.cfg.onBet(this);
   }
@@ -839,6 +840,7 @@ class TableBase {
     }
     this.betOrigin = origin;
     this.renderTotal();
+    this.saveSlip();
   }
 
   /* 2× 자리 하나로: 베팅이 없으면 '이전 베팅', 있으면 '2배' */
@@ -880,6 +882,7 @@ class TableBase {
     }
     this.betOrigin = '';
     this.renderTotal();
+    this.saveSlip();
     sound.chip();
     toast(`베팅을 두 배(${fmt(need)})로 늘렸습니다.`, { type: 'ok', timeout: 1500 });
   }
@@ -904,6 +907,7 @@ class TableBase {
     if (cur.amount <= 0) this.bets.delete(last.key);
     if (el) this.paintSpot(el, this.bets.get(last.key)?.amount || 0);
     this.renderTotal();
+    this.saveSlip();
     sound.chipBack();
   }
 
@@ -915,12 +919,88 @@ class TableBase {
     this.$$('[data-betspot]').forEach((s) => { s.innerHTML = ''; s.removeAttribute('data-amt'); });
     this.$$('[data-bet-type]').forEach((el) => { el.classList.remove('has-bet', 'is-win', 'is-lose'); });
     this.renderTotal();
+    if (notify) this.clearSlip();
     if (notify) { toast('베팅을 초기화했습니다.', { type: 'ok', timeout: 1500 }); sound.chipBack(); }
   }
 
   zoneEl(key) {
     const [type, value] = key.split('|');
     return this.$$('[data-bet-type]').find((el) => el.dataset.betType === type && String(el.dataset.betValue || '') === value) || null;
+  }
+
+  /* ---------------- 베팅 슬립 (새로고침 복원) ----------------
+     베팅은 마감까지 서버로 보내지 않으므로(잔고 변동 없음), 진행 중인 라운드의 슬립을
+     브라우저에 사용자·테이블·라운드 단위로 남겨 두었다가 새로고침하면 되살린다.
+     라운드가 바뀌거나 정산되면 지운다 — 이중 차감·이중 정산은 생기지 않는다. */
+  slipId() {
+    const u = this.ctx?.user?.() || {};
+    const uid = u.id || u.username || 'guest';
+    return `evo.betslip.v1.${uid}.${this.slug}.${this.room?.id || 'table-1'}`;
+  }
+
+  readSlip() {
+    try {
+      const raw = window.localStorage.getItem(this.slipId());
+      const s = raw ? JSON.parse(raw) : null;
+      return s && Array.isArray(s.bets) ? s : null;
+    } catch { return null; }
+  }
+
+  saveSlip() {
+    if (this.phase !== 'betting' || !this.roundNo) return;
+    try {
+      if (!this.bets.size) { window.localStorage.removeItem(this.slipId()); return; }
+      window.localStorage.setItem(this.slipId(), JSON.stringify({
+        round: this.roundNo,
+        at: Date.now(),
+        bets: [...this.bets.entries()].map(([, b]) => ({ type: b.type, value: b.value, label: b.label, amount: b.amount })),
+      }));
+    } catch { /* 저장 공간·차단 환경에서는 조용히 넘어간다 */ }
+  }
+
+  clearSlip() {
+    try { window.localStorage.removeItem(this.slipId()); } catch { /* ignore */ }
+  }
+
+  /* 새로고침 후 같은 라운드의 베팅 슬립을 되살린다(마감 직전이면 되살리지 않는다) */
+  restoreSlip() {
+    const s = this.readSlip();
+    if (!s || !s.bets.length) return false;
+    if (Number(s.round) !== Number(this.roundNo)) { this.clearSlip(); return false; }
+    if (this.phase !== 'betting' || this.serverNow() >= this.deadline) return false;
+    const total = s.bets.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+    if (!total) { this.clearSlip(); return false; }
+    if (total > this.ctx.balance()) {
+      this.clearSlip();
+      toast('새로고침 전 베팅은 보유 칩보다 커서 되살리지 않았습니다.', { type: 'info', timeout: 2400 });
+      return false;
+    }
+    this.applyBetList(s.bets, 'restore');
+    this.renderTotal();
+    toast(`이번 라운드 베팅 ${fmt(total)} 칩을 그대로 되살렸습니다.`, { type: 'ok', timeout: 2200, title: '베팅 복원' });
+    return true;
+  }
+
+  /* ---------------- 마감 안내 배너 ---------------- */
+  showNoMoreBets() {
+    const el = this.q('[data-nomore]');
+    if (!el) return;
+    clearTimeout(this._nomoreTimer);
+    el.hidden = false;
+    el.classList.remove('is-out');
+    this._nomoreTimer = setTimeout(() => this.hideNoMoreBets(), 2600);
+  }
+
+  hideNoMoreBets() {
+    const el = this.q('[data-nomore]');
+    if (!el || el.hidden) return;
+    el.classList.add('is-out');
+    clearTimeout(this._nomoreTimer);
+    this._nomoreTimer = setTimeout(() => {
+      if (this.destroyed) return;
+      el.hidden = true;
+      el.classList.remove('is-out');
+    }, 240);
   }
 
   /* 노치 카지노 칩 한 개 — 바카라와 같은 스타일(전 게임 공통) */
@@ -1167,9 +1247,11 @@ class TableBase {
       this.clearStage();
       this.clearResult();
       this.clearHighlights();
+      this.hideNoMoreBets();
       this.clearBets(false);
       this.setStatus('BETTING OPEN', '베팅을 받고 있습니다');
       this.paintRing?.();
+      this.restoreSlip();
       this.renderPlayers(r.no);
       const rn = this.q('[data-roundno]');
       if (rn) rn.textContent = `# ${r.no}`;
@@ -1266,6 +1348,7 @@ class TableBase {
     if (this.phase !== 'betting') return;
     this.phase = 'locked';
     this.setStatus('NO MORE BETS', '베팅이 마감되었습니다');
+    this.showNoMoreBets();
     const bar = this.q('[data-timerbar]');
     if (bar) bar.style.width = '0%';
     const track = this.q('[data-track]');
@@ -1307,6 +1390,7 @@ class TableBase {
       try {
         const res = await api.playBets({ slug: this.slug, bets: payload, key, live: true, no_commission: this.noCommission === true });
         this.pending = null;
+        this.clearSlip();
         if (this.destroyed) return;
         /* 서버 정산은 이미 끝났지만 화면의 잔고는 결과가 공개된 뒤에 바꾼다.
            베팅 중에도, 카드 공개 중에도 잔고는 그대로 → 결과 후 순액만 한 번 반영 */
@@ -1347,6 +1431,7 @@ class TableBase {
         if (err.code === 'round_closed' || err.code === 'round_missing') {
           this.phase = 'closed';
           this.shownRound = null;
+          this.clearSlip();
           this.setStatus('RESULT', '결과를 기다리고 있습니다');
           toast('서버 라운드가 이미 마감되었습니다. 베팅은 남겨 두었습니다 — 다음 라운드에서 재베팅을 눌러 주세요.', { type: 'info', title: '마감' });
           return;
@@ -1391,6 +1476,7 @@ class TableBase {
 
   /* ---------------- 결과 표시 ---------------- */
   showResult(res) {
+    this.hideNoMoreBets();
     const el = this.q('[data-result]');
     if (!el) return;
     const net = Number(res.net) || 0;
@@ -1905,6 +1991,10 @@ class BaccaratTable extends TableBase {
             </svg>
             <b data-ringnum>—</b>
           </div>
+          <div class="bct__nomore" data-nomore hidden aria-live="assertive">
+            <b>NO MORE BETS</b>
+            <span>베팅 마감</span>
+          </div>
           <div class="bct__result" data-result hidden></div>
         </section>
 
@@ -1980,7 +2070,7 @@ class BaccaratTable extends TableBase {
         <section class="bct__ctrl" aria-label="베팅 도구">
           <div class="bct__grp">
             <a class="cbtn" href="#/lobby" aria-label="로비로">${icons.home}</a>
-            <span class="clabel">실행 취소하다</span>
+            <span class="clabel">실행 취소</span>
             <button type="button" class="cbtn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
           </div>
           <div class="bct__chipwrap">
@@ -2834,6 +2924,7 @@ class BaccaratTable extends TableBase {
 
   /* ---------------- 결과 배너 ---------------- */
   showResult(res) {
+    this.hideNoMoreBets();
     const el = this.q('[data-result]');
     if (!el) return;
     const net = Number(res.net) || 0;
@@ -2859,6 +2950,7 @@ class BaccaratTable extends TableBase {
   }
 
   showSpectatorResult(outcome) {
+    this.hideNoMoreBets();
     const el = this.q('[data-result]');
     if (!el) return;
     el.hidden = false;

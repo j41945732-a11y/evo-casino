@@ -35,6 +35,8 @@ body.is-evo-table .page { padding: 0; }
   --foot-h: 46px;
   position: fixed;
   inset: 0;
+  height: 100%;
+  height: 100dvh;   /* iOS Safari 주소창·하단 바를 뺀 실제 보이는 높이 */
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -730,7 +732,7 @@ body.is-evo-table .page { padding: 0; }
    ============================================================ */
 .bct__foot {
   flex: 0 0 auto;
-  height: var(--foot-h);
+  height: calc(var(--foot-h) + env(safe-area-inset-bottom, 0px));
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 4px 11px max(6px, env(safe-area-inset-bottom));
   background: linear-gradient(180deg, #22062A 0%, #180420 100%);
@@ -756,9 +758,32 @@ body.is-evo-table .page { padding: 0; }
 }
 .bct__foottb em { font-style: normal; font-family: var(--font-num, system-ui); font-size: 11.5px; font-weight: 800; color: #F7C93B; white-space: nowrap; }
 
-/* 좁은 화면 — 라벨·금액만 한 줄로 (보조 문구는 숨겨 잘림을 막는다) */
+/* 좁은 화면 — 하단 버튼 영역을 위로 넓히고 라벨을 복구한다 (390×844 기준)
+   그림장·무대는 그대로 두고, 남는 세로 공간을 베팅 영역과 컨트롤 바가 나눠 쓴다. */
 @media (max-width: 520px) {
+  .bct {
+    --stage-h: 27vh;
+    --road-h: 130px;
+    --ctrl-h: 60px;
+    --foot-h: 48px;
+  }
+  .bct__stage { min-height: 168px; }
+  .bct__bets { gap: 7px; padding: 6px 5px 7px; }
+  .bct__row--quad { height: 46px; }
+  .bct__row--tri { height: 44px; }
+  .bct__pager { padding: 3px 1px 0; }
+  .bct__ctrl { padding: 0 6px; gap: 4px; }
+  .bct__grp { gap: 4px; }
+  .bct__ctrl .clabel {
+    display: inline-block;
+    font-size: 9.5px; letter-spacing: -.03em;
+    max-width: 46px; overflow: hidden; text-overflow: ellipsis;
+  }
   .bct__footmain small { display: none; }
+}
+
+/* 아주 좁은 화면(≤360px)에서는 라벨을 숨겨 칩·버튼과 겹치지 않게 한다 */
+@media (max-width: 360px) {
   .bct__ctrl .clabel { display: none; }
 }
 
@@ -829,6 +854,33 @@ body.is-evo-table .page { padding: 0; }
 .bct .lvctl__menu hr { border: 0; border-top: 1px solid rgba(255, 255, 255, .08); margin: 5px 4px; }
 .bct .lvctl__menu .mrow { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 6px; font-size: 9px; color: rgba(255, 255, 255, .45); letter-spacing: .06em; }
 .bct .lvctl__menu .mhint { margin-left: auto; font-size: 9px; opacity: .5; }
+
+/* 마감 안내 배너 — 베팅이 마감되는 순간 무대 가운데에 잠깐 뜬다 */
+.bct__nomore {
+  position: absolute; left: 50%; top: 50%; z-index: 9;
+  transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 26px; border-radius: 8px;
+  background: linear-gradient(180deg, rgba(10, 4, 14, .82), rgba(10, 4, 14, .68));
+  border: 1px solid rgba(246, 227, 163, .45);
+  box-shadow: 0 10px 30px -10px #000, 0 0 0 1px rgba(0, 0, 0, .4) inset;
+  pointer-events: none;
+  animation: bctNomoreIn .22s ease-out, bctNomorePulse 1.1s ease-in-out .22s infinite;
+}
+.bct__nomore b {
+  font-family: var(--font-num, system-ui);
+  font-size: 22px; font-weight: 800; letter-spacing: .04em; color: #F6E3A3;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .8); white-space: nowrap;
+}
+.bct__nomore span { font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, .92); letter-spacing: .18em; }
+.bct__nomore.is-out { animation: bctNomoreOut .22s ease-in forwards; }
+@keyframes bctNomoreIn { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+@keyframes bctNomoreOut { to { opacity: 0; transform: translate(-50%, -54%) scale(.97); } }
+@keyframes bctNomorePulse { 0%, 100% { box-shadow: 0 10px 30px -10px #000, 0 0 0 1px rgba(0, 0, 0, .4) inset; } 50% { box-shadow: 0 10px 30px -10px #000, 0 0 22px rgba(246, 227, 163, .35) inset; } }
+@media (max-width: 520px) {
+  .bct__nomore b { font-size: 19px; }
+  .bct__nomore { padding: 8px 20px; }
+}
 
 /* 결과 존 로그 */
 .bct__result .lv__zones { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 2px; }
