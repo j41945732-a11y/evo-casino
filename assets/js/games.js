@@ -2304,7 +2304,7 @@ class BaccaratTable extends TableBase {
         sub: `지급 ₩${fmt(this.settled.payout)}`,
       };
     }
-    const idle = (this.phase === 'betting' && t === 0) || this.phase === 'result' || this.phase === 'settled';
+    const idle = t === 0;   // 이번 라운드에 건 칩이 없으면(대기·관전·결과) 지난 게임 정산을 보여 준다
     if (idle) {
       return {
         key: 'prev', label: '이전 게임 당첨금',
