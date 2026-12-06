@@ -1544,19 +1544,19 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 딜러 카드 · 점수 --- */
 .bj3__dealer {
-  position: absolute; left: 50%; top: 24%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%);
   z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px;
   pointer-events: none;
 }
 .bj3__cards { display: flex; align-items: flex-end; justify-content: center; }
 .bj3__cards .c3d + .c3d { margin-left: -12px; }
 .bj3__cards .c3d { position: relative; }
-.bj3__cards--dealer .c3d { --cw: 68px; }
+.bj3__cards--dealer .c3d { --cw: 60px; }
 .bj3__cards--dealer .c3d:nth-child(2) { translate: 0 -4px; rotate: 2.5deg; z-index: 2; }
 .bj3__cards--dealer .c3d:nth-child(3) { translate: 0 -1px; rotate: 5deg; z-index: 3; }
 .bj3__cards--dealer .c3d:nth-child(n+4) { translate: 0 3px; rotate: 7deg; z-index: 4; }
 .bj3__cards--player { min-height: calc(var(--cw, 64px) * 1.4); }
-.bj3__cards--player .c3d { --cw: 74px; }
+.bj3__cards--player .c3d { --cw: 66px; }
 .bj3__cards--player .c3d:nth-child(1) { rotate: -6deg; translate: 0 3px; z-index: 1; }
 .bj3__cards--player .c3d:nth-child(2) { rotate: 1deg; translate: 0 -3px; z-index: 2; }
 .bj3__cards--player .c3d:nth-child(3) { rotate: 7deg; translate: 0 2px; z-index: 3; }
@@ -1577,7 +1577,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 플레이어 카드 --- */
 .bj3__player {
-  position: absolute; left: 50%; top: 52%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 47%; transform: translateX(-50%);
   z-index: 5; display: flex; align-items: flex-end; justify-content: center;
   pointer-events: none;
 }
@@ -1639,7 +1639,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 상태 배너 --- */
 .bj3__banner {
-  position: absolute; left: 50%; top: 38%; transform: translateX(-50%); z-index: 8;
+  position: absolute; left: 50%; top: 33%; transform: translateX(-50%); z-index: 8;
   font-family: var(--font-display); font-size: 12px; letter-spacing: .24em; font-weight: 800;
   color: rgba(255, 244, 214, .92); white-space: nowrap;
   text-shadow: 0 2px 8px rgba(0, 0, 0, .9), 0 0 22px rgba(0, 0, 0, .7);
@@ -1692,8 +1692,8 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 사이드 결과 · 스플릿 손패 --- */
 .bj3__sideres {
-  position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); z-index: 9;
-  display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; width: 92%;
+  position: absolute; left: 2.5%; top: 44%; z-index: 9;
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: 24%;
 }
 .bj3__sideres[hidden] { display: none; }
 .bj3__sr {
@@ -1731,8 +1731,8 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__cards--dealer .c3d { --cw: 50px; }
   .bj3__cards--player .c3d { --cw: 54px; }
   .bj3__cards .c3d + .c3d { margin-left: -10px; }
-  .bj3__dealer { top: 24%; }
-  .bj3__player { top: 52%; }
+  .bj3__dealer { top: 23%; }
+  .bj3__player { top: 48%; }
   .bj3__dealer .bj3__pill { position: static; left: auto; right: auto; }
   .bj3__spot--bet { width: 82px; height: 82px; top: 74%; }
   .bj3__spot--pairs, .bj3__spot--tri { width: 70px; height: 70px; top: 70%; }
@@ -1756,7 +1756,7 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__btn small { font-size: 8px; }
   .bj3__ins { bottom: 2.5%; padding: 8px 10px; }
   .bj3__ins-yes, .bj3__ins-no { height: 38px; font-size: 11.5px; }
-  .bj3__sideres { bottom: 18%; }
+  .bj3__sideres { top: 42%; left: 2%; max-width: 30%; }
   .bj3__other { top: 40%; right: 1%; transform: scale(.92); transform-origin: right top; }
   /* 베팅 시간이 아니면 스팟을 비워 결정 버튼·결과 자리를 만든다 */
   .bj3:not(.is-bet) .bj3__spot { opacity: 0; pointer-events: none; }
