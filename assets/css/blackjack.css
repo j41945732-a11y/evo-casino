@@ -222,11 +222,11 @@
   transform-origin: 50% 100%;
   transition: opacity .25s ease, filter .25s ease;
 }
-.bjv__seat--1 { left: 11%; bottom: 21%;  transform: translateX(-50%) rotate(7deg); }
-.bjv__seat--2 { left: 30.5%; bottom: 18.5%; transform: translateX(-50%) rotate(3.5deg); }
+.bjv__seat--1 { left: 11%; bottom: 21%;  transform: translateX(-50%); }
+.bjv__seat--2 { left: 30.5%; bottom: 18.5%; transform: translateX(-50%); }
 .bjv__seat--3 { left: 50%; bottom: 16%;   transform: translateX(-50%); }
-.bjv__seat--4 { left: 69.5%; bottom: 18.5%; transform: translateX(-50%) rotate(-3.5deg); }
-.bjv__seat--5 { left: 89%; bottom: 21%;   transform: translateX(-50%) rotate(-7deg); }
+.bjv__seat--4 { left: 69.5%; bottom: 18.5%; transform: translateX(-50%); }
+.bjv__seat--5 { left: 89%; bottom: 21%;   transform: translateX(-50%); }
 
 .bjv__seat.is-dim { opacity: .4; }
 .bjv__seat.is-dim .bjv__cluster { pointer-events: none; }
