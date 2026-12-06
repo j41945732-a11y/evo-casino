@@ -5373,7 +5373,10 @@ class LightningDragonTigerTable extends DragonTigerTable {
     const mult = Number(r.lightning_multiplier) || 1;
     const dHit = Number(r.dragon_suit) === suit;
     const tHit = Number(r.tiger_suit) === suit;
-    const m = (dHit ? mult : 1) * (tHit ? mult : 1);
+    /* 배수는 이긴 쪽 카드에만 적용된다(타이는 양쪽 카드 모두) */
+    const m = r.winner === 'dragon' ? (dHit ? mult : 1)
+      : r.winner === 'tiger' ? (tHit ? mult : 1)
+        : (dHit ? mult : 1) * (tHit ? mult : 1);
     const li = m > 1 ? ` · ⚡×${m}` : '';
     return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${w}${r.suited_tie ? ' (수티드 타이)' : ''}${li}`;
   }
