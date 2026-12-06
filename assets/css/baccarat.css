@@ -778,8 +778,8 @@ body.is-evo-table .page { padding: 0; }
   .bct__grp { gap: 4px; }
   .bct__ctrl .clabel {
     display: inline-block;
-    font-size: 9.5px; letter-spacing: -.03em;
-    max-width: 46px; overflow: hidden; text-overflow: ellipsis;
+    font-size: 9px; letter-spacing: -.03em;
+    max-width: 56px; overflow: hidden; text-overflow: ellipsis;
   }
   .bct__footmain small { display: none; }
 }

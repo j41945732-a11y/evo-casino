@@ -1903,3 +1903,97 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__ins span{white-space:normal; text-align:center; line-height:1.35}
 .bj3__ins-btns{width:100%; margin-left:0; display:grid; grid-template-columns:1fr 1fr; gap:6px}
 .bj3__ins-yes,.bj3__ins-no{width:100%; padding:0 8px}
+
+/* ============================================================
+   v14 · 전 게임 공통 하단 독 — 바카라(.bct__ctrl / .bct__foot)와
+   같은 구조·색·버튼 크기로 통일한다.
+     [홈] 실행 취소하다 [↩]   [겹친 칩 스택]   [×2] 2배로 하다 [≡]
+     총 베팅금 · 잔고            #라운드 · 테이블명 · 한도
+   ============================================================ */
+.gdock {
+  position: sticky; bottom: 0; z-index: 30; margin-top: 12px;
+  display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #3A1234 0%, #2A0C2A 46%, #1D0722 100%);
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -20px 40px -26px #000, inset 0 1px 0 rgba(255, 255, 255, .05);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.gact {
+  margin: 9px 10px 2px; height: 44px; border-radius: 11px; cursor: pointer;
+  border: 1px solid rgba(246, 227, 163, .55);
+  background: linear-gradient(180deg, #F6E3A3, #D0A94B); color: #231A04;
+  font-weight: 800; font-size: 13px; letter-spacing: .06em; font-family: inherit;
+  box-shadow: 0 10px 22px -14px rgba(208, 169, 75, .95);
+}
+.gact:disabled { opacity: .5; cursor: default; box-shadow: none; }
+
+.gctl {
+  position: relative; flex: none; height: 60px;
+  display: grid; grid-template-columns: 1fr auto 1fr;
+  align-items: center; gap: 4px; padding: 0 8px;
+}
+.ggrp { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.ggrp--r { justify-content: flex-end; }
+.gctl .clabel {
+  display: inline-block; font-size: 9px; font-weight: 700;
+  color: rgba(255, 255, 255, .92); white-space: nowrap; letter-spacing: -.03em;
+  max-width: 56px; overflow: hidden; text-overflow: ellipsis;
+}
+.gchipwrap { position: relative; flex: none; display: grid; place-items: center; }
+.gstack {
+  position: relative; width: 52px; height: 52px;
+  background: none; border: 0; padding: 0; cursor: pointer;
+}
+.gstack .cchip { position: absolute; left: 50%; top: 50%; --cs: 42px; transform: translate(-50%, -50%); }
+.gstack .cchip--sh1 { --cs: 28px; transform: translate(calc(-50% - 18px), -50%); opacity: .95; }
+.gstack .cchip--sh2 { --cs: 28px; transform: translate(calc(-50% + 18px), -50%); opacity: .95; }
+.gstack .cchip--sh1 b, .gstack .cchip--sh2 b { opacity: 0; }
+.gstack[aria-expanded="true"] .cchip:last-child { transform: translate(-50%, -58%) scale(1.04); }
+.gchipmenu {
+  position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%);
+  display: flex; gap: 6px; padding: 8px 10px;
+  background: rgba(12, 8, 18, .96); border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 99px; box-shadow: 0 12px 28px -10px #000;
+  z-index: 32; white-space: nowrap; max-width: calc(100vw - 24px); overflow-x: auto;
+  scrollbar-width: none;
+}
+.gchipmenu::-webkit-scrollbar { display: none; }
+.gdock .lvctl__menu {
+  position: absolute; right: 8px; bottom: calc(100% + 6px);
+  width: 196px; z-index: 40;
+}
+
+.gfoot {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 5px 11px calc(7px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, #22062A 0%, #180420 100%);
+  border-top: 1px solid rgba(255, 255, 255, .05);
+  border-radius: 0 0 10px 10px;
+}
+.gfoot-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gline { display: flex; align-items: baseline; gap: 5px; min-width: 0; white-space: nowrap; }
+.gline em { font-style: normal; font-size: 11px; font-weight: 700; color: rgba(255, 255, 255, .8); white-space: nowrap; }
+.gline b { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; color: #F7C93B; white-space: nowrap; flex: none; }
+.gline b.is-win { color: #6EE7A8; }
+.gline b.is-lose { color: #FF8E82; }
+.gline b.is-push { color: #F6E3A3; }
+.gline small { font-size: 9px; color: rgba(255, 255, 255, .45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gfoot-r { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; text-align: right; }
+.gno { font-family: var(--font-num, system-ui); font-size: 10px; color: rgba(255, 255, 255, .62); white-space: nowrap; }
+.gtb { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
+.gtb b { font-size: 10.5px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 148px; }
+.gtb em { font-style: normal; font-family: var(--font-num, system-ui); font-size: 10.5px; font-weight: 800; color: #F7C93B; white-space: nowrap; }
+
+@media (max-width: 380px) {
+  .gctl .clabel { max-width: 46px; font-size: 9px; }
+  .cbtn { width: 38px; height: 38px; }
+  .gstack { width: 52px; }
+}
+@media (max-width: 520px) {
+  .gline small { display: none; }
+}
+/* 아주 좁은 화면(≤360px)에서는 바카라와 같이 라벨을 숨긴다 */
+@media (max-width: 360px) {
+  .gctl .clabel { display: none; }
+}
