@@ -737,10 +737,10 @@ body.is-evo-table .page { padding: 0; }
   border-top: 1px solid rgba(255, 255, 255, .05);
 }
 .bct__foot-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.bct__foot-l span { display: flex; align-items: baseline; gap: 5px; }
-.bct__foot-l em { font-style: normal; font-size: 11.5px; color: rgba(255, 255, 255, .8); transition: color .2s ease; }
-.bct__foot-l b { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; color: #F7C93B; transition: color .2s ease; }
-.bct__foot-l small { font-size: 9px; color: rgba(255, 255, 255, .45); }
+.bct__foot-l span { display: flex; align-items: baseline; gap: 5px; min-width: 0; flex-wrap: nowrap; }
+.bct__foot-l em { font-style: normal; font-size: 11.5px; color: rgba(255, 255, 255, .8); transition: color .2s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bct__foot-l b { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; color: #F7C93B; transition: color .2s ease; white-space: nowrap; flex: none; }
+.bct__foot-l small { font-size: 9px; color: rgba(255, 255, 255, .45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* 하단 바 상태 — 총 베팅금 / 이전 게임 당첨금 / 당첨금 */
 .bct__footmain[data-state="prev"] em { color: rgba(255, 255, 255, .62); }
 .bct__footmain[data-state="won"] em { color: #F6E3A3; }
@@ -755,6 +755,11 @@ body.is-evo-table .page { padding: 0; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px;
 }
 .bct__foottb em { font-style: normal; font-family: var(--font-num, system-ui); font-size: 11.5px; font-weight: 800; color: #F7C93B; white-space: nowrap; }
+
+/* 좁은 화면 — 라벨·금액만 한 줄로 (보조 문구는 숨겨 잘림을 막는다) */
+@media (max-width: 520px) {
+  .bct__footmain small { display: none; }
+}
 
 /* ============================================================
    6. 칩 · 카드 (공용)

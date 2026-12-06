@@ -2309,7 +2309,7 @@ class BaccaratTable extends TableBase {
       return {
         key: 'prev', label: '이전 게임 당첨금',
         net: prev ? Number(prev.net) || 0 : null,
-        sub: prev ? `지난 게임 ₩${fmt(prev.bet)} 베팅` : '아직 기록 없음',
+        sub: prev ? `지난 판 ₩${fmt(prev.bet)}` : '기록 없음',
       };
     }
     return {
