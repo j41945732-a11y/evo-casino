@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>EVO BJ QA</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0a0c10; }
+  #box { position: absolute; left: 0; top: 0; overflow: hidden; }
+  body.m #box { width: 306px; height: 660px; }
+  body.m #frame { width: 390px; height: 844px; transform: scale(.78); }
+  body.d #box { width: 636px; height: 360px; }
+  body.d #frame { width: 1440px; height: 810px; transform: scale(.44); }
+  #frame { border: 0; transform-origin: top left; display: block; }
+</style>
+</head>
+<body class="m">
+<div id="box"><iframe id="frame" src="./index.html#/game/blackjack/table-1"></iframe></div>
+<script>
+  if (new URLSearchParams(location.search).get('view') === 'desktop') document.body.className = 'd';
+</script>
+</body>
+</html>
