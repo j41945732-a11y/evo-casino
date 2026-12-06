@@ -1497,7 +1497,7 @@ body > .ct2__bonus[hidden]{display:none}
 .lv--blackjack .lv__table { background: transparent; }
 
 .bj3 {
-  position: relative; width: 100%; height: clamp(340px, 52vh, 540px);
+  position: relative; width: 100%; height: clamp(320px, 42vh, 520px);
   overflow: hidden; border-radius: 14px; background: #0E0802;
   isolation: isolate;
 }
@@ -1595,12 +1595,12 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__spot:hover:not(.is-locked):not(.is-idle) { background: radial-gradient(circle at 50% 32%, rgba(255, 255, 255, .3), rgba(255, 220, 150, .18) 70%); box-shadow: 0 0 0 3px rgba(255, 246, 216, .25); }
 .bj3__spot:active { transform: translate(-50%, -50%) scale(.97); }
 .bj3__spot--bet { width: 104px; height: 104px; left: 50%; top: 74%; border-style: solid; border-width: 3px; border-color: rgba(255, 255, 255, .8); }
-.bj3__spot--pairs { width: 92px; height: 92px; left: 19%; top: 70%; }
-.bj3__spot--tri { width: 92px; height: 92px; left: 81%; top: 70%; }
+.bj3__spot--pairs { width: 102px; height: 102px; left: 19%; top: 70%; }
+.bj3__spot--tri { width: 102px; height: 102px; left: 81%; top: 70%; }
 .bj3__spotin { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
 .bj3__spotin b { font-size: 17px; letter-spacing: .14em; font-weight: 800; }
 .bj3__spot--bet .bj3__spotin b { font-size: 21px; }
-.bj3__spotin small { font-family: var(--font-num); font-size: 8px; letter-spacing: .02em; opacity: .82; }
+.bj3__spotin small { font-family: var(--font-num); font-size: 7.5px; letter-spacing: 0; opacity: .85; white-space: nowrap; }
 .bj3__spot.is-idle { opacity: .82; }
 .bj3__spot.is-locked { cursor: default; }
 .bj3__spot.has-bet .bj3__spotin { opacity: 0; }
@@ -1615,7 +1615,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 슈 · 디스카드 트레이 --- */
 .bj3__shoe {
-  position: absolute; right: 10%; top: 40%; z-index: 4; width: 74px; height: 32px;
+  position: absolute; right: 6.5%; top: 51%; z-index: 4; width: 74px; height: 32px;
   transform: rotate(-14deg); border-radius: 5px 9px 9px 5px;
   background: linear-gradient(180deg, #322A20, #14100A);
   border: 1px solid rgba(246, 227, 163, .28);
@@ -1630,7 +1630,7 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__shoe i:nth-child(3) { left: 9px; top: 8px; background: linear-gradient(155deg, #E9E2D0, #C2B79B); }
 .bj3__shoe b { position: absolute; right: 6px; bottom: 45%; font-size: 6.5px; letter-spacing: .1em; color: rgba(246, 227, 163, .65); }
 .bj3__tray {
-  position: absolute; left: 10%; top: 41.5%; z-index: 4; width: 58px; height: 24px;
+  position: absolute; left: 6.5%; top: 53%; z-index: 4; width: 58px; height: 24px;
   transform: rotate(10deg); border-radius: 4px;
   background: linear-gradient(180deg, #3D2E1A, #1D1509);
   border: 1px solid rgba(246, 227, 163, .22);
@@ -1746,9 +1746,9 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__pill i { font-size: 6.5px; }
   .bj3__bandtext--wide { display: none; }
   .bj3__bandtext--narrow { display: block; font-size: 26px; letter-spacing: .1em; }
-  .bj3__shoe { width: 52px; height: 24px; right: 6%; top: 38%; }
+  .bj3__shoe { width: 52px; height: 24px; right: 4%; top: 50%; }
   .bj3__shoe i { width: 22px; height: 16px; }
-  .bj3__tray { width: 42px; height: 18px; left: 6%; top: 39%; }
+  .bj3__tray { width: 42px; height: 18px; left: 4%; top: 52%; }
   .bj3__banner { display: none !important; }
   .bj3__decision { gap: 6px; bottom: 2.5%; width: 95%; }
   .bj3__btn { height: 52px; border-radius: 10px; }
