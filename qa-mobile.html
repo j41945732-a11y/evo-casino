@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA · 모바일 390×844 미리보기</title>
+<style>
+  html, body { margin: 0; background: #111; color: #ddd; font-family: system-ui, sans-serif; }
+  .bar { padding: 8px 14px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+  .bar a { color: #9ecbff; }
+  .phone { width: 390px; height: 844px; margin: 6px 14px 20px; border: 1px solid #333; overflow: hidden; background: #120a1c; }
+  iframe { width: 390px; height: 844px; border: 0; display: block; }
+</style>
+</head>
+<body>
+  <div class="bar"><b>QA · 390 × 844</b><span>모바일 하단 UI 배치 확인용 임시 페이지</span></div>
+  <div class="phone"><iframe id="f" src="./index.html?qa=1#/game/baccarat/table-1" title="baccarat mobile"></iframe></div>
+  <script>
+    // 해시로 경로를 바꿔 볼 수 있게 한다(?hash=...)
+    const q = new URLSearchParams(location.search);
+    if (q.get('hash')) document.getElementById('f').src = './index.html?qa=1#' + q.get('hash');
+  </script>
+</body>
+</html>
