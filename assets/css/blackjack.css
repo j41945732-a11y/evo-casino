@@ -719,19 +719,19 @@
 /* ---------------- 7. 데스크톱 ---------------- */
 @media (min-width: 900px) {
   .bjv { --cw: 40px; align-items: center; }
-  .bjv__stage { width: 100%; max-width: 920px; flex: 0 0 auto; height: 54%; }
+  .bjv__stage { width: 100%; max-width: 920px; flex: 0 0 auto; height: 62%; }
   .bjv__felt { left: -2%; right: -2%; top: 150px; bottom: 6px; }
   .bjv__seats { top: 150px; bottom: 6px; }
   .bjv__dealer { width: 230px; height: 165px; top: 6px; }
   .bjv__shoe { right: max(24px, calc(50% - 300px)); top: 128px; }
-  .bjv__dcards .c3d { --cw: 58px; }
-  .bjv__seatcards .c3d { --cw: 38px; }
+  .bjv__dcards .c3d { --cw: 50px; }
+  .bjv__seatcards .c3d { --cw: 36px; }
   .bjv__main { width: 46px; height: 46px; font-size: 18px; }
   .bjv__main.has-bet { font-size: 12px; }
   .bjv__side { width: 26px; height: 26px; font-size: 8px; }
   .bjv__score { font-size: 13.5px; margin-top: 14px; }
   .bjv__banner { font-size: 12.5px; }
-  .bjv__actions { max-width: 460px; height: 128px; }
+  .bjv__actions { max-width: 460px; height: 118px; }
   .bjv__deal { width: 220px; height: 48px; }
   /* 결과·상태 바는 920px 중앙 정렬 (이전 보고서 10번) */
   .bjv__bar, .bjv__dock { width: 100%; max-width: 920px; margin: 0 auto; border-radius: 10px; }
@@ -739,14 +739,15 @@
   .bjv__panel { width: 100%; max-width: 920px; margin: 0 auto; }
   .bjv__menu { right: max(18px, calc(50% - 446px)); bottom: 96px; }
   .bjv__menusheet { right: max(18px, calc(50% - 446px)); bottom: 142px; }
-  .bjv__ribbon { top: 16%; font-size: 10px; }
+  .bjv__ribbon { top: 30%; font-size: 10px; }
+  .bjv__seat.has-cards .bjv__seatcards { height: 56px; }
   .bjv__row { font-size: 12.5px; }
   .bjv__row b { font-size: 14px; }
   .bjv__roundno { font-size: 11px; }
   .bjv__tableinfo { font-size: 12.5px; }
 }
 @media (min-width: 900px) and (max-height: 760px) {
-  .bjv__stage { height: 52%; }
+  .bjv__stage { height: 58%; }
   .bjv__felt { top: 106px; bottom: 6px; }
   .bjv__seats { top: 106px; bottom: 6px; }
   .bjv__dealer { width: 150px; height: 100px; top: 6px; }
