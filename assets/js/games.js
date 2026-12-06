@@ -3961,7 +3961,11 @@ class BlackjackTable extends TableBase {
       const before = this.q('[data-bj-cards="player"]')?.querySelectorAll('.c3d').length || 0;
       this.bj = res.hand;
       /* 추가 베팅 반영 + 한 장 공개 */
-      this.paintSpot(this.q('[data-bj-betzone]'), Number(res.hand?.main_bet || res.bet || bet * 2));
+      const doubled = Number(res.hand?.main_bet || res.bet || bet * 2);
+      const entry = this.bets.get('bet|');
+      if (entry) entry.amount = doubled;
+      this.paintSpot(this.q('[data-bj-betzone]'), doubled);
+      this.renderTotal();
       await this.dealMoreCards(res.hand?.player_cards || [], res.hand?.player_suits || [], before);
       if (this.destroyed) return;
       if (res.status === 'settled') {
