@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612209';
+import { api } from './api.js?v=202612210';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612209';
+} from './ui.js?v=202612210';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612209';
-import { sound } from './sound.js?v=202612209';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612209';
+} from './art.js?v=202612210';
+import { sound } from './sound.js?v=202612210';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612210';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3805,7 +3805,9 @@ class BlackjackTable extends TableBase {
     if (decision) decision.hidden = p !== 'playing';
     /* 베팅 스팟은 항상 보이게 두고, 베팅 시간이 아니면 잠금 표시만 한다 */
     if (betzone) betzone.classList.toggle('is-idle', p !== 'bet');
-    this.q('.bj3')?.classList.toggle('is-playing', p === 'playing' || p === 'insurance');
+    const stage = this.q('.bj3');
+    stage?.classList.toggle('is-playing', p === 'playing' || p === 'insurance');
+    stage?.classList.toggle('is-bet', p === 'bet');
     this.q('[data-bj-ins]')?.toggleAttribute('hidden', p !== 'insurance');
     if (p === 'insurance') {
       this.setStatus('INSURANCE', '인슈어런스를 선택해 주세요');

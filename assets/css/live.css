@@ -1608,7 +1608,8 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__spot.is-win { border-color: #8CF6CF; box-shadow: 0 0 0 2px rgba(140, 246, 207, .35), 0 0 18px rgba(140, 246, 207, .45); }
 .bj3__spot.is-lose { filter: saturate(.5) brightness(.82); }
 .bj3.is-playing .bj3__spot { opacity: .45; }
-.bj3.is-playing .bj3__banner { display: none; }
+.bj3__banner { display: none; }
+.bj3.is-bet .bj3__banner { display: block; }
 .bj3__spot .betspot--bj { width: auto; }
 .bj3__spot--bet .betspot--bj { top: auto; bottom: 4px; transform: translateX(-50%); align-items: center; flex-direction: column-reverse; }
 
