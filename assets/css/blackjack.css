@@ -202,10 +202,10 @@
 /* ---------------- 3. 자리 (5) ---------------- */
 .bjv__seats {
   position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: 0;
-  height: 100%;
+  left: 0;
+  right: 0;
+  top: 16%;
+  bottom: 34px;
   z-index: 7;
   pointer-events: none;
 }
@@ -221,11 +221,11 @@
   transform-origin: 50% 100%;
   transition: opacity .25s ease, filter .25s ease;
 }
-.bjv__seat--1 { left: 10%; bottom: 9%;  transform: translateX(-50%) rotate(7deg); }
-.bjv__seat--2 { left: 30%; bottom: 7.5%; transform: translateX(-50%) rotate(3.5deg); }
+.bjv__seat--1 { left: 11%; bottom: 9%;  transform: translateX(-50%) rotate(7deg); }
+.bjv__seat--2 { left: 30.5%; bottom: 7.5%; transform: translateX(-50%) rotate(3.5deg); }
 .bjv__seat--3 { left: 50%; bottom: 6%;   transform: translateX(-50%); }
-.bjv__seat--4 { left: 70%; bottom: 7.5%; transform: translateX(-50%) rotate(-3.5deg); }
-.bjv__seat--5 { left: 90%; bottom: 9%;   transform: translateX(-50%) rotate(-7deg); }
+.bjv__seat--4 { left: 69.5%; bottom: 7.5%; transform: translateX(-50%) rotate(-3.5deg); }
+.bjv__seat--5 { left: 89%; bottom: 9%;   transform: translateX(-50%) rotate(-7deg); }
 
 .bjv__seat.is-dim { opacity: .4; }
 .bjv__seat.is-dim .bjv__cluster { pointer-events: none; }
