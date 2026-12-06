@@ -17,7 +17,9 @@
   <div class="phone"><iframe id="f" src="./index.html?qa=1#/game/blackjack/table-1" title="mobile preview"></iframe></div>
   <script>
     const q = new URLSearchParams(location.search);
-    if (q.get('hash')) document.getElementById('f').src = './index.html?qa=1#' + q.get('hash');
+    const cb = q.get('cb') || String(Date.now());
+    const hash = q.get('hash') || '';
+    document.getElementById('f').src = './index.html?qa=1&cb=' + cb + hash;
   </script>
 </body>
 </html>
