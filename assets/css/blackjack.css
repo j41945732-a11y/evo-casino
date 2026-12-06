@@ -737,8 +737,9 @@
   .bjv__bar, .bjv__dock { width: 100%; max-width: 920px; margin: 0 auto; border-radius: 10px; }
   .bjv__dock { margin-bottom: 10px; max-width: 920px; }
   .bjv__panel { width: 100%; max-width: 920px; margin: 0 auto; }
-  .bjv__menu { right: max(18px, calc(50% - 446px)); bottom: 96px; }
-  .bjv__menusheet { right: max(18px, calc(50% - 446px)); bottom: 142px; }
+  .bjv__menu { right: max(18px, calc(50% - 446px)); bottom: 76px; }
+  .bjv__menusheet { right: max(18px, calc(50% - 446px)); bottom: 122px; }
+  .bjv[data-phase="bet"] .bjv__menu { display: none; }
   .bjv__ribbon { top: 30%; font-size: 10px; }
   .bjv__seat.has-cards .bjv__seatcards { height: 56px; }
   .bjv__row { font-size: 12.5px; }
