@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612158';
+import { api } from './api.js?v=202612159';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612158';
+} from './ui.js?v=202612159';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612158';
-import { sound } from './sound.js?v=202612158';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612158';
+} from './art.js?v=202612159';
+import { sound } from './sound.js?v=202612159';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612159';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3961,7 +3961,7 @@ class BlackjackTable extends TableBase {
       const before = this.q('[data-bj-cards="player"]')?.querySelectorAll('.c3d').length || 0;
       this.bj = res.hand;
       /* 추가 베팅 반영 + 한 장 공개 */
-      const doubled = Number(res.hand?.main_bet || res.bet || bet * 2);
+      const doubled = bet * 2;
       const entry = this.bets.get('bet|');
       if (entry) entry.amount = doubled;
       this.paintSpot(this.q('[data-bj-betzone]'), doubled);
@@ -3973,12 +3973,14 @@ class BlackjackTable extends TableBase {
         await this.revealDealer(res.hand);
         await this.finishBj(res);
       } else {
-        /* 서버가 핸드를 닫지 않은 경우에도 더블 후에는 더 받을 수 없다 */
+        /* 스플릿 — 더블한 손패를 마감하고 다음 손패로 넘어간 경우 */
+        this.bj = res.hand;
         this.renderActiveFromHand(res.hand);
         this.phase = 'playing';
         this.setBjPhase('playing');
         this.setBjBusy(false);
-        if (this.q('[data-bj-decision]')) this.q('[data-bj-decision]').hidden = true;
+        const b = this.q('[data-bj-banner]');
+        if (b) b.textContent = `HAND ${Number(res.hand?.active_hand ?? 0) + 1}`;
       }
     } catch (err) {
       if (err.isAuth) return this.ctx.onAuthError();
