@@ -477,6 +477,59 @@ export function authArt() {
 /* ---------- 게임 테이블 공용 ---------- */
 export const suitFor = (i) => ['s', 'h', 'd', 'c'][i % 4];
 
+/* ---------- 라이브 스튜디오 딜러 (장식 일러스트) ----------
+   Evolution 모바일 바카라 화면의 딜러 자리 — 실사 영상 대신 같은 구도·색감의 일러스트. */
+export function dealerPortrait() {
+  const uid = `dlp${(dealerPortrait.n = (dealerPortrait.n || 0) + 1)}`;
+  return `<svg class="dealer-svg" viewBox="0 0 160 210" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="${uid}hair" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4A2E1C"/><stop offset=".55" stop-color="#331F12"/><stop offset="1" stop-color="#1C110A"/>
+      </linearGradient>
+      <linearGradient id="${uid}skin" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#F7DCC4"/><stop offset=".6" stop-color="#EDC6A8"/><stop offset="1" stop-color="#D9A681"/>
+      </linearGradient>
+      <linearGradient id="${uid}gold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#DDB14A"/><stop offset=".45" stop-color="#C08E24"/><stop offset="1" stop-color="#8A5E12"/>
+      </linearGradient>
+      <linearGradient id="${uid}cloth" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#E0AE4A"/><stop offset=".5" stop-color="#C89232"/><stop offset="1" stop-color="#9A6A1B"/>
+      </linearGradient>
+      <radialGradient id="${uid}glow" cx=".5" cy=".2" r=".8">
+        <stop offset="0" stop-color="rgba(255,236,196,.35)"/><stop offset="1" stop-color="rgba(255,236,196,0)"/>
+      </radialGradient>
+    </defs>
+    <ellipse cx="80" cy="204" rx="62" ry="8" fill="rgba(0,0,0,.35)"/>
+    <ellipse cx="80" cy="96" rx="58" ry="70" fill="url(#${uid}glow)"/>
+    <!-- 뒤로 흐르는 머리 -->
+    <path d="M46 78c-4 26-6 52-2 74 2 12 8 16 14 16l-4-58Z" fill="url(#${uid}hair)"/>
+    <path d="M114 78c4 26 6 52 2 74-2 12-8 16-14 16l4-58Z" fill="url(#${uid}hair)"/>
+    <!-- 목 · 어깨 -->
+    <path d="M70 116h20v16c0 6-4 10-10 10s-10-4-10-10Z" fill="#E2B393"/>
+    <path d="M80 138c22 0 40 10 48 24 5 9 7 22 7 40H25c0-18 2-31 7-40 8-14 26-24 48-24Z" fill="url(#${uid}cloth)"/>
+    <path d="M80 138c22 0 40 10 48 24l-8 6c-8-12-23-20-40-20s-32 8-40 20l-8-6c8-14 26-24 48-24Z" fill="#F0DFC0" opacity=".55"/>
+    <!-- 얼굴 -->
+    <ellipse cx="80" cy="74" rx="25" ry="31" fill="url(#${uid}skin)"/>
+    <path d="M55 74c0-18 11-32 25-32s25 14 25 32c0 3-.4 6-1 9-2-14-12-22-24-22s-22 8-24 22c-.6-3-1-6-1-9Z" fill="url(#${uid}hair)"/>
+    <path d="M52 76c-3-22 6-40 28-40s31 18 28 40c-2 2-4 3-7 3 1-14-4-26-21-26S59 65 60 79c-3 0-6-1-8-3Z" fill="url(#${uid}hair)"/>
+    <path d="M56 62c4-14 14-22 24-22s20 8 24 22c-6-6-14-9-24-9s-18 3-24 9Z" fill="#53331D" opacity=".85"/>
+    <!-- 눈썹 · 눈 · 미소 -->
+    <path d="M66 70c3-2 7-2 10 0M84 70c3-2 7-2 10 0" stroke="#4A2C18" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M66 77c2.6-2 6-2 8.4 0-2 2.6-6.2 2.6-8.4 0ZM85.6 77c2.6-2 6-2 8.4 0-2 2.6-6.2 2.6-8.4 0Z" fill="#2B1A10"/>
+    <circle cx="70.5" cy="77.2" r=".8" fill="#fff"/><circle cx="90" cy="77.2" r=".8" fill="#fff"/>
+    <path d="M74 88c4 4 8 4 12 0" stroke="#A5533F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <ellipse cx="64" cy="84" rx="5" ry="3" fill="#E9A08B" opacity=".45"/>
+    <ellipse cx="96" cy="84" rx="5" ry="3" fill="#E9A08B" opacity=".45"/>
+    <!-- 옷깃 · 금장 -->
+    <path d="M80 138c8 0 15 2 21 5l-9 12-12 16-12-16-9-12c6-3 13-5 21-5Z" fill="#F4E7CB"/>
+    <path d="M80 150v21l-12-16 12-5Z" fill="#D9C79F"/>
+    <path d="M59 143c-8 6-13 15-15 25l14 4c2-9 6-16 12-21Z" fill="url(#${uid}gold)" opacity=".9"/>
+    <path d="M101 143c8 6 13 15 15 25l-14 4c-2-9-6-16-12-21Z" fill="url(#${uid}gold)" opacity=".9"/>
+    <rect x="88" y="128" width="20" height="9" rx="2" fill="#E9C86A" transform="rotate(-6 88 128)"/>
+    <rect x="90" y="130" width="16" height="5" rx="1" fill="#7C5A12" opacity=".65" transform="rotate(-6 88 128)"/>
+  </svg>`;
+}
+
 /* ---------- 라이브 스튜디오 딜러 실루엣 (장식) ---------- */
 export function dealerSilhouette() {
   const uid = `dlr${(dealerSilhouette.n = (dealerSilhouette.n || 0) + 1)}`;
