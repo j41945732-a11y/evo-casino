@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612147';
+import { api } from './api.js?v=202612148';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612147';
+} from './ui.js?v=202612148';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612147';
-import { sound } from './sound.js?v=202612147';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612147';
+} from './art.js?v=202612148';
+import { sound } from './sound.js?v=202612148';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612148';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1668,7 +1668,8 @@ class BacRoads {
       this.big.style.setProperty('--rcols', String(cols));
       this.big.innerHTML = html;
       const sc = this.big.parentElement;
-      if (sc && !this.folded) sc.scrollLeft = sc.scrollWidth - sc.clientWidth;
+      /* 기록이 화면 폭을 넘을 때만 오른쪽 끝(최신)으로 — 첫 기록이 가려지지 않게 */
+      if (sc && !this.folded) sc.scrollLeft = nCols > minCols ? sc.scrollWidth - sc.clientWidth : 0;
     }
 
     if (this.beads) {
@@ -1701,7 +1702,8 @@ class BacRoads {
       }
       host.innerHTML = html;
       const sc = host.parentElement;
-      if (sc) sc.scrollLeft = sc.scrollWidth - sc.clientWidth;
+      const used = list.length + (this.predict ? 1 : 0);
+      if (sc) sc.scrollLeft = used > fill ? sc.scrollWidth - sc.clientWidth : 0;
     };
     put(this.china?.beb, marks.beb, 26);
     put(this.china?.sm, marks.sm, 26);
@@ -1841,7 +1843,7 @@ class BaccaratTable extends TableBase {
                       <div class="cg cg--pig"><div class="cgscroll"><div class="cg__cells" data-china="pig"></div></div></div>
                     </div>
                   </div>
-                  <div class="bct__recentcol" data-recent></div>
+                  <div class="bct__recentcol" data-recents></div>
                   <button type="button" class="bct__fold" data-roadfold aria-expanded="true" aria-label="중국점 접기">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/><path d="M6 19l6-6 6 6"/></svg>
                   </button>
@@ -2297,7 +2299,7 @@ class BaccaratTable extends TableBase {
     const rn = this.q('[data-roundno]');
     if (rn && this.roundNo) rn.textContent = `# ${String(this.roundNo).slice(-5)}`;
     /* 오른쪽 세로 최근 결과 — 최근 6수를 위에서부터 */
-    const list = this.q('[data-recent]');
+    const list = this.q('[data-recents]');
     if (list) {
       list.innerHTML = rows.slice(-6).reverse().map((h) => {
         const k = h.outcome?.winner === 'player' ? 'p' : h.outcome?.winner === 'banker' ? 'b' : 't';
