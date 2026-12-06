@@ -1518,7 +1518,7 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__rib--l { left: 0; background: linear-gradient(90deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
 .bj3__rib--r { right: 0; background: linear-gradient(270deg, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
 .bj3__dealerart {
-  position: absolute; left: 50%; top: 0; width: 15%; min-width: 92px; max-width: 152px;
+  position: absolute; left: 50%; top: -3%; width: 16%; min-width: 96px; max-width: 150px;
   transform: translateX(-50%); z-index: 1; pointer-events: none;
 }
 .bj3__dealerart .dealer-svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .55)); }
@@ -1537,14 +1537,14 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__glowpath { fill: url(#bj3glow); }
 .bj3__band { fill: none; stroke: url(#bj3ribbon); stroke-width: 25; }
 .bj3__bandtext {
-  fill: #FFF8E4; font-family: var(--font-display); font-weight: 800; font-size: 22px;
-  letter-spacing: .14em; paint-order: stroke; stroke: rgba(78, 22, 6, .35); stroke-width: .5;
+  fill: #FFF8E4; font-family: var(--font-display); font-weight: 800; font-size: 19px;
+  letter-spacing: .1em; paint-order: stroke; stroke: rgba(78, 22, 6, .35); stroke-width: .5;
 }
 .bj3__bandtext--narrow { display: none; }
 
 /* --- 딜러 카드 · 점수 --- */
 .bj3__dealer {
-  position: absolute; left: 50%; top: 23.5%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 25%; transform: translateX(-50%);
   z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 4px;
   pointer-events: none;
 }
@@ -1577,7 +1577,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 플레이어 카드 --- */
 .bj3__player {
-  position: absolute; left: 50%; top: 49%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 58%; transform: translateX(-50%);
   z-index: 5; display: flex; align-items: flex-end; justify-content: center;
   pointer-events: none;
 }
@@ -1594,9 +1594,9 @@ body > .ct2__bonus[hidden]{display:none}
 }
 .bj3__spot:hover:not(.is-locked):not(.is-idle) { background: radial-gradient(circle at 50% 32%, rgba(255, 255, 255, .3), rgba(255, 220, 150, .18) 70%); box-shadow: 0 0 0 3px rgba(255, 246, 216, .25); }
 .bj3__spot:active { transform: translate(-50%, -50%) scale(.97); }
-.bj3__spot--bet { width: 112px; height: 112px; left: 50%; top: 79%; border-style: solid; border-width: 3px; border-color: rgba(255, 255, 255, .8); }
-.bj3__spot--pairs { width: 96px; height: 96px; left: 20%; top: 73%; }
-.bj3__spot--tri { width: 96px; height: 96px; left: 80%; top: 73%; }
+.bj3__spot--bet { width: 104px; height: 104px; left: 50%; top: 84%; border-style: solid; border-width: 3px; border-color: rgba(255, 255, 255, .8); }
+.bj3__spot--pairs { width: 92px; height: 92px; left: 19%; top: 80%; }
+.bj3__spot--tri { width: 92px; height: 92px; left: 81%; top: 80%; }
 .bj3__spotin { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
 .bj3__spotin b { font-size: 17px; letter-spacing: .14em; font-weight: 800; }
 .bj3__spot--bet .bj3__spotin b { font-size: 21px; }
@@ -1635,7 +1635,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 상태 배너 --- */
 .bj3__banner {
-  position: absolute; left: 50%; top: 4%; transform: translateX(-50%); z-index: 8;
+  position: absolute; left: 50%; top: 2.5%; transform: translateX(-50%); z-index: 8;
   font-family: var(--font-display); font-size: 12px; letter-spacing: .24em; font-weight: 800;
   color: rgba(255, 244, 214, .92); white-space: nowrap;
   text-shadow: 0 2px 8px rgba(0, 0, 0, .9), 0 0 22px rgba(0, 0, 0, .7);
@@ -1727,10 +1727,10 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__cards--dealer .c3d { --cw: 54px; }
   .bj3__cards--player .c3d { --cw: 58px; }
   .bj3__cards .c3d + .c3d { margin-left: -10px; }
-  .bj3__dealer { top: 24%; }
-  .bj3__player { top: 50%; }
-  .bj3__spot--bet { width: 84px; height: 84px; top: 78%; }
-  .bj3__spot--pairs, .bj3__spot--tri { width: 72px; height: 72px; top: 72%; }
+  .bj3__dealer { top: 25%; }
+  .bj3__player { top: 57%; }
+  .bj3__spot--bet { width: 82px; height: 82px; top: 82%; }
+  .bj3__spot--pairs, .bj3__spot--tri { width: 70px; height: 70px; top: 78%; }
   .bj3__spot--pairs { left: 19%; }
   .bj3__spot--tri { left: 81%; }
   .bj3__spotin b { font-size: 13px; }
@@ -1762,3 +1762,5 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__spot--pairs, .bj3__spot--tri { left: 17%; }
   .bj3__spot--tri { left: 83%; }
 }
+.bj3__pill.is-off { opacity: 0; }
+.bj3__pill { transition: opacity .18s; }
