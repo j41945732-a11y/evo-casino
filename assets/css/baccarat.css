@@ -137,8 +137,8 @@ body.is-evo-table .page { padding: 0; }
 
 /* 딜러 */
 .bct__dealer {
-  position: absolute; left: 50%; bottom: 21%;
-  height: 76%; max-height: 210px;
+  position: absolute; left: 50%; bottom: 34%;
+  height: 66%;
   transform: translateX(-50%);
   display: block; pointer-events: none;
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .55));

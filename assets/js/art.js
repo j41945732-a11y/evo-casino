@@ -481,7 +481,7 @@ export const suitFor = (i) => ['s', 'h', 'd', 'c'][i % 4];
    Evolution 모바일 바카라 화면의 딜러 자리 — 실사 영상 대신 같은 구도·색감의 일러스트. */
 export function dealerPortrait() {
   const uid = `dlp${(dealerPortrait.n = (dealerPortrait.n || 0) + 1)}`;
-  return `<svg class="dealer-svg" viewBox="0 0 160 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+  return `<svg class="dealer-svg" viewBox="0 0 160 150" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="${uid}hair" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#2B2119"/><stop offset=".6" stop-color="#1A130E"/><stop offset="1" stop-color="#0E0A07"/>
