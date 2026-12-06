@@ -4484,8 +4484,14 @@ class BlackjackTable extends TableBase {
           ? `<div class="lv__zones">${hands.map((h, i) => `<span class="zlog ${(h.outcome === 'win' || h.outcome === 'dealer_bust') ? 'is-win' : h.outcome === 'push' ? 'is-push' : 'is-lose'}">HAND ${i + 1} ${h.total ?? ''} <b>${handKo[h.outcome] || '—'} ${h.payout ? `+${fmt((h.payout || 0) - (h.bet || 0))}` : `-${fmt(h.bet || 0)}`}</b></span>`).join('')}</div>`
           : '';
         el.hidden = false;
-        el.className = `lv__result ${net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose'}`;
-        el.innerHTML = `<div class="lv__result-main"><b>${net > 0 ? 'WIN' : net === 0 ? 'PUSH' : 'NO WIN'}</b>
+        /* 큰 제목은 '내 손패의 결과'를 따른다 — 사이드 베팅으로 순액이 +여도 본 손패가 푸시면 PUSH */
+        const head = ({ blackjack: 'BLACKJACK!', win: 'WIN', dealer_bust: 'WIN', push: 'PUSH', lose: 'NO WIN', bust: 'BUST', dealer_blackjack: 'NO WIN' }[outcome])
+          || (net > 0 ? 'WIN' : net === 0 ? 'PUSH' : 'NO WIN');
+        const tone = head === 'PUSH' ? 'is-push'
+          : (head === 'NO WIN' || head === 'BUST') ? 'is-lose'
+            : 'is-win';
+        el.className = `lv__result ${tone}`;
+        el.innerHTML = `<div class="lv__result-main"><b>${head}</b>
             <span>${esc(txt)} · ${res.hand?.player_total} vs ${res.hand?.dealer_total} · 지급 ${fmt(res.payout)}</span>${handRows}</div>
           <div class="lv__result-amt"><b>${net > 0 ? '+' : net < 0 ? '-' : ''}${fmt(Math.abs(net))}</b><span>보유 ${fmt(res.balance)}</span></div>`;
         el.querySelector('[data-bj-next]')?.addEventListener('click', () => this.resetBjTable());
