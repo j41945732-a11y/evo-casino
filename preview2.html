@@ -14,9 +14,11 @@
 </style>
 </head>
 <body class="m">
-<div id="box"><iframe id="frame" src="./index.html#/game/blackjack/table-1"></iframe></div>
+<div id="box"><iframe id="frame"></iframe></div>
 <script>
-  if (new URLSearchParams(location.search).get('view') === 'desktop') document.body.className = 'd';
+  const q = new URLSearchParams(location.search);
+  if (q.get('view') === 'desktop') document.body.className = 'd';
+  document.getElementById('frame').src = './index.html?v=' + (q.get('v') || Date.now()) + '#/game/blackjack/table-1';
 </script>
 </body>
 </html>
