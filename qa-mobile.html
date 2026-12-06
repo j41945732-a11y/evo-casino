@@ -18,7 +18,7 @@
   <script>
     const q = new URLSearchParams(location.search);
     const cb = q.get('cb') || String(Date.now());
-    const hash = q.get('hash') || '';
+    const hash = q.get('hash') ? '#' + q.get('hash') : '';
     document.getElementById('f').src = './index.html?qa=1&cb=' + cb + hash;
   </script>
 </body>
