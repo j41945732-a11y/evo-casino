@@ -484,72 +484,70 @@ export function dealerPortrait() {
   return `<svg class="dealer-svg" viewBox="0 0 160 210" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="${uid}hair" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#5A3822"/><stop offset=".45" stop-color="#3A2314"/><stop offset="1" stop-color="#1E1209"/>
+        <stop offset="0" stop-color="#2B2119"/><stop offset=".6" stop-color="#1A130E"/><stop offset="1" stop-color="#0E0A07"/>
       </linearGradient>
       <linearGradient id="${uid}skin" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#F9E1CB"/><stop offset=".55" stop-color="#EFC9AB"/><stop offset="1" stop-color="#DCA985"/>
+        <stop offset="0" stop-color="#F3D6BC"/><stop offset=".55" stop-color="#E6C0A0"/><stop offset="1" stop-color="#D0A17C"/>
       </linearGradient>
-      <linearGradient id="${uid}blazer" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2A3050"/><stop offset=".55" stop-color="#1B2038"/><stop offset="1" stop-color="#0E1222"/>
+      <linearGradient id="${uid}vest" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#20263C"/><stop offset=".55" stop-color="#141A2C"/><stop offset="1" stop-color="#0A0E19"/>
       </linearGradient>
-      <linearGradient id="${uid}blazerHi" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#3A4268"/><stop offset="1" stop-color="#1C2138"/>
+      <linearGradient id="${uid}vestHi" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#333C5A"/><stop offset="1" stop-color="#1B2136"/>
+      </linearGradient>
+      <linearGradient id="${uid}shirt" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#F2F0EA"/><stop offset="1" stop-color="#DCD8CE"/>
       </linearGradient>
       <linearGradient id="${uid}gold" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#DDB14A"/><stop offset=".45" stop-color="#C08E24"/><stop offset="1" stop-color="#8A5E12"/>
       </linearGradient>
       <radialGradient id="${uid}glow" cx=".5" cy=".28" r=".72">
-        <stop offset="0" stop-color="rgba(255,236,196,.30)"/><stop offset="1" stop-color="rgba(255,236,196,0)"/>
+        <stop offset="0" stop-color="rgba(255,236,196,.28)"/><stop offset="1" stop-color="rgba(255,236,196,0)"/>
       </radialGradient>
     </defs>
-    <ellipse cx="80" cy="206" rx="60" ry="7" fill="rgba(0,0,0,.32)"/>
-    <ellipse cx="80" cy="80" rx="56" ry="66" fill="url(#${uid}glow)"/>
+    <ellipse cx="80" cy="206" rx="58" ry="7" fill="rgba(0,0,0,.32)"/>
+    <ellipse cx="80" cy="78" rx="54" ry="64" fill="url(#${uid}glow)"/>
 
-    <!-- 뒤로 흐르는 머리 (어깨 뒤) -->
-    <path d="M80 24c-25 0-42 18-42 40 0 13 3 24 3 37 0 16-3 31-8 47 7 6 14 9 22 10l7-31h36l7 31c8-1 15-4 22-10-5-16-8-31-8-47 0-13 3-24 3-37 0-22-17-40-42-40Z" fill="url(#${uid}hair)"/>
+    <!-- 몸통: 어깨 → 가슴 (목과 이어지는 사선) -->
+    <path d="M80 116c-17 0-31 5-41 15-10 10-16 24-19 39-2 12-3 26-3 40h126c0-14-1-28-3-40-3-15-9-29-19-39-10-10-24-15-41-15Z" fill="url(#${uid}vest)"/>
+    <!-- 셔츠: 어깨 안쪽 · 가슴 -->
+    <path d="M61 121c-8 4-15 9-20 15l16 22 23 52 23-52 16-22c-5-6-12-11-20-15l-19 16Z" fill="url(#${uid}shirt)"/>
+    <!-- 조끼 라펠 -->
+    <path d="M61 121c-9 5-16 11-21 17-9 11-14 25-17 40-2 11-3 22-3 32h20l8-46c2-13 6-24 13-32l13-11Z" fill="url(#${uid}vestHi)"/>
+    <path d="M99 121c9 5 16 11 21 17 9 11 14 25 17 40 2 11 3 22 3 32h-20l-8-46c-2-13-6-24-13-32l-13-11Z" fill="url(#${uid}vestHi)"/>
+    <path d="M61 121c9 1 14 6 19 16-8 3-14 9-18 17l-9-16c2-7 5-13 8-17Z" fill="#F7F5EF" opacity=".55"/>
+    <!-- 셔츠 단추 -->
+    <circle cx="80" cy="150" r="1.3" fill="#C9C4B6"/><circle cx="80" cy="162" r="1.3" fill="#C9C4B6"/><circle cx="80" cy="174" r="1.3" fill="#C9C4B6"/>
+    <!-- 조끼 단추 -->
+    <circle cx="66" cy="152" r="1.4" fill="#8E7A3E"/><circle cx="66" cy="166" r="1.4" fill="#8E7A3E"/>
+    <circle cx="94" cy="152" r="1.4" fill="#8E7A3E"/><circle cx="94" cy="166" r="1.4" fill="#8E7A3E"/>
 
-    <!-- 몸통 (어깨 → 가슴) : 목과 이어지는 곡선 -->
-    <path d="M80 121c-15 0-28 5-38 14-10 9-16 22-19 37-2 12-3 25-3 38h120c0-13-1-26-3-38-3-15-9-28-19-37-10-9-23-14-38-14Z" fill="url(#${uid}blazer)"/>
-    <!-- 어깨 하이라이트 -->
-    <path d="M80 121c-15 0-28 5-38 14 2 6 6 9 12 10 7-7 16-11 26-11s19 4 26 11c6-1 10-4 12-10-10-9-23-14-38-14Z" fill="#3B4470" opacity=".55"/>
+    <!-- 목 -->
+    <path d="M67 78h26v32c0 9-6 15-13 15s-13-6-13-15Z" fill="#E2B995"/>
+    <path d="M67 86c4 9 22 9 26 0v8c-4 8-22 8-26 0Z" fill="#8C5638" opacity=".2"/>
+    <!-- 셔츠 깃 -->
+    <path d="M69 116l11 9 11-9 6 7-17 14-17-14Z" fill="#FBF9F3"/>
+    <path d="M80 125l17-9 4 5-15 14-6-6Z" fill="#EDEAE1"/>
+    <!-- 보타이 -->
+    <path d="M80 124l-9-4c-2 3-2 8 0 11l9-3Z" fill="#0E1119"/>
+    <path d="M80 124l9-4c2 3 2 8 0 11l-9-3Z" fill="#141824"/>
+    <rect x="77.6" y="123.4" width="4.8" height="5.6" rx="1.4" fill="#232838"/>
 
-    <!-- 목 (턱 아래에서 몸통으로 이어진다) -->
-    <path d="M68 80h24v30c0 10-6 16-12 16s-12-6-12-16Z" fill="#E6B696"/>
-    <path d="M68 86c4 9 20 9 24 0v8c-3 8-21 8-24 0Z" fill="#8C5638" opacity=".22"/>
-
-    <!-- 블라우스 · 셔츠 깃 -->
-    <path d="M80 121c-8 0-15 2-21 5l12 16 9 9 9-9 12-16c-6-3-13-5-21-5Z" fill="#F8F0DE"/>
-    <path d="M59 126l13 8-6 10-12-13Z" fill="#FFFDF6"/>
-    <path d="M101 126l-13 8 6 10 12-13Z" fill="#FFFDF6"/>
-    <!-- 재킷 라펠 -->
-    <path d="M56 131c-8 8-13 19-15 31l14 6c3-12 7-21 13-27Z" fill="url(#${uid}blazerHi)"/>
-    <path d="M104 131c8 8 13 19 15 31l-14 6c-3-12-7-21-13-27Z" fill="url(#${uid}blazerHi)"/>
-    <path d="M104 131c4 4 7 9 9 15l-4 2c-2-6-5-11-9-14Z" fill="#4B5480" opacity=".5"/>
-
-    <!-- 얼굴 -->
-    <ellipse cx="80" cy="60" rx="23" ry="29" fill="url(#${uid}skin)"/>
     <!-- 귀 -->
-    <ellipse cx="57" cy="63" rx="3.4" ry="5" fill="#EFC9AB"/>
-    <ellipse cx="103" cy="63" rx="3.4" ry="5" fill="#EFC9AB"/>
-    <!-- 앞머리 -->
-    <path d="M57 60c0-19 10-32 23-32s23 13 23 32c-2-8-4-13-8-17-3-2-6-3-9-3-6 6-16 9-26 8-1 4-2 8-3 12Z" fill="url(#${uid}hair)"/>
-    <path d="M57 58c1-6 4-12 8-15-2 6-3 12-3 18-2 0-4-1-5-3Z" fill="#6B4529" opacity=".5"/>
-
-    <!-- 눈썹 · 눈 · 미소 -->
-    <path d="M67 57c3-2 7-2 10 0M83 57c3-2 7-2 10 0" stroke="#4A2C18" stroke-width="1.7" fill="none" stroke-linecap="round"/>
-    <path d="M67 64c2.6-2 6-2 8.4 0-2 2.6-6.2 2.6-8.4 0ZM84.6 64c2.6-2 6-2 8.4 0-2 2.6-6.2 2.6-8.4 0Z" fill="#2B1A10"/>
-    <circle cx="71.4" cy="64.4" r=".9" fill="#fff"/><circle cx="89.6" cy="64.4" r=".9" fill="#fff"/>
-    <path d="M80 66v7l3 1" stroke="#C08E6A" stroke-width="1.3" fill="none" stroke-linecap="round"/>
-    <path d="M74 78c4 4 8 4 12 0" stroke="#B25A45" stroke-width="2.1" fill="none" stroke-linecap="round"/>
-    <ellipse cx="64" cy="73" rx="5" ry="3" fill="#E99A88" opacity=".4"/>
-    <ellipse cx="96" cy="73" rx="5" ry="3" fill="#E99A88" opacity=".4"/>
-
-    <!-- 앞으로 흐르는 머리 (어깨 위) -->
-    <path d="M52 56c-5 22-6 45-3 66 2 10 8 13 13 11-4-24-4-51 0-74Z" fill="url(#${uid}hair)"/>
-    <path d="M108 56c5 22 6 45 3 66-2 10-8 13-13 11 4-24 4-51 0-74Z" fill="url(#${uid}hair)"/>
-    <path d="M55 62c-3 18-4 38-2 56" stroke="#6B4529" stroke-width="1.6" fill="none" opacity=".35"/>
-    <path d="M105 62c3 18 4 38 2 56" stroke="#6B4529" stroke-width="1.6" fill="none" opacity=".35"/>
-
+    <ellipse cx="56" cy="62" rx="3.6" ry="5.2" fill="#E2B995"/>
+    <ellipse cx="104" cy="62" rx="3.6" ry="5.2" fill="#E2B995"/>
+    <!-- 얼굴 (각진 턱) -->
+    <path d="M80 30c14 0 24 11 24 26 0 8-2 15-6 21-4 7-11 11-18 11s-14-4-18-11c-4-6-6-13-6-21 0-15 10-26 24-26Z" fill="url(#${uid}skin)"/>
+    <!-- 짧은 머리 -->
+    <path d="M80 28c14 0 24 10 25 24-2-3-4-5-6-6-1 3-3 5-6 6 1-4 0-7-2-9-6 4-16 6-27 5-2 0-3 2-3 5-2-1-4-3-6-5 1-12 11-20 25-20Z" fill="url(#${uid}hair)"/>
+    <path d="M55 48c-1 8 0 14 2 19-3-1-5-4-5-9 0-4 1-8 3-10Z" fill="#161009"/>
+    <path d="M105 48c1 8 0 14-2 19 3-1 5-4 5-9 0-4-1-8-3-10Z" fill="#161009"/>
+    <!-- 눈썹 · 눈 · 입 -->
+    <path d="M67 55c3-2 7-2 10 0M83 55c3-2 7-2 10 0" stroke="#3B2717" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <path d="M67 63c2.6-2 6-2 8.6 0-2 2.4-6.4 2.4-8.6 0ZM84.4 63c2.6-2 6-2 8.6 0-2 2.4-6.4 2.4-8.6 0Z" fill="#241608"/>
+    <circle cx="71.6" cy="63.4" r=".85" fill="#fff"/><circle cx="89.2" cy="63.4" r=".85" fill="#fff"/>
+    <path d="M80 64v8l3 1" stroke="#C4906A" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M73 80c4.6 2.4 9.4 2.4 14 0" stroke="#A9573F" stroke-width="2.1" fill="none" stroke-linecap="round"/>
     <!-- 금장 이름표 -->
     <rect x="92" y="146" width="20" height="9" rx="2" fill="url(#${uid}gold)" transform="rotate(-7 92 146)"/>
     <rect x="94" y="148" width="16" height="5" rx="1" fill="#6E4C0C" opacity=".55" transform="rotate(-7 92 146)"/>
