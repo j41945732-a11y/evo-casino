@@ -743,12 +743,13 @@ body.is-evo-table .page { padding: 0; }
 /* 중앙 칩 스택 */
 .bct__chipwrap { position: relative; flex: none; display: grid; place-items: center; }
 .bct__stack {
-  position: relative; width: 50px; height: 50px;
+  position: relative; width: 46px; height: 46px;
   background: none; border: 0; padding: 0; cursor: pointer;
 }
-.bct__stack .cchip { --cs: 44px; position: absolute; left: 3px; top: 3px; }
-.bct__stack .cchip--sh1 { left: -1px; top: 8px; --cs: 36px; }
-.bct__stack .cchip--sh2 { left: 9px; top: 8px; --cs: 36px; }
+.bct__stack .cchip { --cs: 42px; position: absolute; left: 2px; top: 0; }
+.bct__stack .cchip--sh1 { left: 0; top: 9px; --cs: 30px; }
+.bct__stack .cchip--sh2 { left: 14px; top: 9px; --cs: 30px; }
+.bct__stack .cchip--sh1 b, .bct__stack .cchip--sh2 b { opacity: 0; }
 .bct__stack[aria-expanded="true"] .cchip:last-child { transform: translateY(-5px) scale(1.04); }
 .bct__chipmenu {
   position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);

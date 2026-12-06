@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612140';
+import { api } from './api.js?v=202612141';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612140';
+} from './ui.js?v=202612141';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612140';
-import { sound } from './sound.js?v=202612140';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612140';
+} from './art.js?v=202612141';
+import { sound } from './sound.js?v=202612141';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612141';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1633,10 +1633,20 @@ class BacRoads {
     return { c, r: 0 };
   }
 
+  /* 화면 폭을 가득 채우는 최소 열 수 — 그림장이 오른쪽에 비어 보이지 않게 */
+  fillCols(host, cellVar, fallback) {
+    const sc = host?.parentElement;
+    const avail = sc?.clientWidth || 0;
+    if (!avail) return fallback;
+    const cw = parseFloat(getComputedStyle(host).getPropertyValue(cellVar)) || 14;
+    return Math.max(fallback, Math.ceil((avail + 1) / cw));
+  }
+
   render() {
     const { grid, nCols, heights } = bacRoadLayout(this.outcomes);
     const pred = this.nextCell();
-    const cols = Math.max(nCols, BCT_MIN_COLS, pred ? pred.c + 1 : 0);
+    const minCols = this.big ? this.fillCols(this.big, '--rdw', BCT_MIN_COLS) : BCT_MIN_COLS;
+    const cols = Math.max(nCols, minCols, pred ? pred.c + 1 : 0);
 
     if (this.big) {
       let html = '';
@@ -1658,7 +1668,7 @@ class BacRoads {
       this.big.style.setProperty('--rcols', String(cols));
       this.big.innerHTML = html;
       const sc = this.big.parentElement;
-      if (sc && !this.folded) sc.scrollLeft = sc.scrollWidth;
+      if (sc && !this.folded) sc.scrollLeft = sc.scrollWidth - sc.clientWidth;
     }
 
     if (this.beads) {
@@ -1677,7 +1687,8 @@ class BacRoads {
     const marks = bacChinaMarks(heights);
     const put = (host, list, minCells) => {
       if (!host) return;
-      const cells = Math.max(list.length + (this.predict ? 1 : 0), minCells);
+      const fill = this.fillCols(host, '--cdw', minCells);
+      const cells = Math.max(list.length + (this.predict ? 1 : 0), fill);
       let html = '';
       for (let i = 0; i < cells; i += 1) {
         const m = list[i];
@@ -1690,7 +1701,7 @@ class BacRoads {
       }
       host.innerHTML = html;
       const sc = host.parentElement;
-      if (sc) sc.scrollLeft = sc.scrollWidth;
+      if (sc) sc.scrollLeft = sc.scrollWidth - sc.clientWidth;
     };
     put(this.china?.beb, marks.beb, 26);
     put(this.china?.sm, marks.sm, 26);
