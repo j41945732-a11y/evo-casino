@@ -606,8 +606,10 @@ body.is-evo-table .page { padding: 0; }
   -webkit-mask: var(--ppl-mask) center / contain no-repeat;
   mask: var(--ppl-mask) center / contain no-repeat;
 }
-.bct__zone--p .bct__zinfo { right: 9px; top: 11px; align-items: flex-end; color: #BBD3FF; }
-.bct__zone--b .bct__zinfo { left: 9px; top: 11px; align-items: flex-start; color: #FFC4B8; }
+/* 이번 라운드 금액 — 무 아치(z-index 4)에 가려지지 않도록 각 구역의 바깥쪽,
+   % 링 바로 아래에 둔다 (플레이어 왼쪽 / 뱅커 오른쪽) */
+.bct__zone--p .bct__zinfo { left: 9px; right: auto; top: 52px; align-items: flex-start; color: #BBD3FF; }
+.bct__zone--b .bct__zinfo { right: 9px; left: auto; top: 52px; align-items: flex-end; color: #FFC4B8; }
 .bct__zone--t .bct__zinfo { left: 50%; transform: translateX(-50%); top: 60px; align-items: center; color: #CBF3B8; }
 .bct__zone--p .bct__zinfo b, .bct__zone--b .bct__zinfo b, .bct__zone--t .bct__zinfo b { color: inherit; }
 

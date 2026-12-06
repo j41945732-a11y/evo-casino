@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612171';
+import { api } from './api.js?v=202612201';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612171';
+} from './ui.js?v=202612201';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612171';
-import { sound } from './sound.js?v=202612171';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612171';
+} from './art.js?v=202612201';
+import { sound } from './sound.js?v=202612201';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612201';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3657,72 +3657,108 @@ class BlackjackTable extends TableBase {
     super(ctx, game, {
       auto: false, actionLabel: 'DEAL · 베팅 시작',
       pays: [
-        ['블랙잭', '2.50×'], ['승리', '2.00×'], ['푸시', '1.00×'],
-        ['퍼펙트 페어 · 믹스드', '5:1'], ['퍼펙트 페어 · 컬러', '10:1'], ['퍼펙트 페어 · 퍼펙트', '25:1'],
+        ['블랙잭', '3:2'], ['승리', '1:1'], ['푸시', '반환'], ['인슈어런스', '2:1'],
+        ['퍼펙트 페어 · 믹스드', '6:1'], ['퍼펙트 페어 · 컬러', '12:1'], ['퍼펙트 페어 · 퍼펙트', '25:1'],
         ['21+3 · 플러시', '5:1'], ['21+3 · 스트레이트', '10:1'], ['21+3 · 쓰리 오브 어 카인드', '30:1'],
         ['21+3 · 스트레이트 플러시', '40:1'], ['21+3 · 수티드 트립스', '100:1'],
       ],
       rules: [
-        '딜러와 플레이어가 21에 가까운 쪽이 이깁니다. A는 1 또는 11, J·Q·K는 10입니다.',
-        '처음 두 장이 A+10(블랙잭)이면 2.5배, 일반 승리는 2배, 비기면 반환됩니다.',
-        'HIT로 한 장 더 받고 STAND로 딜러와 승부합니다. 21을 넘으면 즉시 버스트입니다.',
-        'DOUBLE DOWN은 첫 두 장에서 베팅을 2배로 올리고 한 장만 더 받은 뒤 자동으로 멈춥니다.',
-        'SPLIT은 같은 값의 두 장을 두 손패로 나눕니다(1회). 두 손패를 차례로 플레이합니다. A 스플릿은 한 장씩 받고 바로 정산됩니다.',
-        '퍼펙트 페어: 플레이어 첫 두 장이 같은 숫자 — 믹스드 5:1, 같은 색 10:1, 같은 무늬 25:1.',
-        '21+3: 플레이어 두 장 + 딜러 업카드 — 플러시 5:1, 스트레이트 10:1, 쓰리 오브 어 카인드 30:1, 스트레이트 플러시 40:1, 수티드 트립스 100:1.',
-        '딜러는 17 이상에서 멈춥니다.',
+        '딜러와 21에 가까운 쪽이 이깁니다. A는 1 또는 11, J·Q·K는 10입니다. 8덱(416장)으로 진행합니다.',
+        '처음 두 장이 A+10(블랙잭)이면 3:2(2.5배)로 지급합니다. 일반 승리는 1:1(2배), 비기면 반환됩니다.',
+        'HIT로 한 장 더, STAND로 딜러와 승부합니다. 21을 넘으면 버스트로 즉시 패배합니다.',
+        'DOUBLE DOWN은 첫 두 장에서만, 베팅을 2배로 올리고 한 장만 받습니다. 스플릿한 손패에서는 더블할 수 없습니다.',
+        'SPLIT은 같은 값의 두 장을 1회 나눕니다. A 스플릿은 한 장씩만 받고 바로 정산합니다. 스플릿으로 만든 21은 블랙잭이 아닙니다.',
+        '딜러 업카드가 A면 인슈어런스를 제안하고 블랙잭 여부를 미리 확인합니다. 보험금은 본 베팅의 절반, 딜러 블랙잭 시 2:1 지급입니다. 10·그림 업카드에는 인슈어런스가 없습니다.',
+        '퍼펙트 페어: 첫 두 장이 같은 숫자 — 믹스드 6:1, 같은 색 12:1, 같은 무늬 25:1.',
+        '21+3: 내 두 장 + 딜러 업카드 — 플러시 5:1, 스트레이트 10:1, 트립스 30:1, 스트레이트 플러시 40:1, 수티드 트립스 100:1.',
+        '딜러는 소프트 17을 포함해 17 이상이면 멈춥니다(S17).',
       ],
       tip: 'HIT·STAND·DOUBLE·SPLIT 로 진행합니다. 사이드 베팅은 카드가 공개되는 즉시 서버가 판정합니다.',
       stage: () => `
-        <div class="bj2">
-          <svg class="bj2__arc" viewBox="0 0 800 460" preserveAspectRatio="none" aria-hidden="true">
-            <path class="bj2__arc-band" d="M -40 20 C 170 470 630 470 840 20" />
-            <path class="bj2__arc-dash" d="M -40 52 C 172 492 628 492 840 52" />
-          </svg>
-          <span class="bj2__rule" aria-hidden="true">BLACKJACK PAYS 3:2 · DEALER STANDS ON 17</span>
-          <div class="bj2__dealer">
-            <span class="bj2__label">DEALER <b data-bj-total="dealer">—</b></span>
-            <div class="bj2__cards" data-bj-cards="dealer"></div>
+        <div class="bj3">
+          <div class="bj3__studio" aria-hidden="true">
+            <span class="bj3__wall"></span>
+            <span class="bj3__rib bj3__rib--l"></span>
+            <span class="bj3__rib bj3__rib--r"></span>
+            <span class="bj3__dealerart">${dealerPortrait()}</span>
+            <span class="bj3__sign">BLACKJACK · LIVE</span>
           </div>
-          <div class="bj2__center">
-            <div class="bj2__banner" data-bj-banner>PLACE YOUR BET</div>
-            <div class="bj2__ins" data-bj-ins hidden>
+          <div class="bj3__table">
+            <svg class="bj3__surface" viewBox="0 0 1000 540" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="bj3felt" x1=".1" y1="0" x2=".9" y2="1">
+                  <stop offset="0" stop-color="#E5D6AC"/><stop offset=".36" stop-color="#D6C293"/>
+                  <stop offset=".72" stop-color="#C0A878"/><stop offset="1" stop-color="#9A8454"/>
+                </linearGradient>
+                <linearGradient id="bj3rail" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#7A5426"/><stop offset=".5" stop-color="#4E3316"/><stop offset="1" stop-color="#2A1908"/>
+                </linearGradient>
+                <linearGradient id="bj3ribbon" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" stop-color="#A8171F"/><stop offset=".34" stop-color="#D33B1E"/>
+                  <stop offset=".68" stop-color="#E98A1E"/><stop offset="1" stop-color="#F4C62B"/>
+                </linearGradient>
+                <radialGradient id="bj3glow" cx=".5" cy=".05" r=".85">
+                  <stop offset="0" stop-color="#FFF6DA" stop-opacity=".55"/><stop offset="1" stop-color="#FFF6DA" stop-opacity="0"/>
+                </radialGradient>
+                <path id="bj3arc" d="M 40 250 Q 500 450 960 250"/>
+              </defs>
+              <path class="bj3__railpath" d="M -30 300 Q 500 60 1030 300 Q 500 745 -30 300 Z"/>
+              <path class="bj3__feltpath" d="M -30 300 Q 500 80 1030 300 Q 500 715 -30 300 Z"/>
+              <path class="bj3__linepath" d="M 52 300 Q 500 122 948 300 Q 500 670 52 300 Z"/>
+              <path class="bj3__glowpath" d="M -30 300 Q 500 80 1030 300 Q 500 715 -30 300 Z"/>
+              <path class="bj3__band" d="M 40 250 Q 500 450 960 250"/>
+              <text class="bj3__bandtext bj3__bandtext--wide"><textPath href="#bj3arc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2 · DEALER MUST STAND ON 17</textPath></text>
+              <text class="bj3__bandtext bj3__bandtext--narrow"><textPath href="#bj3arc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3:2 · S17</textPath></text>
+            </svg>
+
+            <div class="bj3__dealer">
+              <div class="bj3__cards bj3__cards--dealer" data-bj-cards="dealer"></div>
+              <span class="bj3__pill bj3__pill--dealer"><i>DEALER</i><b data-bj-total="dealer">—</b></span>
+            </div>
+
+            <button type="button" class="bj3__spot bj3__spot--pairs" data-bet-type="perfect_pair" data-bet-label="퍼펙트 페어" aria-label="퍼펙트 페어 6:1 12:1 25:1 베팅">
+              <span class="bj3__spotin"><b>PAIRS</b><small>6:1 · 12:1 · 25:1</small></span>
+              <span class="betspot" data-betspot></span>
+            </button>
+            <button type="button" class="bj3__spot bj3__spot--bet" data-bet-type="bet" data-bet-label="블랙잭 베팅" data-bj-betzone aria-label="블랙잭 본 베팅">
+              <span class="bj3__spotin"><b>BET</b></span>
+              <span class="betspot" data-betspot></span>
+            </button>
+            <button type="button" class="bj3__spot bj3__spot--tri" data-bet-type="twenty_one_three" data-bet-label="21+3" aria-label="21+3 5:1 10:1 30:1 40:1 100:1 베팅">
+              <span class="bj3__spotin"><b>21+3</b><small>5:1 ~ 100:1</small></span>
+              <span class="betspot" data-betspot></span>
+            </button>
+
+            <div class="bj3__player">
+              <div class="bj3__cards bj3__cards--player" data-bj-cards="player"></div>
+              <span class="bj3__pill bj3__pill--player"><i>PLAYER</i><b data-bj-total="player">—</b></span>
+            </div>
+
+            <span class="bj3__shoe" aria-hidden="true"><i></i><i></i><i></i><b>8 DECKS</b></span>
+            <span class="bj3__tray" aria-hidden="true"></span>
+
+            <div class="bj3__banner" data-bj-banner>PLACE YOUR BET</div>
+
+            <div class="bj3__decision" data-bj-decision hidden>
+              <button type="button" class="bj3__btn bj3__btn--hit" data-bj-hit><b>HIT</b><small>한 장 더</small></button>
+              <button type="button" class="bj3__btn bj3__btn--stand" data-bj-stand><b>STAND</b><small>멈춤</small></button>
+              <button type="button" class="bj3__btn bj3__btn--double" data-bj-double><b>DOUBLE</b><small>2배 · 1장</small></button>
+              <button type="button" class="bj3__btn bj3__btn--split" data-bj-split><b>SPLIT</b><small>나누기</small></button>
+            </div>
+
+            <div class="bj3__ins" data-bj-ins hidden>
               <b>INSURANCE?</b>
               <span data-bj-ins-amt>보험금 ₩0 · 2:1</span>
-              <div class="bj2__ins-btns">
-                <button type="button" class="bj2__ins-yes" data-bj-ins-yes>인슈어런스 받기</button>
-                <button type="button" class="bj2__ins-no" data-bj-ins-no>거절</button>
+              <div class="bj3__ins-btns">
+                <button type="button" class="bj3__ins-yes" data-bj-ins-yes>인슈어런스 받기</button>
+                <button type="button" class="bj3__ins-no" data-bj-ins-no>거절</button>
               </div>
               <small>딜러 업카드 A · 본 베팅의 절반 · 딜러 블랙잭이면 2:1, 아니면 보험금은 잃습니다</small>
             </div>
-            <div class="bj2__decision" data-bj-decision hidden>
-              <button type="button" class="bj2__hit" data-bj-hit>HIT</button>
-              <button type="button" class="bj2__stand" data-bj-stand>STAND</button>
-              <button type="button" class="bj2__double" data-bj-double>DOUBLE</button>
-              <button type="button" class="bj2__split" data-bj-split>SPLIT</button>
-            </div>
-            <button type="button" class="bj2__betzone" data-bet-type="bet" data-bet-label="블랙잭 베팅" data-bj-betzone>
-              <span class="bj2__betlabel">BET</span><span class="betspot" data-betspot></span>
-            </button>
-            <div class="bj2__side">
-              <button type="button" class="bjs" data-bet-type="perfect_pair" data-bet-label="퍼펙트 페어" aria-label="퍼펙트 페어 5:1 10:1 25:1 베팅">
-                <span class="bjs__nm">퍼펙트 페어<small>PERFECT PAIRS</small></span>
-                <span class="bjs__odds">5:1 · 10:1 · 25:1</span>
-                <span class="betspot" data-betspot></span>
-              </button>
-              <button type="button" class="bjs" data-bet-type="twenty_one_three" data-bet-label="21+3" aria-label="21+3 5:1 10:1 30:1 40:1 100:1 베팅">
-                <span class="bjs__nm">21+3<small>FLUSH · STRAIGHT</small></span>
-                <span class="bjs__odds">5:1 ~ 100:1</span>
-                <span class="betspot" data-betspot></span>
-              </button>
-            </div>
-            <div class="bj2__sideres" data-bj-sideres hidden></div>
+
+            <div class="bj3__sideres" data-bj-sideres hidden></div>
+            <div class="bj3__other" data-bj-other hidden></div>
           </div>
-          <div class="bj2__player">
-            <div class="bj2__cards" data-bj-cards="player"></div>
-            <span class="bj2__label">PLAYER <b data-bj-total="player">—</b></span>
-          </div>
-          <div class="bj2__other" data-bj-other hidden></div>
         </div>`,
       clearStage(s) {
         s.q('[data-bj-cards="dealer"]').innerHTML = '';
@@ -3767,7 +3803,9 @@ class BlackjackTable extends TableBase {
     const betzone = this.q('[data-bj-betzone]');
     const action = this.q('[data-action]');
     if (decision) decision.hidden = p !== 'playing';
-    if (betzone) betzone.hidden = p !== 'bet';
+    /* 베팅 스팟은 항상 보이게 두고, 베팅 시간이 아니면 잠금 표시만 한다 */
+    if (betzone) betzone.classList.toggle('is-idle', p !== 'bet');
+    this.q('.bj3')?.classList.toggle('is-playing', p === 'playing' || p === 'insurance');
     this.q('[data-bj-ins]')?.toggleAttribute('hidden', p !== 'insurance');
     if (p === 'insurance') {
       this.setStatus('INSURANCE', '인슈어런스를 선택해 주세요');
@@ -3805,8 +3843,8 @@ class BlackjackTable extends TableBase {
     const pair = two && Math.min(Number(cards[0]), 10) === Math.min(Number(cards[1]), 10);
     const canSplit = pair && !hand.hands;
     const bet = Number(hand.hands ? (hand.hands[active]?.bet ?? hand.bet) : (hand.bet ?? hand.main_bet)) || 0;
-    /* 더블 다운 — 첫 두 장 + 같은 금액을 더 걸 수 있는 잔액이 있을 때만 */
-    const canDouble = two && this.ctx.balance() >= bet;
+    /* 더블 다운 — 첫 두 장에서만, 스플릿한 손패는 불가(에볼루션 규칙) + 같은 금액을 더 걸 잔액이 있을 때만 */
+    const canDouble = two && !hand.hands && this.ctx.balance() >= bet;
     if (dbl) dbl.disabled = !canDouble || this.bjBusy;
     if (spl) spl.disabled = !canSplit || this.bjBusy;
   }
@@ -3842,8 +3880,8 @@ class BlackjackTable extends TableBase {
     }
     el.classList.add('has-bet');
     spot.setAttribute('data-amt', String(amt));
-    const mini = el.classList.contains('bjs');
-    const size = mini ? 17 : 23;
+    const mini = el.classList.contains('bj3__spot--pairs') || el.classList.contains('bj3__spot--tri');
+    const size = mini ? 16 : 22;
     const chips = chipStack(amt, 3);
     spot.className = `betspot betspot--bj${mini ? ' betspot--bj-mini' : ''}`;
     spot.innerHTML = `<span class="bjchips">${chips.map((d) => this.chipEl(d, 'bjchips__c', size)).join('')}</span>`
@@ -3928,8 +3966,7 @@ class BlackjackTable extends TableBase {
     this.syncBjTotals();
     this.renderOtherHands(hand);
     if (restore) {
-      const betzone = this.q('[data-bj-betzone]');
-      if (betzone) betzone.hidden = true;
+      this.q('[data-bj-betzone]')?.classList.add('is-idle');
     }
   }
 
@@ -3948,10 +3985,10 @@ class BlackjackTable extends TableBase {
       const tag = settled
         ? ({ win: '승', dealer_bust: '승', push: '무', lose: '패', bust: '버스트' }[h.outcome] || '')
         : isOn ? '플레이 중' : '대기';
-      return `<div class="bj2__oh${isOn ? ' is-on' : ''}${settled && (h.outcome === 'win' || h.outcome === 'dealer_bust') ? ' is-win' : ''}">
-        <span class="bj2__oh-lb">HAND ${i + 1}<b>${tag}</b></span>
-        <span class="bj2__oh-cards">${(h.cards || []).map((c, j) => cardHTML(c, this.suitOf(h.suits, j, 'player', c), { open: true })).join('')}</span>
-        <span class="bj2__oh-total">${total}</span>
+      return `<div class="bj3__oh${isOn ? ' is-on' : ''}${settled && (h.outcome === 'win' || h.outcome === 'dealer_bust') ? ' is-win' : ''}">
+        <span class="bj3__oh-lb">HAND ${i + 1}<b>${tag}</b></span>
+        <span class="bj3__oh-cards">${(h.cards || []).map((c, j) => cardHTML(c, this.suitOf(h.suits, j, 'player', c), { open: true })).join('')}</span>
+        <span class="bj3__oh-total">${total}</span>
       </div>`;
     }).join('');
   }
@@ -3989,7 +4026,7 @@ class BlackjackTable extends TableBase {
     const card = (label, v) => {
       if (!v?.bet) return '';
       const hit = (v.payout || 0) > 0;
-      return `<span class="bj2__sr${hit ? ' is-win' : ''}">${label} <b>${hit ? `${tierKo[v.tier] || v.tier} ${v.mult}:1 · +${fmt(v.payout - v.bet)}` : '꽝'}</b></span>`;
+      return `<span class="bj3__sr${hit ? ' is-win' : ''}">${label} <b>${hit ? `${tierKo[v.tier] || v.tier} ${v.mult}:1 · +${fmt(v.payout - v.bet)}` : '꽝'}</b></span>`;
     };
     host.hidden = false;
     host.innerHTML = `${card('퍼펙트 페어', side.perfect_pair)}${card('21+3', side.twenty_one_three)}`;
