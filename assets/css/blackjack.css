@@ -184,10 +184,9 @@
 .bjv__dcards .c3d { --cw: 38px; }
 .bjv__dcards .c3d + .c3d { margin-left: -9px; }
 .bjv__dscore {
-  position: absolute;
-  right: -28px;
-  top: 50%;
-  transform: translateY(-50%);
+  position: static;
+  margin-left: 4px;
+  flex: none;
   min-width: 24px;
   padding: 2px 7px;
   border-radius: 999px;

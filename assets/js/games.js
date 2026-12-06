@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612257';
+import { api } from './api.js?v=202612258';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612257';
+} from './ui.js?v=202612258';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612257';
-import { sound } from './sound.js?v=202612257';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612257';
+} from './art.js?v=202612258';
+import { sound } from './sound.js?v=202612258';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612258';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -4171,7 +4171,7 @@ class BlackjackTable extends TableBase {
     if (deal) {
       deal.hidden = !(p === 'bet' || p === 'settled');
       deal.classList.toggle('is-next', p === 'settled');
-      deal.textContent = p === 'settled' ? '다음 핸드 →' : 'DEAL · 게임 시작';
+      deal.textContent = p === 'settled' ? '다음 핸드' : 'DEAL · 게임 시작';
       deal.disabled = p === 'bet' ? false : false;
     }
     if (actions) actions.hidden = p !== 'playing';
