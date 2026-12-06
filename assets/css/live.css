@@ -1749,7 +1749,7 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__shoe { width: 52px; height: 24px; right: 6%; top: 38%; }
   .bj3__shoe i { width: 22px; height: 16px; }
   .bj3__tray { width: 42px; height: 18px; left: 6%; top: 39%; }
-  .bj3__banner { font-size: 9.5px; letter-spacing: .16em; top: 38%; }
+  .bj3__banner { display: none !important; }
   .bj3__decision { gap: 6px; bottom: 2.5%; width: 95%; }
   .bj3__btn { height: 52px; border-radius: 10px; }
   .bj3__btn b { font-size: 12.5px; letter-spacing: .06em; }
