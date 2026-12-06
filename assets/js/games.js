@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612161';
+import { api } from './api.js?v=202612162';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612161';
+} from './ui.js?v=202612162';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612161';
-import { sound } from './sound.js?v=202612161';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612161';
+} from './art.js?v=202612162';
+import { sound } from './sound.js?v=202612162';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612162';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -967,8 +967,10 @@ class TableBase {
   paintChipFace() {
     const face = this.q('[data-stackface]');
     if (!face) return;
-    const idx = this.chips.indexOf(this.chip);
-    const list = this.chips;
+    /* 뒤에 깔리는 칩도 지금 살 수 있는 액면에서 고른다 */
+    const afford = this.chips.filter((c) => c <= this.availableBalance());
+    const list = afford.length ? afford : this.chips;
+    const idx = Math.max(0, list.indexOf(this.chip));
     const behind = [
       list[idx + 1] ?? list[idx - 1] ?? this.chip,
       list[idx + 2] ?? list[idx - 2] ?? this.chip,
@@ -1828,7 +1830,7 @@ class BaccaratTable extends TableBase {
     const hand = (k, tag) => `
       <div class="bct__hand bct__hand--${k === 'player' ? 'p' : 'b'}" data-cards="${k}">
         <div class="bct__slots"><span class="bct__slot" data-slot="0"></span><span class="bct__slot" data-slot="1"></span><span class="bct__slot bct__slot--bonus" data-slot="2"></span></div>
-        <b class="bct__score" data-score="${k}">—</b>
+        <b class="bct__score is-empty" data-score="${k}"></b>
         <span class="bct__pair" data-pair="${k}" hidden>PAIR</span>
       </div>`;
     return `
@@ -2448,7 +2450,7 @@ class BaccaratTable extends TableBase {
         }
       }
       const sc = this.q(`[data-score="${k}"]`);
-      if (sc) { sc.textContent = '—'; sc.classList.remove('is-pop', 'is-final'); }
+      if (sc) { sc.textContent = ''; sc.classList.add('is-empty'); sc.classList.remove('is-pop', 'is-final'); }
       const pr = this.q(`[data-pair="${k}"]`);
       if (pr) { pr.hidden = true; }
     });
@@ -2605,7 +2607,8 @@ class BaccaratTable extends TableBase {
     const el = this.q(`[data-score="${side}"]`);
     if (!el) return;
     const cards = this.revealed?.[side] || [];
-    const txt = cards.length ? String(bacTotal(cards)) : '—';
+    const txt = cards.length ? String(bacTotal(cards)) : '';
+    el.classList.toggle('is-empty', !cards.length);
     if (el.textContent !== txt) {
       el.textContent = txt;
       el.classList.remove('is-pop');
