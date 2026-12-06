@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612253';
+import { api } from './api.js?v=202612254';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612253';
+} from './ui.js?v=202612254';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612253';
-import { sound } from './sound.js?v=202612253';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612253';
+} from './art.js?v=202612254';
+import { sound } from './sound.js?v=202612254';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612254';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3984,7 +3984,8 @@ class BlackjackTable extends TableBase {
     if (this.doubleSnapshot) {
       this.slots = new Map(this.doubleSnapshot.map(([seat, s]) => [seat, { ...s }]));
       this.doubleSnapshot = null;
-      this.order = [];
+      this.order = this._orderBeforeDouble || [];
+      this._orderBeforeDouble = null;
       this.paintSeatBets();
       this.paintBar();
       this.paintChipface();
@@ -4013,6 +4014,7 @@ class BlackjackTable extends TableBase {
     if (need > this.max) { toast(`두 배로 늘리면 ${fmt(need)} 로 최대 베팅 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
     if (need > this.ctx.balance()) { toast(`보유 칩이 부족해 두 배로 늘릴 수 없습니다. 필요 ${fmt(need)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
     this.doubleSnapshot = [...this.slots.entries()].map(([seat, s]) => [seat, { ...s }]);
+    this._orderBeforeDouble = [...this.order];
     for (const [seat, s] of this.slots) {
       for (const f of ['main', 'perfect_pair', 'twenty_one_three']) {
         if (s[f] > 0) { this.order.push({ seat, field: f, amount: s[f] }); s[f] *= 2; }
