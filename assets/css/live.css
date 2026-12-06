@@ -1726,7 +1726,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* ---------- 좁은 화면 ---------- */
 @media (max-width: 920px) {
-  .bj3 { height: clamp(340px, 48vh, 430px); border-radius: 12px; }
+  .bj3 { height: clamp(330px, 46vh, 420px); border-radius: 12px; }
   .bj3__dealerart { width: 16%; min-width: 64px; max-width: 76px; top: 1%; }
   .bj3__cards--dealer .c3d { --cw: 50px; }
   .bj3__cards--player .c3d { --cw: 54px; }
