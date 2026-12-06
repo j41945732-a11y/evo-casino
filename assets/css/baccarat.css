@@ -653,11 +653,10 @@ body.is-evo-table .page { padding: 0; }
 .bct__zone--t .bct__zinfo { left: 50%; transform: translateX(-50%); top: 60px; align-items: center; color: #CBF3B8; }
 .bct__zone--p .bct__zinfo b, .bct__zone--b .bct__zinfo b, .bct__zone--t .bct__zinfo b { color: inherit; }
 
-/* 베팅 칩 */
+/* 베팅 칩 — 구역 가운데(라벨 위)에 놓인다 */
 .bct__spot { position: absolute; z-index: 3; display: block; }
-.bct__zone--p .bct__spot { right: 10px; bottom: 44px; }
-.bct__zone--b .bct__spot { left: 10px; bottom: 44px; }
-.bct__zone--t .bct__spot { left: 50%; transform: translateX(-50%); bottom: 46px; }
+.bct__zone .bct__spot { left: 50%; transform: translateX(-50%); bottom: 44px; }
+.bct__zone--t .bct__spot { bottom: 46px; }
 .bct__spot--side { left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .bct__zone.has-bet, .bct__side.has-bet { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5), 0 0 12px rgba(255, 255, 255, .25); }
 .bct__zone.is-win, .bct__side.is-win { box-shadow: inset 0 0 0 2.5px #8CF6CF, 0 0 16px rgba(140, 246, 207, .5); }
@@ -922,7 +921,7 @@ body.is-evo-table .page { padding: 0; }
   .bct__pct { width: 50px; height: 50px; }
   .bct__pct b { font-size: 14px; }
   .bct__zinfo b { font-size: 17px; }
-  .bct__zone--p .bct__spot, .bct__zone--b .bct__spot { bottom: 56px; }
+  .bct__zone .bct__spot { bottom: 60px; }
   .clabel { font-size: 13px; }
   .cbtn { width: 50px; height: 50px; }
   .cbtn svg { width: 22px; height: 22px; }

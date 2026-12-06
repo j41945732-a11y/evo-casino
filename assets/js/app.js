@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612146';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612147';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612146';
-import { gameArt, authArt } from './art.js?v=202612146';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612146';
+} from './ui.js?v=202612147';
+import { gameArt, authArt } from './art.js?v=202612147';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612147';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612146';
-import { sound } from './sound.js?v=202612146';
+} from './rooms.js?v=202612147';
+import { sound } from './sound.js?v=202612147';
 
 const app = document.getElementById('app');
 
@@ -1555,6 +1555,8 @@ async function openHistoryDetail(id) {
   const paint = (rec) => {
     const r = rec.result || {};
     const isBac = rec.slug === 'baccarat';
+    const ttl = m.modal.querySelector('.modal-hd h2');
+    if (ttl) ttl.textContent = `게임 기록 - ${rec.game_name || '게임'}`;
     const winnerKo = { player: '플레이어', banker: '뱅커', tie: '타이', dragon: '드래곤', tiger: '타이거' }[r.winner];
     const settledAt = dt(rec.played_at);
     const startedAt = rec.round_started_at ? dt(rec.round_started_at) : null;

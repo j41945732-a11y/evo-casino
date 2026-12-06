@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612146';
+import { api } from './api.js?v=202612147';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612146';
+} from './ui.js?v=202612147';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612146';
-import { sound } from './sound.js?v=202612146';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612146';
+} from './art.js?v=202612147';
+import { sound } from './sound.js?v=202612147';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612147';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -2110,6 +2110,13 @@ class BaccaratTable extends TableBase {
     window.addEventListener('pointercancel', onUp);
     wrap.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('resize', onResize);
+    /* 처음 한 번만 — 그림장을 밀어 2페이지로 넘어간다는 안내 */
+    try {
+      if (!sessionStorage.getItem('evo.bac.swipehint')) {
+        sessionStorage.setItem('evo.bac.swipehint', '1');
+        setTimeout(() => toast('그림장을 옆으로 밀면 비드플레이트가 열립니다.', { type: 'info', timeout: 2800 }), 1400);
+      }
+    } catch { /* 저장 불가 */ }
     this._pagerCleanup = () => {
       wrap.removeEventListener('pointerdown', onDown);
       wrap.removeEventListener('pointermove', onMove);
@@ -2160,8 +2167,8 @@ class BaccaratTable extends TableBase {
       return;
     }
     el.classList.add('has-bet');
-    const big = el.classList.contains('zb');
-    spot.innerHTML = this.chipEl(amount, '', big ? 40 : 24);
+    const big = el.classList.contains('zb') || el.classList.contains('bct__zone');
+    spot.innerHTML = this.chipEl(amount, '', big ? 38 : 22);
     const chip = spot.firstElementChild;
     if (chip?.animate) {
       chip.animate([{ transform: 'scale(.55) translateY(-10px)', opacity: 0 }, { transform: 'none', opacity: 1 }],
