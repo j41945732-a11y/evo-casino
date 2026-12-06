@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612206';
+import { api } from './api.js?v=202612207';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612206';
+} from './ui.js?v=202612207';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612206';
-import { sound } from './sound.js?v=202612206';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612206';
+} from './art.js?v=202612207';
+import { sound } from './sound.js?v=202612207';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612207';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3702,10 +3702,10 @@ class BlackjackTable extends TableBase {
                 </radialGradient>
                 <path id="bj3arc" d="M -140 200 Q 500 310 1140 200"/>
               </defs>
-              <path class="bj3__railpath" d="M -176 262 Q 500 20 1176 262 L 1176 486 Q 500 646 -176 486 Z"/>
-              <path class="bj3__feltpath" d="M -160 250 Q 500 40 1160 250 L 1160 470 Q 500 620 -160 470 Z"/>
-              <path class="bj3__linepath" d="M -110 254 Q 500 80 1110 254 L 1110 458 Q 500 592 -110 458 Z"/>
-              <path class="bj3__glowpath" d="M -160 250 Q 500 40 1160 250 L 1160 470 Q 500 620 -160 470 Z"/>
+              <path class="bj3__railpath" d="M -176 262 Q 500 -80 1176 262 L 1176 486 Q 500 646 -176 486 Z"/>
+              <path class="bj3__feltpath" d="M -160 250 Q 500 -60 1160 250 L 1160 470 Q 500 620 -160 470 Z"/>
+              <path class="bj3__linepath" d="M -110 254 Q 500 10 1110 254 L 1110 458 Q 500 592 -110 458 Z"/>
+              <path class="bj3__glowpath" d="M -160 250 Q 500 -60 1160 250 L 1160 470 Q 500 620 -160 470 Z"/>
               <path class="bj3__band" d="M -140 200 Q 500 310 1140 200"/>
               <text class="bj3__bandtext bj3__bandtext--wide"><textPath href="#bj3arc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2 · DEALER MUST STAND ON 17</textPath></text>
               <text class="bj3__bandtext bj3__bandtext--narrow"><textPath href="#bj3arc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3:2 · S17</textPath></text>
@@ -3881,7 +3881,7 @@ class BlackjackTable extends TableBase {
     el.classList.add('has-bet');
     spot.setAttribute('data-amt', String(amt));
     const mini = el.classList.contains('bj3__spot--pairs') || el.classList.contains('bj3__spot--tri');
-    const size = mini ? 16 : 22;
+    const size = mini ? 20 : 32;
     const chips = chipStack(amt, 3);
     spot.className = `betspot betspot--bj${mini ? ' betspot--bj-mini' : ''}`;
     spot.innerHTML = `<span class="bjchips">${chips.map((d) => this.chipEl(d, 'bjchips__c', size)).join('')}</span>`
