@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612245';
+import { api } from './api.js?v=202612246';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612245';
+} from './ui.js?v=202612246';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612245';
-import { sound } from './sound.js?v=202612245';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612245';
+} from './art.js?v=202612246';
+import { sound } from './sound.js?v=202612246';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612246';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -4482,22 +4482,33 @@ class BlackjackTable extends TableBase {
     this.paintSeatBets();
     const net = this.settledInfo.net;
     const seats = hand?.seats || [];
-    const wins = seats.filter((s) => ['win', 'dealer_bust', 'blackjack'].includes(s.outcome)).length;
-    const title = seats.length > 1
-      ? (net > 0 ? 'YOU WIN' : net === 0 ? 'PUSH' : 'NO WIN')
-      : ({ blackjack: 'BLACKJACK!', win: 'YOU WIN', dealer_bust: 'YOU WIN', push: 'PUSH', bust: 'BUST', lose: 'NO WIN', split: 'SETTLED' }[hand?.outcome || seats[0]?.outcome] || (net > 0 ? 'YOU WIN' : net === 0 ? 'PUSH' : 'NO WIN'));
-    const tone = net > 0 ? 'is-win' : net < 0 ? 'is-lose' : 'is-push';
+    /* 본 손패 기준 결과 — 사이드 베팅으로 순액이 +여도 본 손패가 지면 NO WIN */
+    const seatStake = (x) => (Array.isArray(x.hands) && x.hands.length
+      ? x.hands.reduce((n, h) => n + (Number(h.bet) || 0), 0)
+      : (Number(x.bet) || 0));
+    const mainNet = seats.reduce((n, x) => n + (Number(x.payout) || 0) - seatStake(x), 0);
+    const allBust = seats.length > 0 && seats.every((x) => x.outcome === 'bust');
+    const natural = seats.length === 1 && seats[0].outcome === 'blackjack';
+    const dbl = seats.length === 1 && seats[0].outcome === 'dealer_blackjack';
+    const title = natural ? 'BLACKJACK!'
+      : allBust ? 'BUST'
+        : dbl ? 'NO WIN'
+          : mainNet > 0 ? 'YOU WIN' : mainNet === 0 ? 'PUSH' : 'NO WIN';
+    const tone = mainNet > 0 ? 'is-win' : mainNet < 0 ? 'is-lose' : 'is-push';
     this.setBanner(`<b>${title}</b> <span>${net > 0 ? '+' : net < 0 ? '-' : ''}₩${fmt(Math.abs(net))}</span>`, tone);
     const sum = this.q('[data-summary]');
     if (sum) {
       sum.hidden = false;
-      const rows = seats.map((s) => {
-        const p = Number(s.payout) || 0;
-        const b = Number(s.bet) || 0;
-        const n = p - b;
-        const handOutcome = s.outcome === 'split' ? (n > 0 ? 'win' : n === 0 ? 'push' : 'lose') : s.outcome;
-        const ko = { blackjack: '블랙잭', win: '승', dealer_bust: '승', push: '무', lose: '패', bust: '버스트', split: '스플릿' }[handOutcome] || '';
-        return `<span class="bjv__sum ${n > 0 ? 'is-win' : n < 0 ? 'is-lose' : 'is-push'}">${s.seat}번 ${ko} <b>${n > 0 ? '+' : n < 0 ? '-' : ''}${fmt(Math.abs(n))}</b></span>`;
+      const koOf = { blackjack: '블랙잭', win: '승', dealer_bust: '승', push: '무', lose: '패', bust: '버스트' };
+      const rows = seats.flatMap((s) => {
+        if (Array.isArray(s.hands) && s.hands.length > 1) {
+          return s.hands.map((h, i) => {
+            const n = (Number(h.payout) || 0) - (Number(h.bet) || 0);
+            return `<span class="bjv__sum ${n > 0 ? 'is-win' : n < 0 ? 'is-lose' : 'is-push'}">${s.seat}번 H${i + 1} ${koOf[h.outcome] || ''} <b>${n > 0 ? '+' : n < 0 ? '-' : ''}${fmt(Math.abs(n))}</b></span>`;
+          });
+        }
+        const n = (Number(s.payout) || 0) - seatStake(s);
+        return [`<span class="bjv__sum ${n > 0 ? 'is-win' : n < 0 ? 'is-lose' : 'is-push'}">${s.seat}번 ${koOf[s.outcome] || ''} <b>${n > 0 ? '+' : n < 0 ? '-' : ''}${fmt(Math.abs(n))}</b></span>`];
       });
       const side = seats.flatMap((s) => {
         const out = [];
