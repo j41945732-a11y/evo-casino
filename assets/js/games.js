@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612244';
+import { api } from './api.js?v=202612245';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612244';
+} from './ui.js?v=202612245';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612244';
-import { sound } from './sound.js?v=202612244';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612244';
+} from './art.js?v=202612245';
+import { sound } from './sound.js?v=202612245';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612245';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -4081,7 +4081,7 @@ class BlackjackTable extends TableBase {
       const t = this.totalBet();
       if (t === 0 && this.lastSettle) {
         const n = Number(this.lastSettle.net) || 0;
-        label.textContent = '이전 게임 당첨금';
+        label.textContent = '지난 당첨금';
         val.textContent = `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(n))}`;
         val.className = n > 0 ? 'is-win' : n < 0 ? 'is-lose' : 'is-push';
         if (sub) sub.textContent = `지급 ₩${fmt(this.lastSettle.payout)} · 베팅 ₩${fmt(this.lastSettle.bet)}`;
@@ -4519,7 +4519,7 @@ class BlackjackTable extends TableBase {
     this._nextTimer = setTimeout(() => {
       if (this.destroyed || this.phase !== 'settled') return;
       this.resetTable();
-    }, 8000);
+    }, 10000);
   }
 
   /* ---------------- 진행 중 핸드 복원 ---------------- */

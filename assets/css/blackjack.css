@@ -151,7 +151,7 @@
 .bjv__ribbon {
   position: absolute;
   left: 50%;
-  top: 38%;
+  top: 30%;
   transform: translateX(-50%);
   font-size: 8.5px;
   font-weight: 800;
@@ -165,7 +165,7 @@
   .bjv__ribbon { font-size: 7.6px; letter-spacing: .08em; }
 }
 /* 좁은 화면에서도 리본이 딜러 카드·자리와 겹치지 않게 */
-.bjv__ribbon { top: 40%; }
+.bjv__ribbon { top: 30%; }
 
 /* 딜러 카드 */
 .bjv__dealerzone {
@@ -522,6 +522,8 @@
 .bjv__insbtns button:disabled { opacity: .4; }
 
 /* 결과 요약 */
+.bjv[data-phase="settled"] .bjv__summary { order: 1; }
+.bjv[data-phase="settled"] .bjv__deal { order: 2; }
 .bjv__summary {
   display: flex;
   gap: 5px;
