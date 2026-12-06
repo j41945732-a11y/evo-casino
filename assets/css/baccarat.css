@@ -901,8 +901,8 @@ body.is-evo-table .page { padding: 0; }
   }
   .bct__stage { grid-area: stage; border-radius: 12px; }
   .bct__board { grid-area: board; padding: 0; }
-  .bct__bets { grid-area: bets; padding: 0; height: 350px; }
-  .bct__ctrl { grid-area: ctrl; border-radius: 10px; padding: 0 16px; align-self: start; }
+  .bct__bets { grid-area: bets; padding: 0; height: 400px; }
+  .bct__ctrl { grid-area: ctrl; border-radius: 10px; padding: 0 16px; align-self: end; }
   .bct__foot { grid-area: foot; border-radius: 10px; padding: 0 18px; }
   .bct__pager {
     display: flex; align-items: center; gap: 6px; height: 24px; padding: 4px 2px 0;
