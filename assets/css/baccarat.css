@@ -26,13 +26,13 @@ body.is-evo-table .page { padding: 0; }
   --cdw: 13px; --cdh: 14px;
   --rrows: 6;
   /* 세로 배분 */
-  --stage-h: 29vh;
+  --stage-h: 30vh;
   --road-h: 140px;
   --stat-h: 34px;
   --quad-h: 42px;
   --tri-h: 40px;
-  --ctrl-h: 66px;
-  --foot-h: 54px;
+  --ctrl-h: 52px;
+  --foot-h: 46px;
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -565,7 +565,7 @@ body.is-evo-table .page { padding: 0; }
   position: relative;
   flex: 1 1 auto; min-height: 132px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .92fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, .82fr) minmax(0, 1fr);
   gap: 5px;
 }
 
