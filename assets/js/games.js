@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612202';
+import { api } from './api.js?v=202612203';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612202';
+} from './ui.js?v=202612203';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612202';
-import { sound } from './sound.js?v=202612202';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612202';
+} from './art.js?v=202612203';
+import { sound } from './sound.js?v=202612203';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612203';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -3713,7 +3713,7 @@ class BlackjackTable extends TableBase {
 
             <div class="bj3__dealer">
               <div class="bj3__cards bj3__cards--dealer" data-bj-cards="dealer"></div>
-              <span class="bj3__pill bj3__pill--dealer"><i>DEALER</i><b data-bj-total="dealer">—</b></span>
+              <span class="bj3__pill bj3__pill--dealer is-off"><i>DEALER</i><b data-bj-total="dealer">—</b></span>
             </div>
 
             <button type="button" class="bj3__spot bj3__spot--pairs" data-bet-type="perfect_pair" data-bet-label="퍼펙트 페어" aria-label="퍼펙트 페어 6:1 12:1 25:1 베팅">
@@ -3731,7 +3731,7 @@ class BlackjackTable extends TableBase {
 
             <div class="bj3__player">
               <div class="bj3__cards bj3__cards--player" data-bj-cards="player"></div>
-              <span class="bj3__pill bj3__pill--player"><i>PLAYER</i><b data-bj-total="player">—</b></span>
+              <span class="bj3__pill bj3__pill--player is-off"><i>PLAYER</i><b data-bj-total="player">—</b></span>
             </div>
 
             <span class="bj3__shoe" aria-hidden="true"><i></i><i></i><i></i><b>8 DECKS</b></span>

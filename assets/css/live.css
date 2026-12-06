@@ -1635,7 +1635,7 @@ body > .ct2__bonus[hidden]{display:none}
 
 /* --- 상태 배너 --- */
 .bj3__banner {
-  position: absolute; left: 50%; top: 2.5%; transform: translateX(-50%); z-index: 8;
+  position: absolute; left: 50%; top: 43.5%; transform: translateX(-50%); z-index: 8;
   font-family: var(--font-display); font-size: 12px; letter-spacing: .24em; font-weight: 800;
   color: rgba(255, 244, 214, .92); white-space: nowrap;
   text-shadow: 0 2px 8px rgba(0, 0, 0, .9), 0 0 22px rgba(0, 0, 0, .7);
@@ -1744,7 +1744,7 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__shoe { width: 52px; height: 24px; right: 6%; top: 38%; }
   .bj3__shoe i { width: 22px; height: 16px; }
   .bj3__tray { width: 42px; height: 18px; left: 6%; top: 39%; }
-  .bj3__banner { font-size: 10px; letter-spacing: .18em; top: 3%; }
+  .bj3__banner { font-size: 9.5px; letter-spacing: .16em; top: 44%; }
   .bj3__decision { gap: 6px; bottom: 2.5%; width: 95%; }
   .bj3__btn { height: 52px; border-radius: 10px; }
   .bj3__btn b { font-size: 12.5px; letter-spacing: .06em; }
