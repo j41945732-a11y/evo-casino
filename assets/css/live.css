@@ -1610,6 +1610,7 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3.is-playing .bj3__spot { opacity: .45; }
 .bj3.is-playing .bj3__banner { display: none; }
 .bj3__spot .betspot--bj { width: auto; }
+.bj3__spot--bet .betspot--bj { top: auto; bottom: 4px; transform: translateX(-50%); align-items: center; flex-direction: column-reverse; }
 
 /* --- 슈 · 디스카드 트레이 --- */
 .bj3__shoe {
