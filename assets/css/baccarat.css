@@ -172,7 +172,7 @@ body.is-evo-table .page { padding: 0; }
 
 /* 카드 슬롯 */
 .bct__hands {
-  position: absolute; left: 5%; right: 5%; bottom: 26%;
+  position: absolute; left: 4%; right: 4%; bottom: 26.5%;
   display: flex; justify-content: space-between; align-items: flex-end;
   gap: 8px; z-index: 4; pointer-events: none;
 }
@@ -187,7 +187,11 @@ body.is-evo-table .page { padding: 0; }
   background: transparent; box-sizing: border-box; position: relative;
 }
 .bct__slot.is-filled { border-color: transparent; background: none; }
-.bct__slot--bonus { width: calc(var(--cw) * 1.42); height: var(--cw); }
+/* 3번째(보너스) 카드는 가로로 눕혀 바깥쪽에 놓는다 — 1·2번 카드와 겹치지 않게 간격을 둔다 */
+.bct__slot--bonus {
+  width: calc(var(--cw) * 1.42 + 2px); height: calc(var(--cw) + 2px);
+  margin: 0 5px;
+}
 .bct__hand--p .bct__slot--bonus { order: -1; }
 .bct__slot--bonus:not(.is-filled) { border-color: transparent; background: none; }
 .bct__score {
@@ -453,17 +457,16 @@ body.is-evo-table .page { padding: 0; }
 .bct__rc.is-t { background: #C7EED3; color: #157A3A; }
 .bct__rc.is-e { background: #F1F3F6; color: #B3B9C4; }
 
-/* 접기 버튼 */
-.bct__fold {
-  position: absolute; right: 29px; top: 7px;
-  width: 34px; height: 34px; border-radius: 50%;
+/* 접기 버튼 — 그림장 밖(통계 바)에 두어 기록 칸을 가리지 않는다 */
+.bst__fold {
+  flex: none; width: 28px; height: 26px; border-radius: 8px; padding: 0;
   display: grid; place-items: center;
-  background: #fff; border: 1px solid #DCE1E8; color: #6B7482;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
-  cursor: pointer; z-index: 3;
+  background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18);
+  color: #EDE4EE; cursor: pointer;
 }
-.bct__fold svg { width: 18px; height: 18px; transition: transform .24s; }
-.bct__roadcard.is-fold .bct__fold svg { transform: rotate(180deg); }
+.bst__fold svg { width: 14px; height: 14px; transition: transform .24s; }
+.bst__fold.is-fold svg { transform: rotate(180deg); }
+.bst__fold:active { transform: scale(.94); }
 
 /* 페이지 점 */
 .bct__dots {
@@ -510,7 +513,7 @@ body.is-evo-table .page { padding: 0; }
 .bct__statbar {
   flex: 0 0 auto;
   height: var(--stat-h);
-  display: flex; align-items: center; gap: 7px;
+  display: flex; align-items: center; gap: 5px;
   padding: 0 1px;
 }
 .bst__fee {
@@ -521,7 +524,7 @@ body.is-evo-table .page { padding: 0; }
   cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .25);
 }
 .bst__fee.is-off { background: linear-gradient(180deg, #7A4A3A, #4A2A22); }
-.bst__n { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; color: #fff; }
+.bst__n { font-family: var(--font-num, system-ui); font-size: 12.5px; font-weight: 800; color: #fff; letter-spacing: -.02em; }
 .bst__c { display: inline-flex; align-items: center; gap: 3px; }
 .bst__c i {
   width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center;
@@ -533,7 +536,7 @@ body.is-evo-table .page { padding: 0; }
 .bst__c b { font-family: var(--font-num, system-ui); font-size: 13px; font-weight: 800; }
 
 .bst__pred {
-  height: 26px; min-width: 68px; padding: 0 10px; display: inline-flex; align-items: center; gap: 4px; justify-content: center;
+  height: 26px; min-width: 56px; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px; justify-content: center;
   border-radius: 13px; border: 1px solid rgba(255, 255, 255, .2);
   color: #fff; cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .22);
@@ -565,8 +568,9 @@ body.is-evo-table .page { padding: 0; }
   position: relative;
   flex: 1 1 auto; min-height: 132px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .82fr) minmax(0, 1fr);
-  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px;
+  background: #0A0510;
 }
 
 .bct__zone {
@@ -590,13 +594,21 @@ body.is-evo-table .page { padding: 0; }
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(90% 60% at 50% 100%, rgba(0, 0, 0, .28) 0%, rgba(0, 0, 0, 0) 70%);
 }
-.bct__zone--p { background: linear-gradient(165deg, #3E72E8 0%, #2450C6 42%, #183594 100%); }
-.bct__zone--b { background: linear-gradient(165deg, #C4402C 0%, #A72C1D 44%, #7C1A10 100%); }
+.bct__zone--p { grid-column: 1; border-radius: 7px 0 0 7px; background: linear-gradient(165deg, #3E72E8 0%, #2450C6 42%, #183594 100%); }
+.bct__zone--b { grid-column: 2; border-radius: 0 7px 7px 0; background: linear-gradient(165deg, #C4402C 0%, #A72C1D 44%, #7C1A10 100%); }
 .bct__zone--t {
-  margin-top: 12px;
-  border-radius: 50% 50% 7px 7px / 26% 26% 7px 7px;
+  position: absolute;
+  left: 50%; top: 14px; bottom: 0; width: 33%;
+  transform: translateX(-50%);
+  z-index: 4;
+  border-radius: 50% 50% 7px 7px / 32% 32% 7px 7px;
   background: linear-gradient(180deg, #6DCB45 0%, #4CAF2C 34%, #2F8A1C 68%, #1E6411 100%);
   box-shadow: inset 0 0 0 2px rgba(150, 240, 120, .22), 0 2px 10px rgba(0, 0, 0, .4);
+}
+.bct__zone--t::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border-radius: inherit;
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, .18) inset;
 }
 .bct__zone--t::before {
   background: repeating-radial-gradient(circle at 50% 118%, rgba(255, 255, 255, .12) 0 1.2px, rgba(255, 255, 255, 0) 1.2px 9px);
@@ -662,15 +674,7 @@ body.is-evo-table .page { padding: 0; }
 .bct__zone.is-win, .bct__side.is-win { box-shadow: inset 0 0 0 2.5px #8CF6CF, 0 0 16px rgba(140, 246, 207, .5); }
 .bct__zone.is-lose, .bct__side.is-lose { filter: saturate(.55) brightness(.8); }
 
-/* 트로피 장식 */
-.bct__trophy {
-  position: absolute; left: -3px; top: -14px; z-index: 3;
-  width: 34px; height: 30px; pointer-events: none;
-  display: grid; place-items: center;
-  color: #F5CE55;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .5));
-}
-.bct__trophy svg { width: 26px; height: 26px; }
+/* 트로피 장식 — 제거됨 (자리만 남기지 않는다) */
 
 /* 사이드 베팅 행 */
 .bct__row { flex: 0 0 auto; display: grid; gap: 5px; }
@@ -741,6 +745,21 @@ body.is-evo-table .page { padding: 0; }
 
 /* 중앙 칩 스택 */
 .bct__chipwrap { position: relative; flex: none; display: grid; place-items: center; }
+.bct__lock {
+  display: none; position: absolute; right: -3px; top: -5px; z-index: 3;
+  width: 19px; height: 19px; border-radius: 50%;
+  place-items: center;
+  background: #2A0F24; border: 1px solid rgba(255, 255, 255, .35);
+  color: #F6E3A3; box-shadow: 0 2px 7px rgba(0, 0, 0, .55);
+}
+.bct__lock svg { width: 11px; height: 11px; }
+/* 베팅 잠금 — 칩 선택기·칩 트레이를 어둡게 하고 입력을 막는다 */
+.bct.is-betlocked .bct__chipwrap { pointer-events: none; }
+.bct.is-betlocked .bct__stack { filter: saturate(.12) brightness(.5); }
+.bct.is-betlocked .bct__chipmenu { filter: saturate(.12) brightness(.55); pointer-events: none; opacity: .6; }
+.bct.is-betlocked .bct__lock { display: grid; }
+.bct.is-betlocked .cbtn--x2,
+.bct.is-betlocked [data-undo] { opacity: .4; }
 .bct__stack {
   position: relative; width: 46px; height: 46px;
   background: none; border: 0; padding: 0; cursor: pointer;
@@ -937,7 +956,8 @@ body.is-evo-table .page { padding: 0; }
   .bct__feed-row { font-size: 13px; }
   .bct__ring { width: 66px; height: 66px; right: 14px; top: 14px; }
   .bct__ring b { font-size: 34px; }
-  .bct__fold { width: 42px; height: 42px; right: 38px; top: 9px; }
+  .bst__fold { width: 32px; height: 30px; }
+  .bst__fold svg { width: 16px; height: 16px; }
   .bct__recentcol { flex-basis: 30px; width: 30px; }
   .bct__rc { font-size: 13px; }
   .bct__topbar { font-size: 11px; }
@@ -945,11 +965,9 @@ body.is-evo-table .page { padding: 0; }
   .bct__result { top: 54px; }
   .bct__result-main > b { font-size: 15px; }
   .bct__result-amt b { font-size: 19px; }
-  .bct__zone--t { margin-top: 16px; }
+  .bct__zone--t { top: 18px; }
   .bct__zone--t .bct__pct { top: 18px; width: 48px; height: 48px; }
   .bct__zone--t .bct__zinfo { top: 74px; }
-  .bct__trophy { left: -6px; top: -18px; width: 42px; height: 38px; }
-  .bct__trophy svg { width: 32px; height: 32px; }
   .bct__felt-word { font-size: 11px; }
   .bct__score { font-size: 24px; }
   .lv--baccarat { --cw: 34px; }

@@ -1415,3 +1415,30 @@ body > .ct2__bonus{position:fixed; inset:0; z-index:300; display:grid; place-ite
   border:0; border-radius:0; animation:none; background:radial-gradient(80% 60% at 50% 40%, rgba(38,18,58,.97), rgba(4,3,8,.985))}
 body > .ct2__bonus[hidden]{display:none}
 .ctb2__grid{max-height:62vh; overflow:auto}
+
+/* ============================================================
+   v11.1 · 블랙잭 베팅 칩 — 칸 안에 가지런히 쌓아 넘침·겹침 없이
+   ============================================================ */
+.betspot--bj{
+  position:absolute; left:50%; top:50%; right:auto; bottom:auto; transform:translate(-50%,-50%);
+  display:flex; flex-direction:column; align-items:center; gap:1px; padding:0; z-index:6;
+}
+.bjchips{position:relative; display:block; width:36px; height:30px}
+.bjchips .cchip{position:absolute; left:0; bottom:0; box-shadow:0 2px 6px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.2)}
+.bjchips .cchip:nth-child(2){left:4px; bottom:3px}
+.bjchips .cchip:nth-child(3){left:8px; bottom:6px}
+.bjamt{
+  font-family:var(--font-num); font-size:10px; font-weight:800; line-height:1;
+  color:#241A04; background:linear-gradient(180deg,#F6E3A3,#D9B65E);
+  padding:1px 6px; border-radius:99px; box-shadow:0 2px 6px rgba(0,0,0,.5); white-space:nowrap;
+}
+.bj2__betzone.has-bet .bj2__betlabel{opacity:0}
+.betspot--bj-mini{
+  left:auto; right:4px; top:auto; bottom:3px; transform:none;
+  flex-direction:row; align-items:flex-end; gap:3px;
+}
+.betspot--bj-mini .bjchips{width:26px; height:21px}
+.betspot--bj-mini .bjchips .cchip:nth-child(2){left:3px; bottom:2px}
+.betspot--bj-mini .bjchips .cchip:nth-child(3){left:6px; bottom:4px}
+.betspot--bj-mini .bjamt{font-size:8.5px; padding:0 4px}
+.bjs.has-bet .bjs__odds{opacity:.45}
