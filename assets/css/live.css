@@ -1564,7 +1564,7 @@ body > .ct2__bonus[hidden]{display:none}
 .bj3__cards--player .c3d:nth-child(n+5) { rotate: 16deg; translate: 0 10px; z-index: 5; }
 
 .bj3__pill {
-  display: inline-flex; align-items: center; gap: 6px; z-index: 12;
+  display: inline-flex; align-items: center; gap: 6px; z-index: 12; white-space: nowrap;
   padding: 1px 9px 1px 8px; border-radius: 99px;
   background: rgba(12, 8, 2, .74); border: 1px solid rgba(246, 227, 163, .45);
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, .8);
@@ -1733,7 +1733,7 @@ body > .ct2__bonus[hidden]{display:none}
   .bj3__cards .c3d + .c3d { margin-left: -10px; }
   .bj3__dealer { top: 24%; }
   .bj3__player { top: 52%; }
-  .bj3__pill--dealer { left: auto; right: calc(100% + 6px); bottom: 4px; }
+  .bj3__dealer .bj3__pill { position: static; left: auto; right: auto; }
   .bj3__spot--bet { width: 82px; height: 82px; top: 74%; }
   .bj3__spot--pairs, .bj3__spot--tri { width: 70px; height: 70px; top: 70%; }
   .bj3__spot--pairs { left: 19%; }
