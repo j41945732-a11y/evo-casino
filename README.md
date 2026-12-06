@@ -28,7 +28,7 @@ admin/assets/js/admin-api.js   관리자 API 클라이언트 (sessionStorage 전
 admin/assets/js/admin.js       대시보드 · 회원 · 정산 · 게임기록 · 설정 · 공지 · 로그
 ```
 
-## 11.1 바카라·블랙잭 전체 점검 (2026-12-06, build 2026-12-06u, player 11.1.7)
+## 11.1 바카라·블랙잭 전체 점검 (2026-12-06, build 2026-12-06v, player 11.1.8)
 
 바카라 화면 정리와 블랙잭 더블 다운 절차를 손봤습니다. 서버 규칙·배당·기존 참가자 데이터는 그대로입니다.
 (`assets/css/baccarat.css`, `assets/css/live.css`, `assets/js/games.js` 의 `BaccaratTable`/`BlackjackTable`, `assets/js/art.js` 의 딜러)
