@@ -7,16 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612289';
+import { api } from './api.js?v=202612295';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612289';
+} from './ui.js?v=202612295';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612289';
-import { sound } from './sound.js?v=202612289';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612289';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612289';
+} from './art.js?v=202612295';
+import { sound } from './sound.js?v=202612295';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612295';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612295';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -35,15 +35,21 @@ const catLabel = (c) => ({ table: '테이블 게임', slot: '슬롯', live: '라
 const CRAZY_MULT = { '1x': 2, '2x': 3, '5x': 6, '10x': 11, cash_hunt: 20, coin_flip: 15, pachinko: 25, loss: 0 };
 const CRAZY_BONUS = new Set(['cash_hunt', 'coin_flip', 'pachinko', 'crazy_time']);
 
+/* 공용 플레이 카드 (일반 바카라 카드와 같은 디자인)
+   - 흰 바탕 · 얇은 이중 테두리 · 좌상단/우하단 인덱스 · 가운데 큰 무늬
+   - 모든 카드 게임(일반 바카라 .pcard · 드래곤 타이거 · 블랙잭 · XXXtreme/LDT .rc)이 같은 모양을 쓴다. */
 function cardHTML(rank, suit = 's', { open = false, delay = 0, cls = '' } = {}) {
   const red = RED_SUIT.has(suit);
+  const rk = rankLabel(rank);
+  const sy = SUIT[suit];
+  const corner = `<span class="c3d__corner"><b>${rk}</b><i>${sy}</i></span>`;
   return `<div class="c3d ${open ? 'c3d--open' : ''} ${cls}" style="--cd:${delay}ms">
     <div class="c3d__in">
       <div class="c3d__face c3d__back"></div>
       <div class="c3d__face c3d__front ${red ? 'is-red' : ''}">
-        <span class="c3d__r">${rankLabel(rank)}</span>
-        <span class="c3d__s">${SUIT[suit]}</span>
-        <span class="c3d__s c3d__s--br">${SUIT[suit]}</span>
+        ${corner}
+        <span class="c3d__s">${sy}</span>
+        <span class="c3d__corner c3d__corner--br"><b>${rk}</b><i>${sy}</i></span>
       </div>
     </div>
   </div>`;
@@ -1713,7 +1719,7 @@ function bacRoadLayout(outcomes, rows = BCT_ROWS, opts = {}) {
     }
     grid[row][col] = {
       w, ties: 0, pp: !!o.player_pair, bp: !!o.banker_pair,
-      lit: litOf ? !!litOf(o) : false,
+      lit: litOf ? (litOf(o) || 0) : 0,
     };
     last = w;
   }
@@ -1781,12 +1787,13 @@ function bacPredict(outcomes) {
 }
 
 class BacRoads {
-  constructor({ big, beads, china, tieOverlay = false, litOf = null }) {
+  constructor({ big, beads, china, tieOverlay = false, litOf = null, tailCols = 0 }) {
     this.big = big;
     this.beads = beads;
     this.china = china;
     this.tieOverlay = !!tieOverlay;   // 무를 직전 원 위 초록 빗금으로 그린다
-    this.litOf = litOf;               // 배당 적중 라운드 판별(금색 테두리)
+    this.litOf = litOf;               // 배당 적중 라운드 판별(노란/빨간 테두리)
+    this.tailCols = Math.max(0, Number(tailCols) || 0);   // 항상 비워 두는 오른쪽 열 수
     this.outcomes = [];
     this.folded = false;
   }
@@ -1832,7 +1839,7 @@ class BacRoads {
     const { grid, nCols, heights } = this.layout();
     const pred = this.nextCell();
     const minCols = this.big ? this.fillCols(this.big, '--rdw', BCT_MIN_COLS) : BCT_MIN_COLS;
-    const cols = Math.max(nCols, minCols, pred ? pred.c + 1 : 0);
+    const cols = Math.max(nCols + this.tailCols, minCols, pred ? pred.c + 1 : 0);
 
     if (this.big) {
       let html = '';
@@ -1846,7 +1853,8 @@ class BacRoads {
             continue;
           }
           const cls = cell.w === 'p' ? 'is-p' : cell.w === 'b' ? 'is-b' : 'is-t';
-          const lit = cell.lit ? ' is-lit' : '';
+          const litVal = cell.lit || 0;
+          const lit = litVal ? (Number(litVal) >= 8 ? ' is-lit is-lit-red' : ' is-lit') : '';
           if (this.tieOverlay && (cell.w === 't' || cell.ties)) {
             /* 무 — 칸을 차지하지 않고 직전 원 위에 초록 빗금을 긋고, 연속 무는 숫자로 센다 */
             const ties = cell.ties || 1;
@@ -1866,8 +1874,8 @@ class BacRoads {
       this.big.style.setProperty('--rcols', String(cols));
       this.big.innerHTML = html;
       const sc = this.big.parentElement;
-      /* 기록이 화면 폭을 넘을 때만 오른쪽 끝(최신)으로 — 첫 기록이 가려지지 않게 */
-      if (sc && !this.folded) sc.scrollLeft = nCols > minCols ? sc.scrollWidth - sc.clientWidth : 0;
+      /* 기록이 화면 폭을 넘으면 항상 오른쪽 끝(최신)으로 — 오래된 왼쪽 열은 잘려 나간다 */
+      if (sc && !this.folded) sc.scrollLeft = Math.max(0, sc.scrollWidth - sc.clientWidth);
     }
 
     if (this.beads) {
@@ -2531,14 +2539,30 @@ class BaccaratTable extends TableBase {
     this.renderStats();
   }
 
+  /* 이번 슈에서 끝난 게임 수 — 서버 슈 집계(p·b·t)를 그대로 쓴다.
+     (그림장은 최근 기록만 그리므로, 기록 길이와 무관하게 P+B+T = # 이 되게 한다) */
+  baccaratCounts() {
+    const sh = this.shoe || {};
+    const p = Number(sh.p); const b = Number(sh.b); const t = Number(sh.t);
+    if (sh.p !== undefined && sh.p !== null && Number.isFinite(p)
+        && Number.isFinite(b) && Number.isFinite(t)) {
+      return { p, b, t };
+    }
+    const outs = this.roadEntries().map((h) => h.outcome).filter(Boolean);
+    return {
+      p: outs.filter((o) => o.winner === 'player').length,
+      b: outs.filter((o) => o.winner === 'banker').length,
+      t: outs.filter((o) => o.winner === 'tie').length,
+    };
+  }
+
   renderStats() {
     /* 카드 공개가 끝난(그림장에 올라간) 라운드만 집계한다 — 공개 중 결과 누출 방지 */
     const rows = this.roadEntries();
     const outs = rows.map((h) => h.outcome).filter(Boolean);
     const setTxt = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
-    const pc = outs.filter((o) => o.winner === 'player').length;
-    const bc = outs.filter((o) => o.winner === 'banker').length;
-    const tc = outs.filter((o) => o.winner === 'tie').length;
+    const counts = this.baccaratCounts();
+    const { p: pc, b: bc, t: tc } = counts;
     this.paintRoundNo();
     setTxt('[data-cnt-p]', pc);
     setTxt('[data-cnt-b]', bc);
@@ -2586,11 +2610,11 @@ class BaccaratTable extends TableBase {
     return { shoe: Number(sh.no) || null, hand, label: `#${hand}` };
   }
 
-  /* 상단·하단 라운드 표기 — 슈 번호 없이 이번 슈의 핸드 번호만 (#52) */
+  /* 상단·하단 라운드 표기 — 이번 슈에서 끝난 게임 수(P+B+T)와 정확히 같게 (#52) */
   paintRoundNo() {
-    const hand = this.shoeHand();
-    const label = hand ? hand.label : '#—';
-    const tip = hand ? `이번 슈 ${hand.hand}번째 게임` : '';
+    const c = this.baccaratCounts();
+    const label = `#${c.p + c.b + c.t}`;
+    const tip = `이번 슈에서 끝난 게임 수 (P ${c.p} + B ${c.b} + T ${c.t})`;
     const stat = this.q('[data-hands]');
     if (stat) {
       stat.textContent = label;
@@ -3110,6 +3134,22 @@ class DragonTigerTable extends TableBase {
         return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${w}${r.suited_tie ? ' (수티드 타이)' : ''}`;
       },
     });
+  }
+
+  /* 하단 # — 실제 진행된 게임 수(D+T+T)와 같게 표시한다(예전엔 라운드 번호 끝 4자리였다) */
+  paintGameCount() {
+    const foot = this.q('[data-roundno]');
+    if (!foot) return;
+    const n = (this.shared || []).filter((h) => h?.outcome?.winner).length;
+    const t = new Date(this.serverNow());
+    const p = (x) => String(x).padStart(2, '0');
+    foot.textContent = `# ${n} ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
+    foot.title = '지금까지 진행된 게임 수 (D+T+T)';
+  }
+
+  applyLive(st, initial) {
+    super.applyLive(st, initial);
+    this.paintGameCount();
   }
 }
 
@@ -5093,212 +5133,11 @@ class LightningRouletteTable extends RouletteTable {
 
 /* ============================================================
    ⚡ 라이트닝 바카라 · ⚡ XXXtreme 라이트닝 바카라
+   두 게임 모두 아래 XXBaccaratTable(XXXtreme 실화면)을 같은 구조로 쓴다.
+   차이는 라이트닝 피(20%/50%), 기본 배당(무 5:1 / 2.85:1 · 페어 9:1 / 8:1),
+   라이트닝 카드 장수(1~5장 / 4~8장)뿐이다.
    ============================================================ */
-class LightningBaccaratTable extends BaccaratTable {
-  constructor(ctx, game) {
-    super(ctx, game);
-    this.xxx = game.slug === 'xxxtreme-baccarat';
-    this.feePct = this.xxx ? 50 : 20;
-    this.feeRate = this.feePct / 100;
-    this.cfg.pays = this.xxx
-      ? [['플레이어', '1:1 · 최대 1,000:1'], ['뱅커', '0.97:1 · 최대 1,000:1'],
-        ['타이', '2.85:1'], ['플레이어/뱅커 페어', '8:1 · 최대 800:1'],
-        ['라이트닝 피', '50%'], ['라이트닝 카드', '4~8장 · 2·3·4·5·8·10×']]
-      : [['플레이어', '1:1 · 최대 512:1'], ['뱅커', '0.95:1 · 최대 512:1'],
-        ['타이', '5:1'], ['플레이어/뱅커 페어', '9:1 · 최대 576:1'],
-        ['라이트닝 피', '20%'], ['라이트닝 카드', '1~5장 · 2·3·4·5·8×']];
-    this.cfg.rules = [
-      `Evolution ${this.xxx ? 'XXXtreme ' : ''}Lightning Baccarat 룰입니다. 8덱으로 플레이합니다.`,
-      '모든 베팅에 라이트닝 피가 붙습니다. 피는 당첨금에 곱해지지 않으며, 타이로 반환될 때도 돌려받지 않습니다.',
-      this.xxx
-        ? '베팅 마감 후 가상 52장에서 라이트닝 카드 4~8장이 뽑히고 2·3·4·5·8·10배가 붙습니다. 이긴 패에 라이트닝 카드(무늬+숫자)가 있으면 배수가 곱해집니다.'
-        : '베팅 마감 후 가상 52장에서 라이트닝 카드 1~5장이 뽑히고 2·3·4·5·8배가 붙습니다. 이긴 패에 라이트닝 카드(무늬+숫자)가 있으면 배수가 곱해집니다.',
-      '여러 장이 이긴 패에 들어오면 배수를 곱합니다(XXXtreme 10×3장 = 1,000배). 타이 시 플레이어·뱅커 베팅은 반환됩니다.',
-      this.xxx ? '기본 배당: 플레이어 1:1 · 뱅커 0.97:1 · 타이 2.85:1 · 페어 8:1.'
-        : '기본 배당: 플레이어 1:1 · 뱅커 0.95:1 · 타이 5:1 · 페어 9:1.',
-    ];
-    this.cfg.tip = '라이트닝 피는 총 베팅금에 포함되어 표시됩니다. 라이트닝 카드는 베팅 마감 후 공개됩니다.';
-    this._lastMult = 1;
-  }
 
-  mount(host) {
-    super.mount(host);
-    const root = this.q('.bct');
-    root?.classList.add('bct--lightning', this.xxx ? 'is-xxx' : 'is-lb20');
-    /* 이 게임에 없는 베팅 구역(보너스·퍼펙트·극상의 6·이더 페어)은 숨긴다 */
-    this.$$('.bct__row--quad [data-bet-type="player_bonus"], .bct__row--quad [data-bet-type="banker_bonus"]').forEach((el) => el.remove());
-    this.q('.bct__row--tri')?.remove();
-    /* 0%/5% 수수료 토글은 라이트닝 피 표시로 바꾼다(리스너 제거) */
-    const fee = this.q('[data-fee-toggle]');
-    if (fee) {
-      const clone = fee.cloneNode(false);
-      fee.replaceWith(clone);
-      clone.className = 'bst__fee is-lightningfee';
-      clone.removeAttribute('aria-pressed');
-      clone.setAttribute('title', `라이트닝 피 ${this.feePct}%`);
-      clone.innerHTML = `<b>피 ${this.feePct}%</b>`;
-    }
-    /* 제거한 3줄 사이드 베팅 자리에 라이트닝 카드 줄을 둔다(무대·결과 배너와 겹치지 않음) */
-    this.q('.bct__main')?.insertAdjacentHTML('beforebegin', `
-      <div class="lbx" data-lbx>
-        <span class="lbx__tag"><i>⚡</i> LIGHTNING CARDS <em>${this.feePct}% FEE</em></span>
-        <div class="lbx__list" data-lbx-list><span class="lbx__wait">베팅 마감 후 카드가 공개됩니다</span></div>
-      </div>`);
-    this.paintLightning(null);
-  }
-
-  feeOf(base) { return Math.round(base * this.feeRate); }
-
-  resetStage() {
-    super.resetStage();
-    this.paintLightning(null);
-    this._lastMult = 1;
-    this.$$('.lbx__mult').forEach((e) => e.remove());
-  }
-
-  paintLightning(cards) {
-    const host = this.q('[data-lbx-list]');
-    if (!host) return;
-    this.$$('.lbx__mult').forEach((e) => e.remove());
-    this.$$('.pcard').forEach((c) => c.classList.remove('is-lightning'));
-    this.q('[data-lbx]')?.classList.remove('is-hit');
-    if (!cards || !cards.length) {
-      host.innerHTML = '<span class="lbx__wait">베팅 마감 후 카드가 공개됩니다</span>';
-      this.q('[data-lbx]')?.classList.remove('is-live');
-      return;
-    }
-    this.q('[data-lbx]')?.classList.add('is-live');
-    host.innerHTML = cards.map((c, i) => `<span class="lbx__slot" style="animation-delay:${i * 80}ms">${lcardHTML(c.rank, c.suit, c.multiplier)}</span>`).join('');
-  }
-
-  async revealLightning(res) {
-    const cards = res.result?.lightning_cards || [];
-    this.paintLightning(cards);
-    for (let i = 0; i < cards.length; i += 1) { sound.reveal(); await this.wait(150); }
-    await this.wait(450);
-  }
-
-  async animateDeal(res) {
-    await this.revealLightning(res);
-    await super.animateDeal(res);
-    this.markLightningHits(res);
-  }
-
-  markLightningHits(res) {
-    const r = res.result || {};
-    const lc = r.lightning_cards || [];
-    let winProd = 1;
-    ['player', 'banker'].forEach((side) => {
-      const cards = side === 'player' ? (r.player_cards || []) : (r.banker_cards || []);
-      const suits = side === 'player' ? (r.player_suits || []) : (r.banker_suits || []);
-      let prod = 1;
-      cards.forEach((card, i) => {
-        const hit = lc.find((c) => Number(c.rank) === Number(card) && Number(c.suit) === Number(suits[i]));
-        const cardEl = this.slotFor(side, i)?.querySelector('.pcard');
-        if (hit) {
-          prod *= Number(hit.multiplier) || 1;
-          cardEl?.classList.add('is-lightning');
-        }
-      });
-      if (r.winner === side && prod > 1) {
-        winProd = prod;
-        const score = this.q(`[data-score="${side}"]`);
-        score?.insertAdjacentHTML('afterend', `<span class="lbx__mult is-${side}">⚡ ×${prod}</span>`);
-        this.q('[data-lbx]')?.classList.add('is-hit');
-      }
-      /* 페어 베팅은 첫 두 장만 본다 */
-      const pairType = side === 'player' ? 'player_pair' : 'banker_pair';
-      if (r[pairType]) {
-        const p2 = cards.slice(0, 2).reduce((m, card, i) => {
-          const hit = lc.find((c) => Number(c.rank) === Number(card) && Number(c.suit) === Number(suits[i]));
-          return hit ? m * (Number(hit.multiplier) || 1) : m;
-        }, 1);
-        if (p2 > 1) this.q(`[data-bet-type="${pairType}"]`)?.classList.add('is-lightning');
-      }
-    });
-    this._lastMult = winProd;
-    this.renderTotal();
-  }
-
-  resultText(res) {
-    const r = res.result || {};
-    const w = { player: '플레이어', banker: '뱅커', tie: '타이' }[r.winner] || '—';
-    const tags = [];
-    if (r.player_pair) tags.push('P페어');
-    if (r.banker_pair) tags.push('B페어');
-    return `P ${r.player_total} : ${r.banker_total} B · ${w} 승${tags.length ? ` · ${tags.join(' ')}` : ''}${this._lastMult > 1 ? ` · ⚡×${this._lastMult}` : ''}`;
-  }
-
-  /* 하단 바: 총 베팅금 = 기본 베팅 + 라이트닝 피 */
-  footState() {
-    const st = super.footState();
-    if (st.key === 'bet') {
-      const fee = this.feeOf(st.total);
-      return { ...st, total: st.total + fee, sub: `라이트닝 피 ${this.feePct}% ₩${fmt(fee)} 포함` };
-    }
-    return st;
-  }
-
-  availableBalance() {
-    const base = this.totalBet();
-    return Math.max(0, Math.floor((Number(this.ctx?.balance?.() ?? 0) - this.feeOf(base)) / (1 + this.feeRate)) - base);
-  }
-
-  addChip(el) {
-    if (this.phase === 'betting') {
-      const base = this.totalBet();
-      const nextBase = base + this.chip;
-      if (nextBase <= this.max && nextBase + this.feeOf(nextBase) > this.ctx.balance()) {
-        toast(`라이트닝 피(${this.feePct}%)를 포함하면 잔고가 부족합니다.`, { type: 'err' });
-        return;
-      }
-    }
-    super.addChip(el);
-  }
-
-  doubleBets() {
-    const total = this.totalBet();
-    if (this.phase === 'betting' && total > 0 && total * 2 + this.feeOf(total * 2) > this.ctx.balance()) {
-      toast('라이트닝 피를 포함하면 두 배로 늘릴 잔고가 부족합니다.', { type: 'err' });
-      return;
-    }
-    super.doubleBets();
-  }
-
-  rebet() {
-    const list = this.lastBets;
-    if (this.phase === 'betting' && list?.length) {
-      const total = list.reduce((s, b) => s + b.amount, 0);
-      if (total + this.feeOf(total) > this.ctx.balance()) {
-        toast(`라이트닝 피를 포함하면 잔고가 부족합니다. 필요 ₩${fmt(total + this.feeOf(total))}`, { type: 'err' });
-        return;
-      }
-    }
-    super.rebet();
-  }
-
-  async loadLastSettle() {
-    try {
-      const { history } = await api.history(6, this.slug);
-      const row = (history || []).find((h) => h && h.net_delta !== undefined && h.net_delta !== null);
-      if (!row) return;
-      this.lastSettle = {
-        net: Number(row.net_delta) || 0,
-        bet: Number(row.bet_amount) || 0,
-        payout: Number(row.payout_amount) || 0,
-        round_no: (row.result_summary || {}).round_no,
-      };
-      this.paintFoot();
-    } catch { /* 기록을 못 읽어도 베팅은 가능 */ }
-  }
-
-  showResult(res) {
-    super.showResult(res);
-    const el = this.q('[data-result]');
-    const line = el?.querySelector('.bct__result-amt span');
-    if (line && res.fee) line.insertAdjacentText('beforeend', ` · 피 ${fmt(res.fee)}`);
-  }
-}
 
 /* ============================================================
    v15 공통 — 실화면 도크 · 픽셀 말 · 점 그림장
@@ -5356,7 +5195,7 @@ function shotDock(inst) {
   const name = room.name || inst.game.name;
   const no = room.no || '01';
   const xxx = inst.slug === 'xxxtreme-baccarat';
-  const v17 = xxx || inst.slug === 'lightning-dragon-tiger';
+  const v17 = xxx || inst.slug === 'lightning-baccarat' || inst.slug === 'lightning-dragon-tiger';
   const chipwrapHTML = `
       <div class="xdk__chipwrap">
         <div class="xdk__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${inst.chipMenuHTML()}</div>
@@ -5469,42 +5308,64 @@ function dtRoadHTML(entries, rows = 4) {
      딜링 줌인(딜러 손·펠트·점수 박스) → 카드 공개 + 실시간 배당 →
      3번째 카드 가로 오픈 · 정산(승자 점수 테두리·구역 금색 테두리)
    ============================================================ */
-/* 이 라운드 이긴 패에 붙은 라이트닝 배수(곱) — 그림장 원 바깥 금색 테두리 판정 */
+/* 이 라운드 이긴 패에 붙은 라이트닝 배수(곱) — 그림장 원 바깥 테두리 판정
+   반환값: 0 = 배수 없음 · 2~7 = 노란(금색) 테두리 · 8 이상 = 빨간 테두리 */
 function xxxLitWin(o) {
   const win = o?.winner;
-  if (win !== 'player' && win !== 'banker') return false;
+  if (win !== 'player' && win !== 'banker') return 0;
   const cards = (win === 'player' ? o.player_cards : o.banker_cards) || [];
   const suits = (win === 'player' ? o.player_suits : o.banker_suits) || [];
   const lc = Array.isArray(o.lightning_cards) ? o.lightning_cards : [];
-  if (!lc.length) return false;
+  if (!lc.length) return 0;
   let m = 1;
   cards.forEach((card, i) => {
     const hit = lc.find((x) => Number(x.rank) === Number(card) && Number(x.suit) === Number(suits[i]));
     if (hit) m *= Number(hit.multiplier) || 1;
   });
-  return m > 1;
+  return m > 1 ? m : 0;
 }
 
-class XXXtremeBaccaratTable extends LightningBaccaratTable {
+class XXBaccaratTable extends BaccaratTable {
   constructor(ctx, game) {
     super(ctx, game);
+    /* 두 배당방이 같은 화면(XXXtreme 실화면)을 쓰고, 룰·배당·피만 다르다 */
+    this.xxx = game.slug === 'xxxtreme-baccarat';
+    this.kind = this.xxx ? 'xxx' : 'lightning';
+    this.feePct = this.xxx ? 50 : 20;
+    this.feeRate = this.feePct / 100;
+    this.tieBase = this.xxx ? 2.85 : 5;      /* 무 기본 배당 (총 반환 2.85배 / 5:1) */
+    this.pairBase = this.xxx ? 8 : 9;        /* 페어 기본 배당 8:1 / 9:1 */
     this.cfg.road = false;
-    this.cfg.pays = [
-      ['플레이어', '1:1 · 최대 1,000:1'],
-      ['뱅커', '0.97:1 · 최대 1,000:1'],
-      ['무(Tie)', '2.85:1 · 최대 2,850:1'],
-      ['플레이어·뱅커 페어', '8:1 · 최대 800:1'],
-      ['라이트닝 피', '50%'],
-      ['라이트닝 카드', '4~8장 · 2·3·4·5·8·10×'],
-    ];
-    this.cfg.rules = [
-      'Evolution XXXtreme 라이트닝 바카라 룰입니다. 8덱으로 플레이하고 10·J·Q·K는 0, A는 1입니다.',
-      '베팅을 걸면 모든 베팅에 50% 라이트닝 피가 더해집니다. 예: 5,000 베팅 → 피 2,500 → 총 7,500 차감.',
-      '베팅 마감 후 가상 52장에서 라이트닝 카드 4~8장이 뽑히고 2·3·4·5·8·10배가 붙습니다.',
-      '이긴 쪽 패에 라이트닝 카드(숫자+무늬)가 있으면 배당에 배수가 곱해집니다. 여러 장이면 곱으로 누적됩니다(10×3장 = 1,000배).',
-      '기본 배당: 플레이어 1:1 · 뱅커 0.97:1 · 무 2.85:1 · 페어 8:1. 무가 나오면 플레이어·뱅커 베팅은 반환되고 피는 돌려받지 않습니다.',
-      '페어 베팅도 첫 두 장에 라이트닝 카드가 있으면 배수가 곱해집니다(최대 800:1).',
-    ];
+    this.cfg.pays = this.xxx
+      ? [['플레이어', '1:1 · 최대 1,000:1'],
+        ['뱅커', '0.97:1 · 최대 1,000:1'],
+        ['무(Tie)', '2.85:1 · 최대 2,850:1'],
+        ['플레이어·뱅커 페어', '8:1 · 최대 800:1'],
+        ['라이트닝 피', '50%'],
+        ['라이트닝 카드', '4~8장 · 2·3·4·5·8·10×']]
+      : [['플레이어', '1:1 · 최대 512:1'],
+        ['뱅커', '0.95:1 · 최대 512:1'],
+        ['무(Tie)', '5:1 · 최대 1,310,720:1'],
+        ['플레이어·뱅커 페어', '9:1 · 최대 576:1'],
+        ['라이트닝 피', '20%'],
+        ['라이트닝 카드', '1~5장 · 2·3·4·5·8×']];
+    this.cfg.rules = this.xxx
+      ? [
+        'Evolution XXXtreme 라이트닝 바카라 룰입니다. 8덱으로 플레이하고 10·J·Q·K는 0, A는 1입니다.',
+        '베팅을 걸면 모든 베팅에 50% 라이트닝 피가 더해집니다. 예: 5,000 베팅 → 피 2,500 → 총 7,500 차감.',
+        '베팅 마감 후 가상 52장에서 라이트닝 카드 4~8장이 뽑히고 2·3·4·5·8·10배가 붙습니다.',
+        '이긴 쪽 패에 라이트닝 카드(숫자+무늬)가 있으면 배당에 배수가 곱해집니다. 여러 장이면 곱으로 누적됩니다(10×3장 = 1,000배).',
+        '기본 배당: 플레이어 1:1 · 뱅커 0.97:1 · 무 2.85:1 · 페어 8:1. 무가 나오면 플레이어·뱅커 베팅은 반환되고 피는 돌려받지 않습니다.',
+        '페어 베팅도 첫 두 장에 라이트닝 카드가 있으면 배수가 곱해집니다(최대 800:1).',
+      ]
+      : [
+        'Evolution 라이트닝 바카라 룰입니다. 8덱으로 플레이하고 10·J·Q·K는 0, A는 1입니다.',
+        '베팅을 걸면 모든 베팅에 20% 라이트닝 피가 더해집니다. 예: 5,000 베팅 → 피 1,000 → 총 6,000 차감.',
+        '베팅 마감 후 가상 52장에서 라이트닝 카드 1~5장이 뽑히고 2·3·4·5·8배가 붙습니다.',
+        '이긴 쪽 패에 라이트닝 카드(숫자+무늬)가 있으면 배당에 배수가 곱해집니다. 여러 장이면 곱으로 누적됩니다(최대 512:1 · 무 1,310,720:1).',
+        '기본 배당: 플레이어 1:1 · 뱅커 0.95:1 · 무 5:1 · 페어 9:1. 무가 나오면 플레이어·뱅커 베팅은 반환되고 피는 돌려받지 않습니다.',
+        '페어 베팅도 첫 두 장에 라이트닝 카드가 있으면 배수가 곱해집니다(최대 576:1).',
+      ];
     this.cfg.tip = '라이트닝 피는 총 베팅금에 포함되어 표시됩니다. 라이트닝 카드는 베팅 마감 후 공개됩니다.';
     this.revealed = { player: [], banker: [] };
     this.lightning = [];
@@ -5525,13 +5386,13 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     : `<span class="xxz__mult" data-zmult="${type}"></span>`}
         <span class="xxz__cards" data-zcards="${type}"></span>
         <span class="xxz__payout" data-zpayout="${type}"></span>
-        <span class="xxz__lab">${type === 'tie' ? '무 <i>2.85:1</i>' : label}</span>
+        <span class="xxz__lab">${type === 'tie' ? `무 <i>${this.tieBase}:1</i>` : label}</span>
         <span class="betspot" data-betspot></span>
       </button>`;
     const pair = (type, cls, label) => `
       <button type="button" class="xxp ${cls}" data-bet-type="${type}" data-bet-label="${label}">
         <span class="xxp__mult" data-pairmult="${type.replace('_pair', '')}"></span>
-        <span>${label} <b>8:1</b></span>
+        <span>${label} <b>${this.pairBase}:1</b></span>
         <span class="xxp__payout" data-zpayout="${type}"></span>
         <span class="betspot" data-betspot></span>
       </button>`;
@@ -5541,8 +5402,8 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
         <div class="xx__studio" data-studio aria-hidden="true">
           <div class="xx__wall"></div>
           <div class="xx__pillars"><i></i><i></i><i></i><i></i></div>
-          <div class="xx__dealer"><i class="head"></i><i class="body"></i></div>
-          <div class="xx__table"><b>XXX</b></div>
+          <div class="xx__dealer">${dealerPortrait()}</div>
+          <div class="xx__table${this.xxx ? '' : ' is-lb'}"><b>${this.xxx ? 'XXX' : 'LIGHTNING'}</b></div>
         </div>
         <div class="xx__zoom" data-zoom aria-hidden="true">
           <div class="xx__sleeves"><i></i><i></i></div>
@@ -5553,21 +5414,16 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
         </div>
         <a class="xx__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
         <div class="xx__timer" data-timer aria-label="베팅 마감까지 남은 시간"><b data-timernum>—</b></div>
-        <div class="xx__feebar" data-feebar aria-label="라이트닝 피 50%"><b>50%</b></div>
+        <div class="xx__feebar" data-feebar aria-label="라이트닝 피 ${this.feePct}%"><b>${this.feePct}%</b></div>
         <div class="xx__strip" data-strip>
           <b class="xx__score is-empty" data-score="player"></b>
-          <div class="xx__lit" data-lit aria-live="polite"><span class="xx__wait">베팅 마감 후 라이트닝 카드가 공개됩니다</span></div>
+          <div class="xx__lit" data-lit aria-live="polite"><span class="xx__wait">${this.xxx ? '베팅 마감 후 라이트닝 카드 4~8장이 공개됩니다' : '베팅 마감 후 라이트닝 카드 1~5장이 공개됩니다'}</span></div>
           <b class="xx__score is-empty" data-score="banker"></b>
         </div>
       </section>
 
       <section class="xx__road" aria-label="그림장">
         <div class="xx__big" data-bigscroll><div class="rd" data-bigroad></div></div>
-        <div class="xx__china">
-          <div class="xx__cgrow"><b>BEB</b><div class="cg" data-china="beb"></div></div>
-          <div class="xx__cgrow"><b>SM</b><div class="cg" data-china="small"></div></div>
-          <div class="xx__cgrow"><b>CB</b><div class="cg" data-china="pig"></div></div>
-        </div>
         <div class="xx__stats">
           <b class="h" data-hands>#—</b>
           <span class="p">P <b data-cnt-p>0</b></span>
@@ -5610,13 +5466,9 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   initBoard() {
     this.road = new BacRoads({
       big: this.q('[data-bigroad]'),
-      china: {
-        beb: this.q('[data-china="beb"]'),
-        sm: this.q('[data-china="small"]'),
-        pig: this.q('[data-china="pig"]'),
-      },
       tieOverlay: true,
       litOf: xxxLitWin,
+      tailCols: 1,
     });
     this.road.set([]);
     this.boardReady = true;
@@ -5679,23 +5531,37 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   /* ---------------- 라이트닝 카드 띠 ---------------- */
   lcdHTML(c, i) {
     const suit = Number(c.suit);
-    return `<span class="lcd${L_RED[suit] ? ' is-red' : ''}" data-lc="${i}" style="animation-delay:${i * 80}ms">
-      <b>${Number(c.multiplier) || 2}x</b><i>${esc(rankLabel(c.rank))}${L_SUIT[suit] || '♠'}</i></span>`;
+    const mult = Number(c.multiplier) || 2;
+    return `<span class="lcd${L_RED[suit] ? ' is-red' : ''}${mult >= 8 ? ' is-high' : ''}" data-lc="${i}" data-mult="${mult}" style="animation-delay:${i * 80}ms">
+      <b>${mult}x</b><i>${esc(rankLabel(c.rank))}${L_SUIT[suit] || '♠'}</i></span>`;
+  }
+
+  /* 라이트닝 카드 띠 — 실제 에볼루션처럼 왼쪽이 가장 낮은 배당, 오른쪽으로 갈수록 높은 배당
+     (2x → 3x → 4x → 5x → 8x → 10x). 같은 배수면 숫자 → 무늬 오름차순으로 정렬한다. */
+  sortLightning(cards) {
+    return (cards || []).slice().sort((a, b) => {
+      const d = (Number(a.multiplier) || 0) - (Number(b.multiplier) || 0);
+      if (d) return d;
+      const r = (Number(a.rank) || 0) - (Number(b.rank) || 0);
+      if (r) return r;
+      return (Number(a.suit) || 0) - (Number(b.suit) || 0);
+    });
   }
 
   paintLightning(cards) {
     const host = this.q('[data-lit]');
     if (!host) return;
     if (!cards || !cards.length) {
-      host.innerHTML = '<span class="xx__wait">베팅 마감 후 라이트닝 카드가 공개됩니다</span>';
+      host.innerHTML = `<span class="xx__wait">${this.xxx ? '베팅 마감 후 라이트닝 카드 4~8장이 공개됩니다' : '베팅 마감 후 라이트닝 카드 1~5장이 공개됩니다'}</span>`;
       this.root()?.classList.remove('is-lit');
       return;
     }
-    host.innerHTML = cards.map((c, i) => this.lcdHTML(c, i)).join('');
+    const list = this.sortLightning(cards);
+    host.innerHTML = list.map((c, i) => this.lcdHTML(c, i)).join('');
   }
 
   async revealLightning(res) {
-    const cards = res.result?.lightning_cards || [];
+    const cards = this.sortLightning(res.result?.lightning_cards || []);
     this.lightning = cards;
     const host = this.q('[data-lit]');
     if (!host) return;
@@ -5704,16 +5570,20 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     for (let i = 0; i < cards.length; i += 1) {
       host.insertAdjacentHTML('beforeend', this.lcdHTML(cards[i], i));
       sound.reveal();
-      await this.wait(100);
+      await this.wait(this.lightningRevealMs());
     }
     await this.wait(260);
   }
 
+  /* 라이트닝 카드 공개 간격 — XXXtreme 은 한 장씩 또렷하게, 라이트닝은 조금 빠르게 */
+  lightningRevealMs() { return this.xxx ? 100 : 90; }
+
   /* ---------------- 카드 ---------------- */
   feltCardHTML(card, suit, { horiz = false, tag = '', cw = 0 } = {}) {
-    /* 실사 카드 — 가로(3번째 카드)는 카드 자체를 90° 돌려 그린다 */
-    const size = cw || (horiz ? 28 : 31);
-    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}">${realCard(card, suit, { cw: size })}
+    /* 일반 바카라 카드 그대로 — 3번째(보너스) 카드는 카드 자체를 90° 눕혀 가로로 놓는다 */
+    const size = cw || (horiz ? 30 : 31);
+    const high = Number(tag) >= 8;
+    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}${high ? ' is-high' : ''}">${realCard(card, suit, { cw: size, horizontal: horiz })}
       ${tag ? `<span class="xxf__tag">${tag}x</span>` : ''}</span>`;
   }
 
@@ -5730,7 +5600,8 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   addZoneCard(side, card, suit, horiz, tag) {
     const host = this.q(`[data-zcards="${side}"]`);
     if (!host) return;
-    const html = this.feltCardHTML(card, suit, { horiz, tag, cw: horiz ? 17 : 20 });
+    /* 카드가 작아 잘 안 보였다 — 무 아치와 겹치지 않는 선에서 키웠다(세로 30px · 가로 22px) */
+    const html = this.feltCardHTML(card, suit, { horiz, tag, cw: horiz ? 22 : 30 });
     if (horiz && side === 'player') host.insertAdjacentHTML('afterbegin', html);
     else host.insertAdjacentHTML('beforeend', html);
   }
@@ -5762,18 +5633,19 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     const bm = prod('banker');
     this.zmult = { player: pm, banker: bm };
 
-    const setZ = (sel, value, on) => {
+    const setZ = (sel, value, on, raw) => {
       const el = this.q(sel);
       if (!el) return;
       el.textContent = value;
       el.classList.toggle('is-on', on);
+      el.classList.toggle('is-high', !!on && Number(raw) >= 8);
     };
-    setZ('[data-zmult="player"]', pm > 1 ? `${pm}x` : '', pm > 1);
-    setZ('[data-zmult="banker"]', bm > 1 ? `${bm}x` : '', bm > 1);
+    setZ('[data-zmult="player"]', pm > 1 ? `${pm}x` : '', pm > 1, pm);
+    setZ('[data-zmult="banker"]', bm > 1 ? `${bm}x` : '', bm > 1, bm);
     this.q('[data-bet-type="player"]')?.classList.toggle('is-mult', pm > 1);
     this.q('[data-bet-type="banker"]')?.classList.toggle('is-mult', bm > 1);
-    const tie = 2.85 * pm * bm;
-    setZ('[data-zmult="tie"]', (pm > 1 || bm > 1) ? `${tie.toFixed(2)}x` : '', pm > 1 || bm > 1);
+    const tie = this.tieBase * pm * bm;
+    setZ('[data-zmult="tie"]', (pm > 1 || bm > 1) ? `${tie.toFixed(2)}x` : '', pm > 1 || bm > 1, tie);
     this.q('[data-bet-type="tie"]')?.classList.toggle('is-mult', pm > 1 || bm > 1);
 
     ['player', 'banker'].forEach((side) => {
@@ -5785,7 +5657,8 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
         if (rev.length === 1) on = true;
         else on = !!(this.result && this.result[`${side}_pair`]);
       }
-      setZ(`[data-pairmult="${side}"]`, on ? `${8 * pairProd}x` : '', on);
+      const pv = this.pairBase * pairProd;
+      setZ(`[data-pairmult="${side}"]`, on ? `${pv}x` : '', on, pv);
       this.q(`[data-bet-type="${side}_pair"]`)?.classList.toggle('is-mult', on);
     });
   }
@@ -5864,7 +5737,7 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
 
   clearMultipliers() {
     this.$$('.xxz__mult, .xxz__tmult, [data-pairmult]').forEach((el) => {
-      el.classList.remove('is-on');
+      el.classList.remove('is-on', 'is-high');
       el.textContent = '';
     });
     this.$$('[data-bet-type]').forEach((el) => el.classList.remove('is-mult'));
@@ -5893,6 +5766,7 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
       if (zm) {
         zm.textContent = `${this.zmult[r.winner]}x`;
         zm.classList.add('is-on');
+        zm.classList.toggle('is-high', Number(this.zmult[r.winner]) >= 8);
       }
       this.q(`[data-bet-type="${r.winner}"]`)?.classList.add('is-mult');
     }
@@ -5959,16 +5833,57 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     }
     const t = this.totalBet();
     const fee = this.feeOf(t);
-    return { key: 'bet', label: '총 베팅금', total: t + fee, sub: t ? `피 50% ₩${fmt(fee)} 포함` : '' };
+    return { key: 'bet', label: '총 베팅금', total: t + fee, sub: t ? `피 ${this.feePct}% ₩${fmt(fee)} 포함` : '' };
   }
 
-  /* 하단 오른쪽 '# HH:MM:SS' — 손 번호는 통계 바에만 남긴다(사진과 같은 표기) */
+  /* 라이트닝 피 — 베팅 구역 합계의 20%/50% (당첨금에 곱하지 않고, 반환에서도 돌려받지 않는다) */
+  feeOf(base) { return Math.round(base * this.feeRate); }
+
+  availableBalance() {
+    const base = this.totalBet();
+    return Math.max(0, Math.floor((Number(this.ctx?.balance?.() ?? 0) - this.feeOf(base)) / (1 + this.feeRate)) - base);
+  }
+
+  addChip(el) {
+    if (this.phase === 'betting') {
+      const base = this.totalBet();
+      const nextBase = base + this.chip;
+      if (nextBase <= this.max && nextBase + this.feeOf(nextBase) > this.ctx.balance()) {
+        toast(`라이트닝 피(${this.feePct}%)를 포함하면 잔고가 부족합니다.`, { type: 'err' });
+        return;
+      }
+    }
+    super.addChip(el);
+  }
+
+  doubleBets() {
+    const total = this.totalBet();
+    if (this.phase === 'betting' && total > 0 && total * 2 + this.feeOf(total * 2) > this.ctx.balance()) {
+      toast('라이트닝 피를 포함하면 두 배로 늘릴 잔고가 부족합니다.', { type: 'err' });
+      return;
+    }
+    super.doubleBets();
+  }
+
+  rebet() {
+    const list = this.lastBets;
+    if (this.phase === 'betting' && list?.length) {
+      const total = list.reduce((s, b) => s + b.amount, 0);
+      if (total + this.feeOf(total) > this.ctx.balance()) {
+        toast(`라이트닝 피를 포함하면 잔고가 부족합니다. 필요 ₩${fmt(total + this.feeOf(total))}`, { type: 'err' });
+        return;
+      }
+    }
+    super.rebet();
+  }
+
+  /* 하단 오른쪽 # HH:MM:SS — 손 번호(#)는 통계 바로만 남긴다(사진과 같은 표기) */
   paintRoundNo() {
-    const hand = this.shoeHand();
     const stat = this.q('[data-hands]');
+    const counts = this.baccaratCounts();
     if (stat) {
-      stat.textContent = hand ? hand.label : '#—';
-      stat.title = hand ? `이번 슈 ${hand.hand}번째 게임` : '';
+      stat.textContent = `#${counts.p + counts.b + counts.t}`;
+      stat.title = '이번 슈에서 끝난 게임 수 (P+B+T)';
     }
     const foot = this.q('[data-roundno]');
     if (!foot) return;
@@ -6055,6 +5970,10 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   }
 }
 
+/* 두 배당방은 같은 화면·같은 5단계 연출을 쓰고 값만 다르다 (slug 로 구분) */
+class LightningBaccaratTable extends XXBaccaratTable {}
+class XXXtremeBaccaratTable extends XXBaccaratTable {}
+
 /* ============================================================
    ⚡ 라이트닝 드래곤 타이거 (v18 · 플레이 영상 1:1 · 실사 카드)
      베팅(용·호 스튜디오 · 원형 카운트다운 · 비율 링 · 20% 피 · 빅로드/중국점) →
@@ -6063,12 +5982,13 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
    ============================================================ */
 const LDT_ROWS = 4;
 
-/** 이 라운드 이긴 쪽 카드가 라이트닝 무늬인가 (그림장 금색 테두리) */
+/** 이 라운드 이긴 쪽 카드가 라이트닝 무늬인가 — 그림장 테두리(2~7 노랑 · 8배 이상 빨강) */
 function ldtLitWin(o) {
   const w = o?.winner;
-  if (w !== 'dragon' && w !== 'tiger') return false;
+  if (w !== 'dragon' && w !== 'tiger') return 0;
   const suit = Number(w === 'dragon' ? o.dragon_suit : o.tiger_suit);
-  return suit === Number(o.lightning_suit) && Number(o.lightning_multiplier) > 1;
+  const mult = Number(o.lightning_multiplier) || 0;
+  return suit === Number(o.lightning_suit) && mult > 1 ? mult : 0;
 }
 
 /** 드래곤타이거 빅로드(4행) — 무는 직전 원 위 초록 빗금, 첫 라운드 무는 빗금만 */
@@ -6181,7 +6101,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
             <div class="ldt__pillars"><i></i><i></i><i></i><i></i></div>
             <div class="ldt__panel d"><b>🐉</b></div>
             <div class="ldt__panel t"><b>🐯</b></div>
-            <div class="ldt__dealer"><i class="h"></i><i class="b"></i></div>
+            <div class="ldt__dealer">${dealerPortrait()}</div>
             <div class="ldt__rim"><span class="d">DRAGON</span><span class="t">TIGER</span></div>
             <i class="ldt__bolt l"></i><i class="ldt__bolt r"></i>
           </div>
@@ -6251,11 +6171,6 @@ class LightningDragonTigerTable extends DragonTigerTable {
           </span>
         </div>
         <div class="ldt__grid" data-ldt-road></div>
-        <div class="ldt__china" aria-label="중국점">
-          <span class="row"><b>BEB</b><span class="lchina" data-china="beb"></span></span>
-          <span class="row"><b>SM</b><span class="lchina" data-china="sm"></span></span>
-          <span class="row"><b>CB</b><span class="lchina" data-china="pig"></span></span>
-        </div>
       </section>
 
       <section class="ldt__suit" data-suit hidden aria-label="라이트닝 무늬">
@@ -6339,9 +6254,9 @@ class LightningDragonTigerTable extends DragonTigerTable {
       const f = this.q(`[data-fcard="${k}"]`);
       if (f) f.innerHTML = '';
       const m = this.q(`[data-fm="${k}"]`);
-      if (m) m.textContent = '';
+      if (m) { m.textContent = ''; m.classList.remove('is-high'); }
       const zm = this.q(`[data-mult-${k === 'dragon' ? 'd' : 't'}]`);
-      if (zm) zm.textContent = '';
+      if (zm) { zm.textContent = ''; zm.classList.remove('is-high'); }
       this.q(`[data-fcol="${k}"]`)?.classList.remove('is-win');
     });
     const to = this.q('[data-tie-odds]');
@@ -6373,7 +6288,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
     const lay = ldtRoadLayout(outs);
     const pred = this.predict ? ldtNextCell(lay, this.predict) : null;
     const minCols = 26;
-    const cols = Math.max(lay.nCols, minCols, pred ? pred.c + 1 : 0);
+    const cols = Math.max(lay.nCols + 1, minCols, pred ? pred.c + 1 : 0);
     let html = '';
     for (let r = 0; r < LDT_ROWS; r += 1) {
       for (let c = 0; c < cols; c += 1) {
@@ -6385,41 +6300,24 @@ class LightningDragonTigerTable extends DragonTigerTable {
           continue;
         }
         const cls = cell.w === 'd' ? 'is-d' : cell.w === 't' ? 'is-t' : 'is-e';
-        const lit = cell.lit ? ' is-lit' : '';
+        const lit = cell.lit ? (Number(cell.lit) >= 8 ? ' is-lit is-lit-red' : ' is-lit') : '';
         const solo = cell.solo ? ' is-solo' : '';
         const circle = cell.solo ? '' : '<i></i>';
         html += `<span class="lrd ${cls}${lit}${solo}${cell.ties ? ' has-tie' : ''}">${circle}<s class="lrd__tie"></s>${cell.ties >= 2 ? `<u>${cell.ties}</u>` : ''}</span>`;
       }
     }
     host.innerHTML = `<div class="rdx" style="--rcols:${cols}">${html}</div>`;
+    /* 그림장이 화면 폭을 넘으면 오래된 왼쪽 열은 잘리고 항상 오른쪽 끝(빈칸 1칸)이 보인다 */
+    host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
     /* 통계 */
     const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
-    set('[data-hands]', this.roundNo ? `#${String(this.roundNo).slice(-4)}` : '#—');
+    set('[data-hands]', `#${outs.length}`);
+    const hands = this.q('[data-hands]');
+    if (hands) hands.title = `이번 세션에서 끝난 게임 수 (D+T+T)`;
     set('[data-cnt-d]', outs.filter((o) => o.winner === 'dragon').length);
     set('[data-cnt-t]', outs.filter((o) => o.winner === 'tiger').length);
     set('[data-cnt-e]', outs.filter((o) => o.winner === 'tie').length);
-    /* 중국점 3종 — 각각 6행 격자(같은 색은 아래로, 색이 바뀌면 새 열) */
-    const marks = bacChinaMarks(lay.heights);
-    const put = (key, list) => {
-      const el = this.q(`[data-china="${key}"]`);
-      if (!el) return;
-      const g = ldtChinaLayout(list);
-      const cols = Math.max(g.nCols, 7, pred ? g.lastCol + 2 : 0);
-      let h = '';
-      for (let r = 0; r < LDT_CROWS; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const m = g.grid[r][c];
-          if (!m) {
-            if (pred && r === 0 && c === g.lastCol + 1) h += `<span class="lcc is-pred is-pred-${this.predict}" data-predcell><i></i></span>`;
-            else h += '<span class="lcc"></span>';
-          } else h += `<span class="lcc${m === 'r' ? ' is-r' : ''}"><i></i></span>`;
-        }
-      }
-      el.innerHTML = `<span class="lcgrid" style="--rcols:${cols}">${h}</span>`;
-    };
-    put('beb', marks.beb);
-    put('sm', marks.sm);
-    put('pig', marks.pig);
+    /* 배당방은 중국점(BEB·SM·CB)을 쓰지 않는다 — 빅로드만 깔끔하게 */
     /* 최근 3수 흐름 — D? / T? 알약 점 */
     const last = outs.slice(-3);
     const paint = (sel, key) => {
@@ -6625,10 +6523,10 @@ class LightningDragonTigerTable extends DragonTigerTable {
     this.q('[data-tie]')?.classList.add('is-result');
     this.q('[data-fcol="dragon"]')?.classList.toggle('is-win', w === 'dragon');
     this.q('[data-fcol="tiger"]')?.classList.toggle('is-win', w === 'tiger');
-    if (dm > 1) { const el = this.q('[data-fm="dragon"]'); if (el) el.textContent = `${dm}×`; }
-    if (tm > 1) { const el = this.q('[data-fm="tiger"]'); if (el) el.textContent = `${tm}×`; }
-    if (dm > 1) { const el = this.q('[data-mult-d]'); if (el) el.textContent = `${dm}×`; }
-    if (tm > 1) { const el = this.q('[data-mult-t]'); if (el) el.textContent = `${tm}×`; }
+    if (dm > 1) { const el = this.q('[data-fm="dragon"]'); if (el) { el.textContent = `${dm}×`; el.classList.toggle('is-high', dm >= 8); } }
+    if (tm > 1) { const el = this.q('[data-fm="tiger"]'); if (el) { el.textContent = `${tm}×`; el.classList.toggle('is-high', tm >= 8); } }
+    if (dm > 1) { const el = this.q('[data-mult-d]'); if (el) { el.textContent = `${dm}×`; el.classList.toggle('is-high', dm >= 8); } }
+    if (tm > 1) { const el = this.q('[data-mult-t]'); if (el) { el.textContent = `${tm}×`; el.classList.toggle('is-high', tm >= 8); } }
     /* 무늬가 맞은 카드·TIGER/DRAGON 라벨 금색 테두리 점등 */
     if (dm > 1) {
       this.q('[data-fcard="dragon"] .rc')?.classList.add('is-lightning');

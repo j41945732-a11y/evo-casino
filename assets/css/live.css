@@ -162,20 +162,27 @@
 .c3d__face{position:absolute; inset:0; border-radius:6px; backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow:hidden; box-shadow:0 10px 20px -10px rgba(0,0,0,.85)}
 .c3d__back{
   background:
-    repeating-linear-gradient(45deg,rgba(246,227,163,.12) 0 4px,transparent 4px 8px),
-    linear-gradient(145deg,#2C2152,#150F2A);
-  border:1px solid rgba(208,169,75,.45);
+    repeating-linear-gradient(45deg,rgba(246,227,163,.14) 0 4px,transparent 4px 8px),
+    linear-gradient(145deg,#2E2358,#171130 62%,#0D0A1C 100%);
+  border:1px solid rgba(208,169,75,.5);
+  box-shadow:inset 0 0 0 4px rgba(13,10,28,.55), inset 0 0 0 5px rgba(208,169,75,.22);
 }
 .c3d__back::after{content:""; position:absolute; inset:5px; border-radius:4px; border:1px dashed rgba(208,169,75,.4)}
 .c3d__front{
-  transform:rotateY(180deg); background:linear-gradient(160deg,#FFFEF9,#EFE8D8 74%,#DBD3C0);
-  border:1px solid rgba(0,0,0,.25); color:#15171D; padding:5px 6px;
+  transform:rotateY(180deg); background:linear-gradient(160deg,#FFFEFA,#F2EBDB 68%,#DFD6C2);
+  border:1px solid rgba(0,0,0,.22); color:#15171D; padding:5px 6px;
   display:flex; flex-direction:column; justify-content:space-between;
   font-family:var(--font-display);
 }
-.c3d__r{font-size:calc(var(--cw) * .27); font-weight:800; line-height:1}
-.c3d__s{position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); font-size:calc(var(--cw) * .58); line-height:1; opacity:.9}
-.c3d__s--br{position:static; transform:none; align-self:flex-end; font-size:calc(var(--cw) * .22); opacity:.8}
+.c3d__front::before{
+  content:""; position:absolute; inset:2px; border-radius:5px;
+  border:1px solid rgba(217,210,193,.75); pointer-events:none;
+}
+.c3d__corner{position:relative; display:flex; flex-direction:column; align-items:center; line-height:1; gap:1px}
+.c3d__corner b{font-size:calc(var(--cw) * .27); font-weight:800}
+.c3d__corner i{font-size:calc(var(--cw) * .19); font-style:normal; opacity:.88}
+.c3d__corner--br{align-self:flex-end; transform:rotate(180deg)}
+.c3d__s{position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); font-size:calc(var(--cw) * .62); line-height:1; opacity:.92}
 .c3d__front.is-red{color:#B3232B}
 .c3d__front.is-red .c3d__s{color:#C22B34}
 

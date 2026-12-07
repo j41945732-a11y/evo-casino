@@ -1,9 +1,10 @@
-/* EVO CASINO · 실사 트럼프 카드 렌더러 (SVG)
-   라이트닝 드래곤 타이거 · XXXtreme 라이트닝 바카라 두 화면에서만 쓴다.
-   - 앞면: 종이 카드 비율(5:7) · 얇은 테두리 · 좌상단/우하단(180°) 인덱스
-   - A: 장식 문양 · 2~10: 실제 트럼프 배열(Pip, 아래쪽 문양은 180°) · J/Q/K: 사각 프레임 코트
-   - 뒷면: 클래식 카지노 레드/골드 다이아몬드 격자
-   - rotated(obj): 3번째 카드처럼 가로로 놓이는 카드 — viewBox 를 140×100 으로 돌려 그린다
+/* EVO CASINO · 플레이 카드 렌더러 (SVG)
+   라이트닝 드래곤 타이거 · XXXtreme/라이트닝 라이트닝 바카라 화면에서 쓴다.
+   - 일반(스피드) 바카라의 깔끔한 카드(.pcard)와 같은 디자인으로 통일했다.
+     흰 바탕 + 얇은 이중 테두리, 좌상단/우하단(180°) 인덱스(숫자 위·무늬 아래),
+     가운데 큰 무늬 하나. 숫자 배열(Pip)이나 코트 일러스트는 쓰지 않는다.
+   - 뒷면: 남색 바탕 + 금색 대각선 격자 + 이중 금색 테두리(.pcard__back 과 같은 톤)
+   - horizontal(obj): 3번째 카드처럼 가로로 놓이는 카드 — viewBox 를 140×100 으로 돌려 그린다
 */
 
 const HEART = 'M50 92 C50 92 6 64 6 38 C6 20 19 8 33 8 C42 8 47 12 50 18 C53 12 58 8 67 8 C81 8 94 20 94 38 C94 64 50 92 50 92 Z';
@@ -28,32 +29,20 @@ function pip(suit, x, y, size, flip) {
   return `<g transform="translate(${x} ${y})${rot} scale(${s}) translate(-50 -50)" fill="currentColor">${suitShape(suit)}</g>`;
 }
 
-const PIPS = {
-  2: [[50, 38], [50, 102, 1]],
-  3: [[50, 36], [50, 70], [50, 104, 1]],
-  4: [[31, 38], [69, 38], [31, 102, 1], [69, 102, 1]],
-  5: [[31, 36], [69, 36], [50, 70], [31, 104, 1], [69, 104, 1]],
-  6: [[31, 34], [69, 34], [31, 70], [69, 70], [31, 106, 1], [69, 106, 1]],
-  7: [[31, 34], [69, 34], [50, 52], [31, 70], [69, 70], [31, 106, 1], [69, 106, 1]],
-  8: [[31, 34], [69, 34], [50, 52], [31, 70], [69, 70], [50, 88, 1], [31, 106, 1], [69, 106, 1]],
-  9: [[31, 32], [69, 32], [31, 54], [69, 54], [50, 65], [31, 76, 1], [69, 76, 1], [31, 98, 1], [69, 98, 1]],
-  10: [[31, 30], [69, 30], [50, 44], [31, 52], [69, 52], [31, 74, 1], [69, 74, 1], [50, 86, 1], [31, 96, 1], [69, 96, 1]],
-};
-
 const RANK_TEXT = (r) => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[r] || String(r));
 const isCourt = (r) => r === 11 || r === 12 || r === 13;
 
-/** 좌상단 인덱스(숫자+무늬). 카드 중심 180° 회전본이 우하단 인덱스가 된다. */
+/** 좌상단 인덱스(숫자 위 + 무늬 아래). 카드 중심 180° 회전본이 우하단 인덱스가 된다. */
 function indexBlock(rank, suit) {
   const t = RANK_TEXT(rank);
-  const fs = t.length > 1 ? 15 : 19;
+  const fs = t.length > 1 ? 15.5 : 20;
   return `<g fill="currentColor">
-    <text x="8.5" y="21.5" font-family="Georgia,'Times New Roman',serif" font-size="${fs}" font-weight="700" letter-spacing="-.5">${t}</text>
-    <g transform="translate(9.5 30.5) scale(.115) translate(-50 -50)">${suitShape(suit)}</g>
+    <text x="9" y="20" font-family="Georgia,'Times New Roman',serif" font-size="${fs}" font-weight="700" letter-spacing="-.6">${t}</text>
+    <g transform="translate(9.5 28) scale(.115) translate(-50 -50)">${suitShape(suit)}</g>
   </g>`;
 }
 
-/** 코트 카드(J/Q/K) — 사각 프레임 안 왕관·얼굴·로브·무기, 위아래 두 방향(실제 카드처럼) */
+/** (미사용 · 예전 실사 코트 일러스트 — 카드 디자이너를 일반 바카라 카드로 통일하며 호출을 끊었다) */
 function courtArt(rank, suit) {
   const ink = '#2a2018';
   const robe = RED.has(suit) ? '#a51d2b' : '#1e2a46';
@@ -110,36 +99,20 @@ function courtArt(rank, suit) {
     <circle cx="50" cy="70" r="3.4" fill="${gold}" stroke="${ink}" stroke-width=".5"/>`;
 }
 
-/** 카드 앞면 SVG (viewBox 0 0 100 140) */
+/** 카드 앞면 SVG (viewBox 0 0 100 140) — 일반 바카라 카드와 같은 단순한 디자인 */
 function faceSVG(rank, suit) {
   const r = Number(rank);
-  const red = RED.has(suit);
-  const ink = red ? '#c0242e' : '#1b1b20';
-  let center = '';
-  if (r === 1) {
-    center = `${pip(suit, 50, 70, 52)}
-      <g fill="none" stroke="${ink}" stroke-width=".9" opacity=".45">
-        <path d="M28 44 C16 56 16 84 28 96"/><path d="M72 44 C84 56 84 84 72 96"/>
-        <path d="M23 70 C23 62 27 56 32 52"/><path d="M77 70 C77 62 73 56 68 52"/>
-      </g>
-      <g fill="${ink}" opacity=".7"><circle cx="50" cy="104" r="1.3"/><circle cx="50" cy="36" r="1.3"/></g>`;
-  } else if (isCourt(r)) {
-    center = courtArt(r, suit);
-  } else {
-    const list = PIPS[r] || PIPS[5];
-    const size = (r >= 9 ? 16.5 : 18);
-    center = list.map(([x, y, f]) => pip(suit, x, y, size, f)).join('');
-  }
+  const ink = RED.has(suit) ? '#c0242e' : '#1b1b20';
   return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="color:${ink}">
     <rect x=".6" y=".6" width="98.8" height="138.8" rx="7.6" fill="#fffdf7" stroke="#d9d2c1" stroke-width="1.2"/>
     <rect x="3.2" y="3.2" width="93.6" height="133.6" rx="5.6" fill="none" stroke="#ece5d4" stroke-width=".8"/>
-    ${center}
+    <g transform="translate(50 70) scale(.52) translate(-50 -50)" opacity=".92">${suitShape(suit)}</g>
     ${indexBlock(r, suit)}
     <g transform="rotate(180 50 70)">${indexBlock(r, suit)}</g>
   </svg>`;
 }
 
-/** 카드 뒷면 SVG — 레드/골드 다이아몬드 격자 */
+/** 카드 뒷면 SVG — 일반 바카라 카드와 같은 남색·금색 대각선 격자 */
 function backSVG() {
   const step = 7;
   const lines = [];
@@ -150,11 +123,16 @@ function backSVG() {
   return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <rect x=".6" y=".6" width="98.8" height="138.8" rx="7.6" fill="#f7f2e4" stroke="#d9d2c1" stroke-width="1.2"/>
     <svg x="4.5" y="4.5" width="91" height="131">
-      <rect width="91" height="131" fill="#8e1a24"/>
-      <g stroke="#dfae57" stroke-width=".55" opacity=".5">${lines.map((d) => `<path d="${d}"/>`).join('')}</g>
-      <rect x="2.5" y="2.5" width="86" height="126" fill="none" stroke="#dfae57" stroke-width="1.1" opacity=".9"/>
-      <ellipse cx="45.5" cy="65.5" rx="24" ry="38" fill="none" stroke="#dfae57" stroke-width=".9" opacity=".85"/>
-      <g fill="#dfae57" opacity=".9" transform="translate(45.5 65.5) scale(.22) translate(-50 -50)">
+      <defs>
+        <linearGradient id="bfill" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#2E2358"/><stop offset=".62" stop-color="#171130"/><stop offset="1" stop-color="#0D0A1C"/>
+        </linearGradient>
+      </defs>
+      <rect width="91" height="131" fill="url(#bfill)"/>
+      <g stroke="#f6e3a3" stroke-width=".55" opacity=".16">${lines.map((d) => `<path d="${d}"/>`).join('')}</g>
+      <rect x="2.5" y="2.5" width="86" height="126" fill="none" stroke="#d0a94b" stroke-width="1.1" opacity=".75"/>
+      <rect x="4.6" y="4.6" width="81.8" height="121.8" fill="none" stroke="#d0a94b" stroke-width=".5" opacity=".35"/>
+      <g fill="#e6c876" opacity=".6" transform="translate(45.5 65.5) scale(.2) translate(-50 -50)">
         ${suitShape('s')}
       </g>
     </svg>
@@ -177,23 +155,27 @@ export function cardHTML(rank, suit, opts = {}) {
   return `<span class="rc${horizontal ? ' is-hor' : ''}${flip ? ' rc--flip' : ''}${cls ? ` ${cls}` : ''}" style="--cw:${cw}px" data-rc="${RANK_TEXT(rank)}${SUIT_GLYPH[suit] || ''}">${inner}</span>`;
 }
 
-/** 라이트닝 무늬 카드 — 검은 카드 + 금색 프레임 + 2× + 무늬 */
+/** 라이트닝 무늬 카드 — 검은 카드 + 금색 프레임 + 2× + 무늬
+    8× 이상은 금색 대신 빨간 프레임·네온으로 빛난다 */
 export function lightningCardHTML(mult, suit, opts = {}) {
   const { cw = 58, dim = '', down = false } = opts;
+  const high = Number(mult) >= 8;
+  const frame = high ? '#ef4444' : '#e5b45a';
+  const inner = high ? '#f87171' : '#f5c542';
   const ink = '#f4ead2';
   const glyph = SUIT_GLYPH[suit] || '♠';
   const face = down
-    ? `<g stroke="#f5c542" stroke-width="1.1" opacity=".55" fill="none">
-         <path d="M50 34 L40 66 L52 64 L44 104 L64 62 L52 64 Z" fill="#f5c542" fill-opacity=".16"/>
+    ? `<g stroke="${inner}" stroke-width="1.1" opacity=".55" fill="none">
+         <path d="M50 34 L40 66 L52 64 L44 104 L64 62 L52 64 Z" fill="${inner}" fill-opacity=".16"/>
          <path d="M50 34 L40 66 L52 64 L44 104 L64 62 L52 64 Z"/>
        </g>`
-    : `<text x="50" y="40" text-anchor="middle" font-family="Georgia,serif" font-size="26" font-weight="700" fill="#f5cf4a">${mult}×</text>
+    : `<text x="50" y="40" text-anchor="middle" font-family="Georgia,serif" font-size="${high ? 28 : 26}" font-weight="700" fill="${high ? '#ff8a80' : '#f5cf4a'}">${mult}×</text>
        <g transform="translate(50 88) scale(.5) translate(-50 -50)" fill="${ink}">${suitShape(suit)}</g>`;
-  return `<span class="lcr${dim ? ` ${dim}` : ''}${down ? ' is-down' : ''}" style="--cw:${cw}px" data-lc-card="${down ? '' : glyph}">
+  return `<span class="lcr${dim ? ` ${dim}` : ''}${down ? ' is-down' : ''}${high ? ' is-high' : ''}" style="--cw:${cw}px" data-lc-card="${down ? '' : glyph}">
     <svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <rect x="1" y="1" width="98" height="138" rx="8" fill="#141210" stroke="#e5b45a" stroke-width="2"/>
-      <rect x="6" y="6" width="88" height="128" rx="5" fill="#0b0a09" stroke="#f5c542" stroke-width=".8" opacity=".75"/>
-      <g stroke="#f5c542" stroke-width=".7" opacity=".35">
+      <rect x="1" y="1" width="98" height="138" rx="8" fill="#141210" stroke="${frame}" stroke-width="${high ? 2.6 : 2}"/>
+      <rect x="6" y="6" width="88" height="128" rx="5" fill="#0b0a09" stroke="${inner}" stroke-width=".8" opacity=".75"/>
+      <g stroke="${inner}" stroke-width=".7" opacity=".35">
         <path d="M10 30 L24 18"/><path d="M90 30 L76 18"/><path d="M10 110 L24 122"/><path d="M90 110 L76 122"/>
       </g>
       ${face}
