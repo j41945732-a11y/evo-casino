@@ -7,16 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612295';
+import { api } from './api.js?v=202612296';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612295';
+} from './ui.js?v=202612296';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612295';
-import { sound } from './sound.js?v=202612295';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612295';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612295';
+} from './art.js?v=202612296';
+import { sound } from './sound.js?v=202612296';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612296';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612296';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -2540,13 +2540,27 @@ class BaccaratTable extends TableBase {
   }
 
   /* 이번 슈에서 끝난 게임 수 — 서버 슈 집계(p·b·t)를 그대로 쓴다.
-     (그림장은 최근 기록만 그리므로, 기록 길이와 무관하게 P+B+T = # 이 되게 한다) */
+     (그림장은 최근 기록만 그리므로, 기록 길이와 무관하게 P+B+T = # 이 되게 한다)
+     아직 그림장에 올리지 않은(공개 중인) 라운드는 서버 집계에 이미 들어 있으므로 빼 준다
+     — 카드가 다 열리기 전에 결과가 숫자로 새지 않게. */
   baccaratCounts() {
     const sh = this.shoe || {};
     const p = Number(sh.p); const b = Number(sh.b); const t = Number(sh.t);
     if (sh.p !== undefined && sh.p !== null && Number.isFinite(p)
         && Number.isFinite(b) && Number.isFinite(t)) {
-      return { p, b, t };
+      let out = { p, b, t };
+      const upTo = this.roadUpTo;
+      if (upTo !== null && upTo !== undefined) {
+        for (const h of this.shared || []) {
+          if (Number(h.no) > Number(upTo) && h.outcome?.winner) {
+            const w = h.outcome.winner;
+            if (w === 'player') out.p = Math.max(0, out.p - 1);
+            else if (w === 'banker') out.b = Math.max(0, out.b - 1);
+            else if (w === 'tie') out.t = Math.max(0, out.t - 1);
+          }
+        }
+      }
+      return out;
     }
     const outs = this.roadEntries().map((h) => h.outcome).filter(Boolean);
     return {
@@ -2620,6 +2634,11 @@ class BaccaratTable extends TableBase {
       stat.textContent = label;
       stat.title = tip;
     }
+    /* P/B/T 도 같은 순간에 같이 써 준다 — # 만 한 라운드 먼저 올라가 보이는 순간을 없앤다 */
+    const setTxt = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
+    setTxt('[data-cnt-p]', c.p);
+    setTxt('[data-cnt-b]', c.b);
+    setTxt('[data-cnt-t]', c.t);
     const foot = this.q('[data-roundno]');
     if (foot) {
       const t = new Date(this.serverNow());
@@ -5885,6 +5904,10 @@ class XXBaccaratTable extends BaccaratTable {
       stat.textContent = `#${counts.p + counts.b + counts.t}`;
       stat.title = '이번 슈에서 끝난 게임 수 (P+B+T)';
     }
+    const setTxt = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
+    setTxt('[data-cnt-p]', counts.p);
+    setTxt('[data-cnt-b]', counts.b);
+    setTxt('[data-cnt-t]', counts.t);
     const foot = this.q('[data-roundno]');
     if (!foot) return;
     const t = new Date(this.serverNow());
