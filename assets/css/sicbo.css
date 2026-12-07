@@ -267,6 +267,21 @@
   gap: 4px;
 }
 .sbv__dice .sdie { --d: 26px; border-radius: 4px; transform-origin: 50% 80%; }
+/* 주사위 쉐이커 — 흔들리는 동안 CSS 로 계속 구른다 */
+.sbv.is-rolling .sbv__dice .sdie {
+  animation: sbvShake .42s linear infinite;
+  filter: blur(.5px) drop-shadow(0 3px 5px rgba(0, 0, 0, .5));
+}
+.sbv.is-rolling .sbv__dice .sdie:nth-child(2) { animation-duration: .36s; animation-direction: reverse; }
+.sbv.is-rolling .sbv__dice .sdie:nth-child(3) { animation-duration: .48s; }
+@keyframes sbvShake {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  20% { transform: translate(-3px, -6px) rotate(-22deg) scale(1.06); }
+  45% { transform: translate(4px, -10px) rotate(28deg) scale(1.02); }
+  70% { transform: translate(-2px, -4px) rotate(-12deg) scale(1.08); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+.sbv.is-rolling .sbv__dome { box-shadow: inset 0 0 34px rgba(255, 255, 255, .26), inset -10px -12px 26px rgba(120, 20, 30, .35), 0 0 30px rgba(255, 230, 170, .26); }
 .sbv__bigdice {
   position: absolute;
   left: 50%;
