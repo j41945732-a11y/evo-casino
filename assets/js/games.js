@@ -4129,7 +4129,7 @@ class SicboTable extends TableBase {
     await s.revealSupers(supers);
     clearInterval(spin);
     tick();
-    await s.wait(160);
+    await s.wait(420);
 
     /* 4) 주사위 정지 + 돔 위 큰 주사위 */
     s.root?.classList.remove('is-rolling');
