@@ -553,9 +553,8 @@ body.is-sicbo #toasts .toast { pointer-events: none; }
 /* ---------------- 6. 데스크톱 ---------------- */
 @media (min-width: 900px) {
   .sbv { align-items: center; background: #14030A; }
-  .sbv__strip, .sbv__studio, .sbv__dock, .sbv__foot { width: 100%; max-width: 920px; }
-  .sbv__board { width: 100%; max-width: 640px; flex: 0 1 auto; height: 0; flex-grow: 1; }
-  .sbv__studio { flex: 0 0 32%; max-height: 320px; }
+  .sbv__strip, .sbv__studio, .sbv__board, .sbv__dock, .sbv__foot { width: 100%; max-width: 720px; }
+  .sbv__studio { flex: 0 0 30%; max-height: 300px; }
   .sbv__board { padding: 6px 10px; }
   .sbz2 b { font-size: 15px; }
   .sbz2--sum b { font-size: 20px; }
@@ -570,7 +569,7 @@ body.is-sicbo #toasts .toast { pointer-events: none; }
   .sbv__lbl { height: 12px; font-size: 8px; }
   .sbv__caps { height: 12px; font-size: 8px; }
   .sbv__dock .gctl { height: 62px; }
-  .sbv__dock .lvctl__menu { right: calc(50% - 452px); }
+  .sbv__dock .lvctl__menu { right: calc(50% - 352px); }
   .sbv__domewrap { height: 180px; width: 230px; }
   .sbv__dome { width: 150px; height: 134px; }
   .sbv__dice .sdie { --d: 30px; }
