@@ -9,6 +9,12 @@
 
 .xx [hidden], .ldt [hidden], .rct [hidden] { display: none !important; }
 
+/* 전역 베팅 구역 상태(초록 테두리·흐림)를 이 3개 화면에서는 금색 기준으로 바꾼다 */
+.xx [data-bet-type].is-win, .ldt [data-bet-type].is-win, .rct [data-bet-type].is-win {
+  box-shadow: 0 0 0 2px rgba(253,224,71,.85) inset, 0 0 24px rgba(253,224,71,.22) !important;
+}
+.xx [data-bet-type].is-lose, .ldt [data-bet-type].is-lose, .rct [data-bet-type].is-lose { opacity: 1; }
+
 /* ---------------- 공통 루트 / 하단 도크 ---------------- */
 .xx, .ldt, .rct {
   position: fixed; inset: 0;
@@ -327,10 +333,10 @@
   font-family: inherit;
 }
 .xxz:disabled, .xxz.is-locked { cursor: default; }
-.xxz--p { background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%); border: 1.5px solid #3b82f6; border-radius: 10px 0 0 8px; }
-.xxz--b { background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%); border: 2px solid #fbbf24; border-radius: 0 10px 8px 0; box-shadow: inset 0 0 18px rgba(251,191,36,.4); }
+.xxz--p { background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%); border: 1.5px solid #3b82f6; border-radius: 10px 0 0 8px; padding-right: 22px; }
+.xxz--b { background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%); border: 2px solid #fbbf24; border-radius: 0 10px 8px 0; box-shadow: inset 0 0 18px rgba(251,191,36,.4); padding-left: 22px; }
 .xxz--t {
-  position: absolute; left: 50%; top: 12px; bottom: 0; width: 106px; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 12px; bottom: 0; width: 96px; transform: translateX(-50%);
   background: linear-gradient(180deg, #16a34a 0%, #14532d 100%);
   border: 2px solid #4ade80; border-radius: 53px 53px 8px 8px;
   justify-content: flex-end; padding-bottom: 9px; z-index: 5;
@@ -496,6 +502,7 @@
 .ldt__arena.is-result .ldtz--d.is-win { background: linear-gradient(135deg, #b91c1c 0%, #450a0a 100%); box-shadow: inset 0 0 26px rgba(251,191,36,.55); }
 .ldt__arena.is-result .ldtz--t.is-win { background: linear-gradient(225deg, #a16207 0%, #3f2a06 100%); box-shadow: inset 0 0 26px rgba(251,191,36,.55); }
 .ldt__arena.is-result .ldtz__pct { display: none; }
+.ldt__arena.is-result .ldtz__odds { display: none; }
 .ldt__arena.is-result .ldtz__side { align-items: flex-start; }
 .ldt__arena.is-result .ldtz--t .ldtz__side { align-items: flex-end; }
 .ldt__arena.is-result .ldtz--d.is-win .ldtz__mult, .ldt__arena.is-result .ldtz--t.is-win .ldtz__mult { opacity: 1; }

@@ -5293,7 +5293,7 @@ function paintDockFoot(inst) {
   if (!label || !val) return;
   const bal = inst.q('[data-bal]');
   if (bal) bal.textContent = `₩${fmt(inst.ctx.balance())}`;
-  const st = dockFootStateOf(inst);
+  const st = inst.footState ? inst.footState() : dockFootStateOf(inst);
   host.dataset.state = st.key;
   label.textContent = st.label;
   let txt = '₩0';
@@ -5749,6 +5749,8 @@ class LightningDragonTigerTable extends DragonTigerTable {
       '무늬까지 같으면 적절한 무 — 20:1로 지급되며, 두 카드 모두 라이트닝 수트면 두 배수가 곱해집니다(최대 1,280:1).',
     ];
     this.cfg.tip = '라이트닝 수트는 베팅 마감 후 공개됩니다. 무에서 용·호 베팅은 절반만 반환됩니다.';
+    this.feePct = 20;
+    this.feeRate = 0.2;
     this.raceLock = false;
   }
 
@@ -5911,7 +5913,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
     host.innerHTML = dtRoadHTML(entries, 4);
     const outs = rows.map((h) => h.outcome).filter(Boolean);
     const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
-    set('[data-hands]', this.roundNo ? `#${String(this.roundNo).slice(-6)}` : '#—');
+    set('[data-hands]', this.roundNo ? `#${String(this.roundNo).slice(-5)}` : '#—');
     set('[data-cnt-d]', outs.filter((o) => o.winner === 'dragon').length);
     set('[data-cnt-t]', outs.filter((o) => o.winner === 'tiger').length);
     set('[data-cnt-e]', outs.filter((o) => o.winner === 'tie').length);
@@ -5948,6 +5950,56 @@ class LightningDragonTigerTable extends DragonTigerTable {
   }
 
   paintFoot() { paintDockFoot(this); }
+
+  feeOf(base) { return Math.round(base * this.feeRate); }
+
+  /* 하단 바: 총 베팅금 = 기본 베팅 + 라이트닝 피(20%) */
+  footState() {
+    const st = dockFootStateOf(this);
+    if (st.key === 'bet') {
+      const fee = this.feeOf(st.total);
+      return { ...st, total: st.total + fee, sub: `피 20% ₩${fmt(fee)} 포함` };
+    }
+    return st;
+  }
+
+  availableBalance() {
+    const base = this.totalBet();
+    return Math.max(0, Math.floor((Number(this.ctx?.balance?.() ?? 0) - this.feeOf(base)) / 1.2) - base);
+  }
+
+  addChip(el) {
+    if (this.phase === 'betting') {
+      const base = this.totalBet();
+      const nextBase = base + this.chip;
+      if (nextBase <= this.max && nextBase + this.feeOf(nextBase) > this.ctx.balance()) {
+        toast('라이트닝 피(20%)를 포함하면 잔고가 부족합니다.', { type: 'err' });
+        return;
+      }
+    }
+    super.addChip(el);
+  }
+
+  doubleBets() {
+    const total = this.totalBet();
+    if (this.phase === 'betting' && total > 0 && total * 2 + this.feeOf(total * 2) > this.ctx.balance()) {
+      toast('라이트닝 피를 포함하면 두 배로 늘릴 잔고가 부족합니다.', { type: 'err' });
+      return;
+    }
+    super.doubleBets();
+  }
+
+  rebet() {
+    const list = this.lastBets;
+    if (this.phase === 'betting' && list?.length) {
+      const total = list.reduce((s, b) => s + b.amount, 0);
+      if (total + this.feeOf(total) > this.ctx.balance()) {
+        toast(`라이트닝 피를 포함하면 잔고가 부족합니다. 필요 ₩${fmt(total + this.feeOf(total))}`, { type: 'err' });
+        return;
+      }
+    }
+    super.rebet();
+  }
 
   /* ---------------- 타이머 ---------------- */
   tickLive() {
