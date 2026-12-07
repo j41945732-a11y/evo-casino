@@ -811,7 +811,8 @@ body.is-crazy #toasts .toast { pointer-events: none; }
   .ctv { align-items: center; background: #03100A; }
   .ctv__strip, .ctv__studio, .ctv__board, .ctv__dock, .ctv__foot { width: 100%; max-width: 720px; }
   .ctv__studio { flex: 0 0 37%; max-height: 336px; }
-  .ctv__wheelwrap { width: 66%; max-width: 330px; top: 14px; }
+  .ctv__wheelwrap { width: 66%; max-width: 330px; top: 26px; }
+  .ctv__ptr { top: -6.5%; }
   .ctv__ring { width: 58px; height: 58px; }
   .ctv__ring b { font-size: 21px; }
   .ctv__ts { width: 236px; height: 48px; }
@@ -829,6 +830,7 @@ body.is-crazy #toasts .toast { pointer-events: none; }
 @media (min-width: 900px) and (max-height: 780px) {
   .ctv__studio { flex: 0 0 34%; max-height: 268px; }
   .ctv__wheelwrap { width: 50%; top: 10px; }
+  .ctv__ptr { width: 6%; top: -3%; }
 }
 @media (max-width: 380px) {
   .ctv__crest b { font-size: 23px; }
