@@ -96,6 +96,7 @@ admin/assets/js/admin.js       대시보드 · 회원 · 정산 · 게임기록 
 ### 검증 (build 2026-12-10z3)
 - 백엔드 회귀 `test_evo.py` **104/104** 통과(서버 무변경).
 - 로컬 390×844 E2E 44/44 · 빅로드 배치 결정적 테스트 9/9 · 게임 기록 시트 19/19 · 13개 게임 회귀 57/60(실패 3건은 이전부터 있던 식보·크레이지타임 세로 스크롤과 `/crazy-time/bonus` 404).
+- 라이브(`j41945732-a11y.github.io/evo-casino`) 게임 기록 시트 15/15: 목록 금액·시각·게임명이 `/history` 응답과 일치, 세부정보 게임 ID·베팅/상금/결과·카드·베팅 표·‹› 이동 모두 동일. 대표 스크린샷: `downloads/evo-v20-history.png`(목록) · `downloads/evo-v20-history-detail.png` · `downloads/evo-v20-history-table.png`(베팅 표) · `downloads/evo-v20-menu.png` · `downloads/evo-v20-dt.png` · `downloads/evo-v20-cards-road.png` · `downloads/evo-v20-lobby.png`.
 - 라이브 검증은 아래 보고 참고.
 
 ## 19.0 🃏 전 게임 카드 통일 · 그림장 · 배당방 9가지 개편 (2026-12-07, build 2026-12-09z1, player 11.13.0)
