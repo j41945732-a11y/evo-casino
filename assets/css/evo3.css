@@ -394,6 +394,20 @@
 .xx__big .rd__c.is-pred i { animation: xxvBlink .8s infinite; }
 @keyframes xxvBlink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 
+/* 기존 화면 보존 — v15 이전부터 이 파일에 있던 공용 규칙(클래식 바카라 슬롯 · 라이트닝 DT 그림장) */
+.bct__slot { display: block; width: 40px; height: 36px; position: relative; }
+.bct__slot:empty { display: none; }
+.ldt__grid .rd { display: grid; grid-template-columns: repeat(var(--rcols), var(--rdw, 15px)); grid-template-rows: none; grid-auto-rows: var(--rdh); height: auto; width: max-content; }
+.ldt__grid .rd__c {
+  width: var(--rdw); height: var(--rdh);
+  display: grid; place-items: center; position: relative;
+  border: 0 !important; background: none;
+}
+.ldt__grid .rd__c i {
+  width: 9px; height: 9px; aspect-ratio: auto; border-radius: 50%;
+  border: 2px solid transparent; display: block;
+}
+
 .xx__china { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; height: 20px; overflow: hidden; border-top: 1px dashed rgba(255,255,255,.07); padding-top: 2px; }
 .xx__cgrow { display: flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; }
 .xx__cgrow > b { flex: 0 0 20px; font-size: 6.5px; letter-spacing: .02em; color: rgba(255,255,255,.42); font-weight: 700; }
