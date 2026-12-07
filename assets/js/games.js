@@ -2595,9 +2595,10 @@ class BaccaratTable extends TableBase {
      ============================================================ */
   footState() {
     const t = this.totalBet();
-    /* v20: 지난 판 당첨금은 방을 다시 들어오거나 다음 라운드가 끝나면 즉시 지운다 */
+    /* v20: 지난 판 당첨금은 방을 다시 들어오거나 다음 라운드가 끝나면 즉시 지운다.
+       이미 다음 라운드에 칩을 걸었다면(t>0) 언제나 총 베팅금을 보여 준다. */
     if (this.settled && (this.phase === 'result' || this.phase === 'settled'
-        || Date.now() < (this.footHoldUntil || 0))) {
+        || (t === 0 && Date.now() < (this.footHoldUntil || 0)))) {
       return {
         key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
         sub: `지급 ₩${fmt(this.settled.payout)}`,
@@ -5297,7 +5298,7 @@ class LightningRouletteTable extends RouletteTable {
 function dockFootStateOf(inst) {
   const t = inst.totalBet();
   if (inst.settled && (inst.phase === 'result' || inst.phase === 'settled'
-      || Date.now() < (inst.footHoldUntil || 0))) {
+      || (t === 0 && Date.now() < (inst.footHoldUntil || 0)))) {
     return { key: 'won', label: '당첨금', net: Number(inst.settled.net) || 0, sub: `지급 ₩${fmt(inst.settled.payout)}` };
   }
   return { key: 'bet', label: '총 베팅금', total: t, sub: inst.bets.size ? `${inst.bets.size}구역` : '' };
@@ -5968,14 +5969,15 @@ class XXBaccaratTable extends BaccaratTable {
 
   /* 하단 금액 줄: 베팅 중에는 항상 '총 베팅금', 정산 직후에는 '당첨금' */
   footState() {
+    const t0 = this.totalBet();
     if (this.settled && (this.phase === 'result' || this.phase === 'settled'
-        || Date.now() < (this.footHoldUntil || 0))) {
+        || (t0 === 0 && Date.now() < (this.footHoldUntil || 0)))) {
       return {
         key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
         sub: `지급 ₩${fmt(this.settled.payout)}`,
       };
     }
-    const t = this.totalBet();
+    const t = t0;
     const fee = this.feeOf(t);
     return { key: 'bet', label: '총 베팅금', total: t + fee, sub: t ? `피 ${this.feePct}% ₩${fmt(fee)} 포함` : '' };
   }
@@ -7028,14 +7030,14 @@ class VideoDragonTigerTable extends TableBase {
 
   /* 하단 금액 줄 — 베팅 중 '총 베팅금'(수수료 없음) ↔ 정산 뒤 '당첨금' */
   footState() {
+    const t = this.totalBet();
     if (this.settled && (this.phase === 'result' || this.phase === 'settled'
-        || Date.now() < (this.footHoldUntil || 0))) {
+        || (t === 0 && Date.now() < (this.footHoldUntil || 0)))) {
       return {
         key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
         sub: `지급 ₩${fmt(this.settled.payout)}`,
       };
     }
-    const t = this.totalBet();
     return { key: 'bet', label: '총 베팅금', total: t, sub: t ? `${this.bets.size}구역` : '' };
   }
 
