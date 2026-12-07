@@ -3731,16 +3731,18 @@ class SicboTable extends TableBase {
         ['각 더블', '8:1'], ['각 트리플', '150:1'],
         ['합계 4·17', '50:1'], ['합계 5·16', '20:1'], ['합계 6·15', '15:1'], ['합계 7·14', '12:1'],
         ['합계 8·13', '8:1'], ['합계 9·12 · 10·11', '6:1'],
-        ['두 주사위 조합', '5:1'], ['싱글 1개·2개·3개', '1:1 · 2:1 · 3:1']],
+        ['두 주사위 조합', '5:1'], ['싱글 1개·2개·3개', '1:1 · 2:1 · 3:1'],
+        ['슈퍼 배당(무작위)', '최대 1,000x']],
       rules: [
         '에볼루션 슈퍼 식보와 같은 배당입니다. 주사위 3개의 합으로 결과가 정해집니다.',
         '낮은 수(4~10)·높은 수(11~17)·홀·짝은 1:1이며, 트리플이 나오면 지급되지 않습니다.',
         '합계는 4·17 50:1, 5·16 20:1, 6·15 15:1, 7·14 12:1, 8·13 8:1, 9·12·10·11 6:1입니다.',
         '더블은 8:1, 지정 트리플은 150:1, 모든 트리플은 30:1, 두 주사위 조합은 5:1입니다.',
         '싱글은 그 눈이 1개 1:1, 2개 2:1, 3개 3:1입니다.',
-        '마감될 때마다 베팅판 여러 칸에 5x~888x 슈퍼 배당이 무작위로 붙습니다. 그 칸이 적중하면 지급액에 배율이 곱해집니다.',
+        '마감 직후 0~15칸에 5x~1,000x 슈퍼 배당이 무작위로 붙습니다. 낮은 수·높은 수·홀·짝에는 붙지 않습니다.',
+        '슈퍼 배당이 붙은 칸이 적중하면 그 배율이 기본 배당을 대신합니다. 예) 지정 트리플 888x는 150:1 대신 888배 지급.',
       ],
-      tip: '칸을 탭할 때마다 칩이 쌓입니다. 슈퍼 배당 칸이 적중하면 지급액이 배율만큼 커집니다. 모든 결과·지급·잔액은 서버가 계산합니다.',
+      tip: '칸을 탭할 때마다 칩이 쌓입니다. 슈퍼 배당 칸이 적중하면 그 배율(Nx)로 지급됩니다. 모든 결과·지급·잔액은 서버가 계산합니다.',
     });
     this.root = null;
     this._stripKey = '';
@@ -3950,7 +3952,7 @@ class SicboTable extends TableBase {
     });
     const big = this.q('[data-result-dice]');
     if (big) { big.innerHTML = ''; big.classList.remove('is-on'); }
-    this.$$('.sbz2').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-super', 'is-hit'));
+    this.$$('.sbz2').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-super', 'is-hit', 'is-dim'));
     this.$$('.sbz2__mult').forEach((m) => m.remove());
     const ring = this.q('[data-ring]');
     if (ring) ring.hidden = false;
@@ -4071,7 +4073,7 @@ class SicboTable extends TableBase {
     }
   }
 
-  /* 결과로 적중한 칸 — 베팅 유무와 무관하게 전부 점등한다(영상과 같음) */
+  /* 결과로 적중한 칸만 밝게 남기고 나머지 칸은 전부 어둡게 딤 처리한다(영상과 같음) */
   winKeys(r) {
     const dice = (r.dice || []).map(Number);
     const total = Number(r.total ?? dice.reduce((a, b) => a + b, 0));
@@ -4101,8 +4103,15 @@ class SicboTable extends TableBase {
     const win = this.winKeys(r);
     this.$$('.sbz2').forEach((z) => {
       const key = `${z.dataset.betType}|${String(z.dataset.betValue || '')}`;
-      if (win.has(key)) z.classList.add('is-win');
-      else if (this.bets.has(key)) z.classList.add('is-lose');
+      const hit = win.has(key);
+      z.classList.remove('is-lose');
+      z.classList.toggle('is-win', hit);
+      z.classList.toggle('is-dim', !hit);
+      if (hit) {
+        z.animate?.([
+          { transform: 'scale(.94)' }, { transform: 'scale(1.07)' }, { transform: 'scale(1)' },
+        ], { duration: 460, easing: 'cubic-bezier(.2, .9, .3, 1.4)' });
+      }
     });
   }
 
@@ -4115,7 +4124,7 @@ class SicboTable extends TableBase {
     const dice = (r.dice || [1, 1, 1]).map((n) => Number(n) || 1);
     const supers = Array.isArray(r.super) ? r.super : [];
     s.root = s.root || s.q('.sbv');
-    s.$$('.sbz2').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-hit'));
+    s.$$('.sbz2').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-hit', 'is-dim'));
     s.$$('.sbz2__mult').forEach((m) => m.remove());
     s.$$('.sbz2').forEach((z) => z.classList.remove('is-super'));
     s.setResultDice(null);

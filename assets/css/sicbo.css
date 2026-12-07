@@ -497,16 +497,43 @@
 /* 적중 점등 (전역 [data-bet-type].is-win 초록 테두리를 덮어쓴다) */
 .sbv [data-bet-type].sbz2.is-win {
   background: #FFFFFF;
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 14px rgba(255, 255, 255, .85) !important;
+  box-shadow: 0 0 0 2px #FFFFFF, 0 0 16px rgba(255, 255, 255, .9), 0 0 34px rgba(255, 226, 168, .55) !important;
   color: #7A0F14;
   opacity: 1;
   z-index: 3;
+  animation: sbvWinPop .46s cubic-bezier(.2, .9, .3, 1.4);
+}
+@keyframes sbvWinPop {
+  0% { transform: scale(.94); }
+  55% { transform: scale(1.07); }
+  100% { transform: scale(1); }
 }
 .sbv .sbz2.is-win b, .sbv .sbz2.is-win small { color: #7A0F14; }
 .sbv [data-bet-type].sbz2.is-win.is-super {
   background: linear-gradient(180deg, #FFF6D2 0%, #F3D582 55%, #E9C25E 100%);
   box-shadow: 0 0 0 2px #FFFFFF, 0 0 18px rgba(255, 216, 107, .95) !important;
 }
+
+/* 결과: 안 뜬 칸은 확실히 어둡게(딤), 당첨 칸만 하얗게 빛난다 (영상 frame_001 · 006 · 040) */
+.sbv [data-bet-type].sbz2.is-dim {
+  background: linear-gradient(180deg, #4A413C 0%, #2E2724 60%, #201A18 100%);
+  border-color: rgba(0, 0, 0, .55) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 2px rgba(0, 0, 0, .5);
+  color: rgba(255, 241, 226, .38);
+  opacity: 1;
+  filter: none;
+  z-index: 1;
+}
+.sbv .sbz2.is-dim b { color: rgba(255, 241, 226, .44); }
+.sbv .sbz2.is-dim small { color: rgba(255, 214, 170, .30); }
+.sbv .sbz2.is-dim .sdie {
+  background: linear-gradient(150deg, #6E3A3C 0%, #55282B 55%, #3B1A1C 100%);
+  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .12);
+  opacity: .55;
+}
+.sbv .sbz2.is-dim .sdie i.pip { background: rgba(255, 255, 255, .55); }
+.sbv .sbz2.is-dim .sbz2__mult { display: none; }
+.sbv .sbz2.is-dim .betspot { opacity: .38; filter: grayscale(.45) brightness(.85); }
 .sbv [data-bet-type].sbz2.is-lose { opacity: .42; filter: grayscale(.35); }
 .sbv [data-bet-type].sbz2.has-bet { border-color: rgba(200, 150, 60, .85) !important; }
 .sbv [data-bet-type].sbz2.is-super.has-bet { border-color: rgba(90, 55, 5, .6) !important; }
