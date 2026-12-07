@@ -28,7 +28,7 @@ admin/assets/js/admin-api.js   관리자 API 클라이언트 (sessionStorage 전
 admin/assets/js/admin.js       대시보드 · 회원 · 정산 · 게임기록 · 설정 · 공지 · 로그
 ```
 
-## 16.0 ⚡ XXXtreme 라이트닝 바카라 — 플레이 영상 1:1 (2026-12-07, build 2026-12-08z5, player 11.10.0)
+## 16.0 ⚡ XXXtreme 라이트닝 바카라 — 플레이 영상 1:1 (2026-12-07, build 2026-12-08z6, player 11.10.0)
 
 사용자가 제공한 실제 플레이 영상(`ScreenRecording_12-07-2026 14-13-51`)과 승인 시안 3장
 (`evo-preview-xxx-vid-1-bet`·`2-deal`·`3-res`)에 맞춰 **XXXtreme 라이트닝 바카라 화면만** 다시 만들었습니다.
