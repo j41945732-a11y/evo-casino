@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612305';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612310';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612305';
-import { gameArt, authArt } from './art.js?v=202612305';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612305';
+} from './ui.js?v=202612310';
+import { gameArt, authArt } from './art.js?v=202612310';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612310';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612305';
-import { sound } from './sound.js?v=202612305';
+} from './rooms.js?v=202612310';
+import { sound } from './sound.js?v=202612310';
 
 const app = document.getElementById('app');
 
@@ -414,6 +414,8 @@ function logout() {
 async function route() {
   const hash = location.hash || '#/lobby';
   state.route = hash;
+  /* 게임 화면이면 그 게임에 맞는 BGM(studio / gameshow), 그 외에는 정지 */
+  try { sound.setScene(hash.startsWith('#/game/') ? parseGameHash(hash).slug : null); } catch { /* noop */ }
 
   if (!session.token) {
     if (state.config) {

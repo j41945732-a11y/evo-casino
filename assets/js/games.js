@@ -7,16 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612303';
+import { api } from './api.js?v=202612310';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612303';
+} from './ui.js?v=202612310';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612303';
-import { sound } from './sound.js?v=202612303';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612303';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612303';
+} from './art.js?v=202612310';
+import { sound } from './sound.js?v=202612310';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612310';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612310';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -1924,7 +1924,7 @@ class TableBase {
     const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
     const title = net > 0 ? 'WIN' : net === 0 ? (even ? 'EVEN' : 'PUSH') : 'NO WIN';
     if (!res.spectator) {
-      if (net > 0) sound.win(); else if (net < 0) sound.lose();
+      if (net > 0) sound.win(net, Number(res.bet) || 0); else if (net < 0) sound.lose();
     }
     el.hidden = false;
     el.className = `lv__result ${kind}`;
@@ -3435,7 +3435,7 @@ class BaccaratTable extends TableBase {
     }));
     const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
     const title = net > 0 ? 'WIN' : net === 0 ? (zones.length > 1 ? 'EVEN' : 'PUSH') : 'NO WIN';
-    if (!res.spectator) { if (net > 0) sound.win(); else if (net < 0) sound.lose(); }
+    if (!res.spectator) { if (net > 0) sound.win(net, Number(res.bet) || 0); else if (net < 0) sound.lose(); }
     this.shownAt = Date.now();
     el.hidden = false;
     el.className = `bct__result ${kind}`;
@@ -3652,9 +3652,9 @@ class RouletteTable extends TableBase {
       },
       async animate(s, res) {
         const n = res.result?.number ?? 0;
-        const stopTicks = s.tickLoop(85);
+        const stopBall = sound.roulette();
         await s.wheel.spinTo(n);
-        stopTicks();
+        stopBall();
         const el = s.q('[data-number]');
         if (el) { el.textContent = String(n); el.className = `rl2__num-badge is-${rouletteColor(n)}`; }
         const hit = s.$$('.rl2__num').find((z) => z.dataset.betValue === String(n));
@@ -3966,7 +3966,7 @@ class SicboTable extends TableBase {
     if (res.spectator) { el.hidden = true; el.innerHTML = ''; return; }
     const net = Number(res.net) || 0;
     const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
-    if (net > 0) sound.win(); else if (net < 0) sound.lose();
+    if (net > 0) sound.win(net, Number(res.bet) || 0); else if (net < 0) sound.lose();
     el.hidden = false;
     el.className = `sbv__res ${kind}`;
     el.innerHTML = `<b>${net > 0 ? 'WIN' : net === 0 ? 'PUSH' : 'NO WIN'}</b>
@@ -4138,6 +4138,7 @@ class SicboTable extends TableBase {
 
     /* 2) 주사위 흔들기 */
     const tick = s.tickLoop(120);
+    const shake = setInterval(() => sound.diceShake(), 280);
     const spin = setInterval(() => {
       s.$$('[data-die]').forEach((d) => {
         d.innerHTML = pipHTML(1 + Math.floor(Math.random() * 6));
@@ -4149,6 +4150,7 @@ class SicboTable extends TableBase {
     /* 3) 흔들리는 동안 금색 슈퍼 배당이 한 칸씩 꽂힌다 */
     await s.revealSupers(supers);
     clearInterval(spin);
+    clearInterval(shake);
     tick();
     await s.wait(420);
 
@@ -4159,7 +4161,7 @@ class SicboTable extends TableBase {
     s.$$('[data-die]').forEach((d, i) => {
       d.animate?.([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 260, delay: i * 70, easing: 'ease-out' });
     });
-    sound.reveal();
+    sound.dice();
     await s.wait(260);
 
     /* 5) 적중 칸 점등 + 상단 기록 */
@@ -4467,11 +4469,16 @@ class CrazyWheel {
     if (delta < 0) delta += TAU;
     delta += TAU * turns;
     const t0 = performance.now();
+    let lastPeg = -1;
     await new Promise((resolve) => {
       const frame = (t) => {
         const p = Math.min(1, (t - t0) / dur);
         const e = 1 - Math.pow(1 - p, 3.4);
-        this.draw(from + delta * e);
+        const rot = from + delta * e;
+        this.draw(rot);
+        /* 플래퍼가 페그를 지날 때마다 틱 — 회전이 빨라지면 저절로 촘촘해진다 */
+        const peg = Math.floor((((rot % TAU) + TAU) % TAU) / seg);
+        if (peg !== lastPeg) { if (lastPeg >= 0) sound.tick(); lastPeg = peg; }
         if (p < 1) requestAnimationFrame(frame); else resolve();
       };
       requestAnimationFrame(frame);
@@ -4564,7 +4571,37 @@ class CrazyTimeTable extends TableBase {
 
           <div class="ctv__wheelwrap" data-wheelwrap>
             <canvas data-wheel width="600" height="600" aria-label="크레이지 타임 휠"></canvas>
-            <span class="ctv__ptr" aria-hidden="true"></span>
+            <span class="ctv__ptr" aria-hidden="true">
+              <svg viewBox="0 0 40 92" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="ctvPtrGold" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#7E540F"/><stop offset=".22" stop-color="#E8BE63"/>
+                    <stop offset=".5" stop-color="#FFF3C6"/><stop offset=".78" stop-color="#D8A744"/>
+                    <stop offset="1" stop-color="#6E470A"/>
+                  </linearGradient>
+                  <linearGradient id="ctvPtrNeedle" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#8E0B12"/><stop offset=".35" stop-color="#F0343C"/>
+                    <stop offset=".55" stop-color="#FF6A5E"/><stop offset=".8" stop-color="#C81420"/>
+                    <stop offset="1" stop-color="#6C060C"/>
+                  </linearGradient>
+                </defs>
+                <!-- 금색 브래킷(12시 고정대) -->
+                <path d="M7 3h26l-2.6 24H9.6Z" fill="#3A1F04" stroke="#3A1F04" stroke-width="4.6" stroke-linejoin="round"/>
+                <path d="M7 3h26l-2.6 24H9.6Z" fill="url(#ctvPtrGold)" stroke="#FFEFC0" stroke-width="1" stroke-linejoin="round"/>
+                <path d="M11.6 8.6h16.8" stroke="#FFFDF0" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+                <path d="M10.8 22.6h18.4" stroke="#5A3906" stroke-width="1.4" opacity=".7"/>
+                <!-- 금색 고리(축) -->
+                <rect x="12.4" y="21.6" width="15.2" height="6.4" rx="2.4" fill="url(#ctvPtrGold)" stroke="#3A1F04" stroke-width="1.6"/>
+                <!-- 빨간 바늘 침 -->
+                <path d="M17.4 26h5.2l-.9 58.6c-.05 2.2-1.6 3.4-1.7 3.4s-1.65-1.2-1.7-3.4Z"
+                      fill="#3A0508" stroke="#3A0508" stroke-width="3.4" stroke-linejoin="round"/>
+                <path d="M17.4 26h5.2l-.9 58.6c-.05 2.2-1.6 3.4-1.7 3.4s-1.65-1.2-1.7-3.4Z"
+                      fill="url(#ctvPtrNeedle)" stroke="#FFD9C8" stroke-width=".7" stroke-linejoin="round"/>
+                <path d="M18.5 28.4h1.2l-.5 55.2c-.02.9-.2 1.4-.3 1.4Z" fill="#FFF3EE" opacity=".75"/>
+                <!-- 끝단 다이아몬드 -->
+                <path d="M20 78.6l2.9 4.4-2.9 6.4-2.9-6.4Z" fill="url(#ctvPtrGold)" stroke="#3A1F04" stroke-width="1.2" stroke-linejoin="round"/>
+              </svg>
+            </span>
           </div>
 
           <a class="ctv__back" href="#/lobby" aria-label="로비로">${icons.arrowLeft}</a>
@@ -4830,12 +4867,10 @@ class CrazyTimeTable extends TableBase {
     await s.wait(760);
     root?.classList.remove('is-slot');
 
-    /* ④ 휠 줌인 — 회전 후 포인터 정지 */
+    /* ④ 휠 줌인 — 회전 후 포인터 정지 (페그 틱은 CrazyWheel 이 실제 칸 통과에 맞춰 낸다) */
     root?.classList.add('is-zoom');
     await s.wait(380);
-    const ticks = s.tickLoop(85);
     await s.wheel.spinTo(seg, 3000, 4);
-    ticks();
     await s.wait(600);
 
     /* ⑤ 결과 — 구역 점등 + 배너 */
@@ -6483,9 +6518,9 @@ class LightningRouletteTable extends RouletteTable {
     this.paintLucky(lucky);
     await this.wait(1200);
 
-    const stopTicks = this.tickLoop(85);
+    const stopBall = sound.roulette();
     await this.wheel.spinTo(Number.isFinite(num) ? num : 0);
-    stopTicks();
+    stopBall();
     if (this.destroyed) return;
 
     const el = this.q('[data-number]');
@@ -7211,7 +7246,7 @@ class XXBaccaratTable extends BaccaratTable {
     this.shownAt = Date.now();
     const net = Number(res.net) || 0;
     if (!res.spectator) {
-      if (net > 0) sound.win(); else if (net < 0) sound.lose();
+      if (net > 0) sound.win(net, Number(res.bet) || 0); else if (net < 0) sound.lose();
     }
     this.paintResult(res.result || {}, { spectator: !!res.spectator, net });
   }

@@ -1,7 +1,7 @@
 {
   "site": "EVO CASINO",
-  "build": "2026-12-13z1",
-  "player": "11.17.0",
+  "build": "2026-12-14z1",
+  "player": "11.18.0",
   "admin": "1.2.1",
   "api": "https://fkhibjkbzwjrrtdtxhqs.supabase.co/functions/v1/evo-api"
 }

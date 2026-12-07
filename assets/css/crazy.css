@@ -190,7 +190,8 @@
 .ctv__ts {
   position: absolute;
   top: 4px;
-  left: 50%;
+  /* 휠 중심(57%)과 마퀴 중심을 맞춘다 — 그 사이 12시 방향에 바늘 침이 선다 */
+  left: 57%;
   transform: translateX(-50%);
   z-index: 6;
   width: 148px;
@@ -256,35 +257,25 @@
   aspect-ratio: 1;
   transform: translateX(-50%);
   transform-origin: 50% 0;
-  z-index: 4;
+  z-index: 7;
   transition: transform .62s cubic-bezier(.3, .9, .2, 1), opacity .4s;
   filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .6));
 }
 .ctv__wheelwrap canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
 .ctv__ptr {
   position: absolute;
-  top: -7px;
+  top: -9%;
   left: 50%;
+  width: 8%;
   transform: translateX(-50%);
-  width: 22px;
-  height: 30px;
-  z-index: 5;
-  background: linear-gradient(180deg, #FFF6D4, #D9AE56 62%, #8C6720);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .7));
+  z-index: 7;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .85)) drop-shadow(0 5px 10px rgba(0, 0, 0, .55)) drop-shadow(0 0 7px rgba(255, 206, 110, .3));
+  transition: opacity .25s;
 }
-.ctv__ptr::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 3px;
-  transform: translateX(-50%);
-  width: 3px;
-  height: 12px;
-  border-radius: 2px;
-  background: #D8232A;
-  box-shadow: 0 0 6px rgba(255, 60, 60, .8);
-}
+.ctv__ptr svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* 톱 슬롯이 확대되는 동안에는 바늘을 뒤로 보내 슬롯 표시를 가리지 않는다 */
+.ctv.is-slot .ctv__ptr { z-index: 4; opacity: .28; }
 
 /* 베팅 토큰 (휠 아래 띠) */
 .ctv__toks {
@@ -709,18 +700,18 @@
 .ctv.is-closed .ctv__studio::after { background: linear-gradient(180deg, rgba(4, 2, 8, .55) 0%, transparent 26%), linear-gradient(0deg, rgba(4, 18, 12, .9) 0%, transparent 24%), rgba(180, 140, 40, .1); }
 /* ③ 톱 슬롯 줌인 */
 .ctv.is-slot .ctv__studio::before { filter: saturate(.8) brightness(.7); }
-.ctv.is-slot .ctv__wheelwrap { transform: translateX(-50%) translateY(14%) scale(1.2); opacity: .5; }
+.ctv.is-slot .ctv__wheelwrap { transform: translateX(-50%) translateY(14%) scale(1.2); opacity: .5; z-index: 4; }
 .ctv.is-slot .ctv__dealer { transform: translateY(18%) scale(.94); opacity: .5; }
 .ctv.is-slot .ctv__ts { transform: translateX(-50%) translateY(28px) scale(1.92); }
 .ctv.is-slot .ctv__ts::before { opacity: 1; }
 .ctv.is-slot .ctv__sign { opacity: .25; }
 /* ④ 휠 줌인 */
-.ctv.is-zoom .ctv__wheelwrap { transform: translateX(-50%) translateY(-2%) scale(1.46); z-index: 8; }
+.ctv.is-zoom .ctv__wheelwrap { transform: translateX(-50%) translateY(7%) scale(1.46); z-index: 8; }
 .ctv.is-zoom .ctv__dealer, .ctv.is-zoom .ctv__sign { opacity: .18; }
 .ctv.is-zoom .ctv__ts { transform: translateX(-50%) translateY(-140%) scale(.9); opacity: 0; }
 .ctv.is-zoom .ctv__toks { opacity: 0; }
 .ctv.is-zoom .ctv__studio::before { filter: saturate(.7) brightness(.55); }
-.ctv.is-result .ctv__wheelwrap { transform: translateX(-50%) scale(1.06); }
+.ctv.is-result .ctv__wheelwrap { transform: translateX(-50%) translateY(4%) scale(1.06); }
 
 /* ---------------- 7. 보너스 게임 오버레이 ---------------- */
 .ctv__bonus {
