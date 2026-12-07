@@ -1137,8 +1137,7 @@
 .gdt .ldt__arena { min-height: 156px; }
 .gdt .ldt__tie { width: 138px; height: 138px; }
 /* 결과 화면에서 무 표시(진한 빨강 점)는 무가 이겼을 때만 */
-.gdt .ldt__arena.is-result .ldt__tiedot { display: none; }
-.gdt .ldt__arena.is-result.is-tie .ldt__tiedot { display: block; }
+.gdt .ldt__tiedot { display: none !important; }
 .gdt .ldtz--tie { padding: 6px 0 24px; }
 .gdt .ldtz--stie { padding: 24px 0 6px; }
 .gdt .ldt__timer { width: 46px; height: 46px; }
