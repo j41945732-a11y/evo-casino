@@ -29,7 +29,7 @@ const SHEET_ICO = {
 
 /* 게임 기록 시트용 — 영문 게임명 · 한국식 날짜/시각 */
 const GAME_EN_NAME = {
-  baccarat: 'Baccarat', roulette: 'Roulette', blackjack: 'Blackjack', sicbo: 'Sic Bo',
+  baccarat: 'Baccarat', roulette: 'Roulette', blackjack: 'Blackjack', sicbo: 'Super Sic Bo',
   'dragon-tiger': 'Dragon Tiger', slots: 'Slots', 'crazy-time': 'Crazy Time', 'coin-flip': 'Coin Flip',
   'lightning-roulette': 'Lightning Roulette', 'lightning-baccarat': 'Lightning Baccarat',
   'xxxtreme-baccarat': 'XXXtreme Lightning Baccarat', 'lightning-dragon-tiger': 'Lightning Dragon Tiger',
@@ -3665,111 +3665,482 @@ class RouletteTable extends TableBase {
 }
 
 /* ============================================================
-   식보
+   슈퍼 식보 (Super Sic Bo) — 에볼루션 라이브 영상 1:1 (v21)
+     · 상단 최근 합계 히스토리 바 · 딜러/붉은 테이블/황금 받침대 유리 돔
+     · 우상단 원형 카운트다운(15→0, 5초 이하 적색)
+     · 흰색 베팅판 10줄을 390×844 한 화면에 (세로 스크롤 0)
+     · 마감 → 돔 줌인 → 주사위 흔들기 → 금색 슈퍼 배당 → 결과 점등(2.5초+)
+     · 하단 독: 실행취소 · 칩 · ×2 · ≡ (홈/트로피 버튼 없음)
    ============================================================ */
+const SICBO_SUM_ODDS = {
+  4: '50:1', 5: '20:1', 6: '15:1', 7: '12:1', 8: '8:1', 9: '6:1', 10: '6:1',
+  11: '6:1', 12: '6:1', 13: '8:1', 14: '12:1', 15: '15:1', 16: '20:1', 17: '50:1',
+};
+const SICBO_COMBOS = [[1, 2], [1, 3], [1, 4], [1, 5], [1, 6], [2, 3], [2, 4], [2, 5], [2, 6],
+  [3, 4], [3, 5], [3, 6], [4, 5], [4, 6], [5, 6]];
+const SICBO_SINGLE_KO = ['하나', '둘', '셋', '넷', '다섯', '여섯'];
+const sdieHTML = (v, cls = '') => `<span class="sdie${cls ? ` ${cls}` : ''}">${pipHTML(v)}</span>`;
+
+/* 딜러 — 영상과 같은 구도(붉은 드레스·긴 흑발·테이블에 앉은 모습)의 일러스트 */
+function sicboDealerSVG() {
+  const u = `sbd${(sicboDealerSVG.n = (sicboDealerSVG.n || 0) + 1)}`;
+  return `<svg viewBox="0 0 200 170" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="${u}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5D6BC"/><stop offset=".6" stop-color="#E5BD9B"/><stop offset="1" stop-color="#C99773"/></linearGradient>
+      <linearGradient id="${u}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B1A15"/><stop offset="1" stop-color="#0C0705"/></linearGradient>
+      <linearGradient id="${u}d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B8172C"/><stop offset=".55" stop-color="#8C1021"/><stop offset="1" stop-color="#560813"/></linearGradient>
+    </defs>
+    <ellipse cx="100" cy="168" rx="76" ry="9" fill="rgba(0,0,0,.32)"/>
+    <path d="M100 6c25 0 41 19 41 44 0 32-15 56-41 56s-41-24-41-56C59 25 75 6 100 6Z" fill="url(#${u}h)"/>
+    <path d="M88 84h24v26c0 7-5 12-12 12s-12-5-12-12Z" fill="#D7AC88"/>
+    <path d="M100 108c-27 0-47 13-56 35-3 8-5 15-6 23h124c-1-8-3-15-6-23-9-22-29-35-56-35Z" fill="url(#${u}d)"/>
+    <path d="M63 125c-11 6-18 17-21 29l17 6 13-31Z" fill="#9C1225"/>
+    <path d="M137 125c11 6 18 17 21 29l-17 6-13-31Z" fill="#9C1225"/>
+    <path d="M100 108c-9 0-16 3-22 8 6 6 13 9 22 9s16-3 22-9c-6-5-13-8-22-8Z" fill="#E8C3A2" opacity=".35"/>
+    <path d="M100 23c17 0 28 12 28 31 0 9-3 18-8 25-5 7-12 11-20 11s-15-4-20-11c-5-7-8-16-8-25 0-19 11-31 28-31Z" fill="url(#${u}s)"/>
+    <path d="M100 19c18 0 28 13 29 28-4-7-9-12-15-14-2 3-6 5-10 6 3-2 5-5 6-9-11 6-26 7-35 3-2 3-3 8-3 13-2-2-4-3-5-6 2-12 11-21 23-21Z" fill="url(#${u}h)"/>
+    <path d="M84 50c3-2 6-2 9 0M107 50c3-2 6-2 9 0" stroke="#3A2418" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+    <path d="M85 57c2.4-2 5.6-2 8 0-1.8 2.4-6 2.4-8 0ZM107 57c2.4-2 5.6-2 8 0-1.8 2.4-6 2.4-8 0Z" fill="#241509"/>
+    <path d="M100 58v8l3 1" stroke="#C08F6B" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M92 78c4.6 2.6 11.4 2.6 16 0" stroke="#A64B3C" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <path d="M86 88c4 4 9 6 14 6s10-2 14-6" stroke="rgba(120,20,20,.25)" stroke-width="6" fill="none" stroke-linecap="round"/>
+  </svg>`;
+}
+
 class SicboTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
       live: true,
+      hideSide: true,
       trend: (rows) => trendFrom(rows, (o) => (o?.triple ? 'triple' : (Number(o?.total) >= 11 ? 'big' : 'small')), [
         ['big', 'BIG', '#F0A33C'], ['small', 'SMALL', '#4F8BFF'], ['triple', 'TRIPLE', '#37D99B'],
       ]),
-      pays: [['빅 · 스몰 · 홀짝', '1:1 · 2×'], ['합계 4·17', '62:1 · 63×'], ['합계 5·16', '31:1 · 32×'],
-        ['합계 6·15', '18:1 · 19×'], ['합계 7·14', '12:1 · 13×'], ['합계 8·13', '8:1 · 9×'],
-        ['합계 9·12', '7:1 · 8×'], ['합계 10·11', '6:1 · 7×'], ['더블', '11:1 · 12×'],
-        ['애니 트리플', '30:1 · 31×'], ['지정 트리플', '180:1 · 181×'], ['조합', '5:1 · 6×'],
-        ['싱글 1·2·3개', '1:1 · 2:1 · 12:1']],
+      pays: [['낮은 수 4~10 · 홀 · 짝 · 높은 수 11~17', '1:1'], ['모든 트리플', '30:1'],
+        ['각 더블', '8:1'], ['각 트리플', '150:1'],
+        ['합계 4·17', '50:1'], ['합계 5·16', '20:1'], ['합계 6·15', '15:1'], ['합계 7·14', '12:1'],
+        ['합계 8·13', '8:1'], ['합계 9·12 · 10·11', '6:1'],
+        ['두 주사위 조합', '5:1'], ['싱글 1개·2개·3개', '1:1 · 2:1 · 3:1']],
       rules: [
-        'Evolution Sic Bo와 같은 배당입니다. 주사위 3개의 합으로 결과를 정합니다.',
-        '빅(11~17)·스몰(4~10)·홀짝은 1:1이며 트리플이 나오면 지급되지 않습니다.',
-        '합계 4·17은 62:1, 5·16 31:1, 6·15 18:1, 7·14 12:1, 8·13 8:1, 9·12 7:1, 10·11 6:1입니다.',
-        '더블 11:1 · 조합 5:1 · 애니 트리플 30:1 · 지정 트리플 180:1 · 싱글은 1:1·2:1·12:1입니다.',
+        '에볼루션 슈퍼 식보와 같은 배당입니다. 주사위 3개의 합으로 결과가 정해집니다.',
+        '낮은 수(4~10)·높은 수(11~17)·홀·짝은 1:1이며, 트리플이 나오면 지급되지 않습니다.',
+        '합계는 4·17 50:1, 5·16 20:1, 6·15 15:1, 7·14 12:1, 8·13 8:1, 9·12·10·11 6:1입니다.',
+        '더블은 8:1, 지정 트리플은 150:1, 모든 트리플은 30:1, 두 주사위 조합은 5:1입니다.',
+        '싱글은 그 눈이 1개 1:1, 2개 2:1, 3개 3:1입니다.',
+        '마감될 때마다 베팅판 여러 칸에 5x~888x 슈퍼 배당이 무작위로 붙습니다. 그 칸이 적중하면 지급액에 배율이 곱해집니다.',
       ],
-      tip: '주사위 3개의 합으로 결과가 정해집니다. 트리플이 나오면 빅/스몰·홀짝은 지급되지 않습니다.',
-      stage: () => `
-        <div class="sb2">
-          <div class="sb2__stage">
-            <div class="sb2__dome">
-              ${[0, 1, 2].map((i) => `<div class="die2" data-die="${i}"><div class="die2__face">${pipHTML(1)}</div></div>`).join('')}
-            </div>
-            <div class="sb2__total" data-dice-total>합계 —</div>
+      tip: '칸을 탭할 때마다 칩이 쌓입니다. 슈퍼 배당 칸이 적중하면 지급액이 배율만큼 커집니다. 모든 결과·지급·잔액은 서버가 계산합니다.',
+    });
+    this.root = null;
+    this._stripKey = '';
+  }
+
+  /* ---------------- 셸 ---------------- */
+  shellHTML() {
+    const room = this.room || {};
+    const name = room.name || this.game.name || '슈퍼 식보';
+    const no = room.no || '01';
+    const cell = (type, value, label, inner, extra = '') => `
+      <button type="button" class="sbz2 is-small-zone${extra ? ` ${extra}` : ''}" data-bet-type="${type}"${value ? ` data-bet-value="${value}"` : ''} data-bet-label="${esc(label)}">
+        ${inner}<span class="betspot" data-betspot></span>
+      </button>`;
+
+    const top = [
+      cell('small', '', '낮은 수', '<b>낮은 수</b><small>4 - 10</small>', 'sbz2--half'),
+      cell('odd', '', '홀', '<b class="sbz2__ko">홀</b>', 'sbz2--simple'),
+      cell('any_triple', '', '모든 트리플', '<b class="sbz2__any">모든<br>트리플</b>', 'sbz2--any'),
+      cell('even', '', '짝', '<b class="sbz2__ko">짝</b>', 'sbz2--simple'),
+      cell('big', '', '높은 수', '<b>높은 수</b><small>11 - 17</small>', 'sbz2--half'),
+    ].join('');
+
+    const doubles = Array.from({ length: 6 }, (_, i) => cell('double', String(i + 1), `더블 ${i + 1}`,
+      `<span class="sbz2__dice">${sdieHTML(i + 1, 'sdie--xs')}${sdieHTML(i + 1, 'sdie--xs')}</span>`, 'sbz2--dbl')).join('');
+
+    const triples = Array.from({ length: 6 }, (_, i) => cell('specific_triple', String(i + 1), `트리플 ${i + 1}`,
+      `<span class="sbz2__tridice">${sdieHTML(i + 1, 'sdie--xs')}${sdieHTML(i + 1, 'sdie--xs')}${sdieHTML(i + 1, 'sdie--xs')}</span>`, 'sbz2--tri')).join('');
+
+    const sums = [4, 5, 6, 7, 8, 9, 10].map((n) => cell('sum', String(n), `합계 ${n}`,
+      `<b>${n}</b><small>${SICBO_SUM_ODDS[n]}</small>`, 'sbz2--sum')).join('')
+      + [11, 12, 13, 14, 15, 16, 17].map((n) => cell('sum', String(n), `합계 ${n}`,
+        `<b>${n}</b><small>${SICBO_SUM_ODDS[n]}</small>`, 'sbz2--sum')).join('');
+
+    const combos = SICBO_COMBOS.map(([a, b]) => cell('combination', `${a}-${b}`, `조합 ${a}·${b}`,
+      `<span class="sbz2__dice">${sdieHTML(a, 'sdie--xxs')}${sdieHTML(b, 'sdie--xxs')}</span>`, 'sbz2--combo')).join('');
+
+    const singles = [1, 2, 3, 4, 5, 6].map((n) => cell('single', String(n), `싱글 ${n}`,
+      `<b>${SICBO_SINGLE_KO[n - 1]}</b>${sdieHTML(n, 'sdie--sm')}`, 'sbz2--single')).join('');
+
+    return `
+      <div class="sbv" data-phase="betting">
+        <div class="sbv__strip" data-strip aria-label="최근 합계"></div>
+
+        <section class="sbv__studio">
+          <div class="sbv__bg" aria-hidden="true"></div>
+          <div class="sbv__dealer" aria-hidden="true">${sicboDealerSVG()}</div>
+          <div class="sbv__table" aria-hidden="true"></div>
+          <a class="sbv__back" href="#/lobby" aria-label="로비로">${icons.arrowLeft}</a>
+          <div class="sbv__ring" data-ring aria-label="베팅 마감까지 남은 시간">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <circle class="sbv__ringbg" cx="24" cy="24" r="20"></circle>
+              <circle class="sbv__ringfg" cx="24" cy="24" r="20" data-ringarc></circle>
+            </svg>
+            <b data-ringnum>15</b>
           </div>
-          <div class="sb2__board">
-            <div class="sb2__row sb2__row--4">
-              <button type="button" class="sbz is-big is-small-zone" data-bet-type="big" data-bet-label="빅">빅<small>11–17 · 2×</small><span class="betspot" data-betspot></span></button>
-              <button type="button" class="sbz is-big is-small-zone" data-bet-type="small" data-bet-label="스몰">스몰<small>4–10 · 2×</small><span class="betspot" data-betspot></span></button>
-              <button type="button" class="sbz is-small-zone" data-bet-type="odd" data-bet-label="홀">홀<small>2×</small><span class="betspot" data-betspot></span></button>
-              <button type="button" class="sbz is-small-zone" data-bet-type="even" data-bet-label="짝">짝<small>2×</small><span class="betspot" data-betspot></span></button>
+          <div class="sbv__domewrap">
+            <div class="sbv__pedestal" aria-hidden="true"></div>
+            <div class="sbv__dome">
+              <div class="sbv__glass" aria-hidden="true"></div>
+              <div class="sbv__dice" aria-hidden="true">
+                ${[0, 1, 2].map((i) => `<span class="sdie sdie--dome" data-die="${i}">${pipHTML(1)}</span>`).join('')}
+              </div>
             </div>
-            <div class="sb2__lbl">합계 TOTAL</div>
-            <div class="sb2__row sb2__row--7">
-              ${[4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="sum" data-bet-value="${n}" data-bet-label="합계 ${n}">${n}<small>${sumOdds(n)}×</small><span class="betspot" data-betspot></span></button>`).join('')}
-            </div>
-            <div class="sb2__row sb2__row--7">
-              ${[11, 12, 13, 14, 15, 16, 17].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="sum" data-bet-value="${n}" data-bet-label="합계 ${n}">${n}<small>${sumOdds(n)}×</small><span class="betspot" data-betspot></span></button>`).join('')}
-            </div>
-            <div class="sb2__lbl">트리플 TRIPLE</div>
-            <div class="sb2__row sb2__row--7">
-              <button type="button" class="sbz is-small-zone" data-bet-type="any_triple" data-bet-label="애니 트리플">ANY<small>31×</small><span class="betspot" data-betspot></span></button>
-              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="specific_triple" data-bet-value="${n}-${n}-${n}" data-bet-label="${n} 트리플">${n}${n}${n}<small>181×</small><span class="betspot" data-betspot></span></button>`).join('')}
-            </div>
-            <div class="sb2__lbl">싱글 SINGLE</div>
-            <div class="sb2__row sb2__row--6">
-              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="single" data-bet-value="${n}" data-bet-label="싱글 ${n}">${n}<small>2~13×</small><span class="betspot" data-betspot></span></button>`).join('')}
-            </div>
-            <div class="sb2__lbl">더블 DOUBLE</div>
-            <div class="sb2__row sb2__row--6">
-              ${[1, 2, 3, 4, 5, 6].map((n) => `<button type="button" class="sbz is-small-zone" data-bet-type="double" data-bet-value="${n}" data-bet-label="더블 ${n}">${n}${n}<small>12×</small><span class="betspot" data-betspot></span></button>`).join('')}
-            </div>
-            <div class="sb2__lbl">조합 COMBINATION</div>
-            <div class="sb2__combo">
-              ${[1, 2, 3, 4, 5, 6].flatMap((a) => [a + 1, a + 2, a + 3, a + 4, a + 5, a + 6].filter((b) => b <= 6).map((b) => `<button type="button" class="sbz is-small-zone" data-bet-type="combination" data-bet-value="${a}-${b}" data-bet-label="조합 ${a}·${b}">${a}·${b}<small>6×</small><span class="betspot" data-betspot></span></button>`)).join('')}
-            </div>
+            <div class="sbv__bigdice" data-result-dice aria-hidden="true"></div>
           </div>
-        </div>`,
-      clearStage(s) {
-        const t = s.q('[data-dice-total]');
-        if (t) t.textContent = '합계 —';
-        s.$$('[data-die]').forEach((d) => d.classList.remove('is-roll'));
-        s.$$('.sbz').forEach((z) => z.classList.remove('is-win', 'is-lose'));
-      },
-      async animate(s, res) {
-        const r = res.result || {};
-        const dice = r.dice || [1, 1, 1];
-        const els = s.$$('[data-die]');
-        els.forEach((d, i) => {
-          d.classList.remove('is-roll');
-          void d.offsetWidth;
-          d.style.animationDelay = `${i * 90}ms`;
-          d.classList.add('is-roll');
-        });
-        const spin = setInterval(() => {
-          els.forEach((d) => { d.querySelector('.die2__face').innerHTML = pipHTML(1 + Math.floor(Math.random() * 6)); });
-        }, 90);
-        await s.wait(720);
-        for (let i = 0; i < 3; i += 1) {
-          els[i].querySelector('.die2__face').innerHTML = pipHTML(dice[i]);
-          els[i].classList.add('is-locked');
-          sound.tick();
-          await s.wait(220);
-        }
-        clearInterval(spin);
-        await s.wait(160);
-        els.forEach((d) => { d.classList.remove('is-roll', 'is-locked'); });
-        const t = s.q('[data-dice-total]');
-        if (t) t.textContent = `합계 ${r.total}${r.triple ? ' · 트리플' : ''}`;
-        for (const z of s.$$('.sbz')) {
-          const b = res.result?.bets?.find((x) => x.bet_type === z.dataset.betType && String(x.value || '') === String(z.dataset.betValue || ''));
-          if (b) z.classList.add(b.payout > 0 ? 'is-win' : 'is-lose');
-        }
-      },
-      resultText(res) {
-        const r = res.result || {};
-        return `주사위 ${(r.dice || []).join(' · ')} · 합 ${r.total}${r.triple ? ' · 트리플' : ''}`;
-      },
+          <div class="sbv__banner" data-nomore hidden>NO MORE BETS</div>
+          <div class="sbv__res" data-result hidden></div>
+        </section>
+
+        <section class="sbv__board" aria-label="슈퍼 식보 베팅판">
+          <div class="sbv__caps">
+            <span class="sbv__cap sbv__cap--l">1:1 · 트리플일 경우 자리 됨</span>
+            <b class="sbv__cap-mid">30:1</b>
+            <span class="sbv__cap sbv__cap--r">1:1 · 트리플일 경우 자리 됨</span>
+          </div>
+          <div class="sbv__row sbv__row--top">${top}</div>
+          <div class="sbv__lbl">8:1 각 더블</div>
+          <div class="sbv__row sbv__row--dbl">${doubles}</div>
+          <div class="sbv__lbl">150:1 각 트리플</div>
+          <div class="sbv__row sbv__row--tri">${triples}</div>
+          <div class="sbv__row sbv__row--sum">${sums}</div>
+          <div class="sbv__lbl">두 개의 주사위 5:1</div>
+          <div class="sbv__row sbv__row--combo">${combos}</div>
+          <div class="sbv__lbl sbv__lbl--single"><span>1:1 싱글</span><span>2:1 더블</span><span>3:1 트리플</span></div>
+          <div class="sbv__row sbv__row--single">${singles}</div>
+        </section>
+
+        <div class="sbv__dock">
+          <section class="gctl" aria-label="베팅 도구">
+            <div class="ggrp sbv__betools">
+              <span class="clabel">실행 취소하다</span>
+              <button type="button" class="cbtn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
+            </div>
+            <div class="gchipwrap sbv__betools">
+              <div class="gchipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${this.chipMenuHTML()}</div>
+              <button type="button" class="gstack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기"><span data-stackface></span></button>
+            </div>
+            <div class="ggrp ggrp--r">
+              <button type="button" class="cbtn cbtn--x2 sbv__betools" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 동일 베팅"><b data-redouble>×2</b></button>
+              <span class="clabel sbv__betools" data-redouble-cap>2배로 하다</span>
+              <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
+            </div>
+          </section>
+          ${this.menuHTML()}
+        </div>
+
+        <div class="sbv__foot">
+          <div class="gfoot-l">
+            <span class="gline"><em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
+            <span class="gline"><em>잔고</em><b data-bal>₩0</b></span>
+          </div>
+          <div class="gfoot-r">
+            <span class="gno" data-roundno>#—</span>
+            <span class="gtb"><b>${esc(name)} ${esc(no)}</b><em>₩${fmt(this.min)} – ${fmt(this.max)}</em></span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  mount(host) {
+    super.mount(host);
+    this.root = this.q('.sbv');
+    this.paintRing(15);
+  }
+
+  /* ---------------- 상단 최근 합계 바 ---------------- */
+  renderRecent() {
+    const host = this.q('[data-strip]');
+    if (!host) return;
+    const rows = (this.live ? this.shared : []).slice(-15).reverse();
+    if (!rows.length) {
+      host.innerHTML = '<span class="sbv__sc is-empty">—</span>';
+      return;
+    }
+    host.innerHTML = rows.map((h) => {
+      const o = h.outcome || {};
+      const total = Number(o.total);
+      const cls = o.triple ? 'is-triple' : (total >= 11 ? 'is-high' : 'is-low');
+      const fresh = Number(h.no) === Number(this.roundNo) && this.phase !== 'betting';
+      return `<span class="sbv__sc ${cls}${fresh ? ' is-fresh' : ''}" data-no="${h.no}" title="주사위 ${(o.dice || []).join('·')} · 합 ${total}">${Number.isFinite(total) ? total : '·'}</span>`;
+    }).join('');
+  }
+
+  /* 슈퍼 배당이 붙은 칸이 있으면 상단 바 첫 칸에 그 사실을 표시한다 */
+  paintStripSuper(keys) { this._superKeys = keys; }
+
+  /* ---------------- 원형 카운트다운 ---------------- */
+  paintRing(secs) {
+    const ring = this.q('[data-ring]');
+    const num = this.q('[data-ringnum]');
+    const arc = this.q('[data-ringarc]');
+    if (!ring) return;
+    if (!Number.isFinite(secs)) return;
+    const total = Math.max(1, Math.round((this.liveBetMs || 15000) / 1000));
+    const left = Math.max(0, Math.min(total, secs));
+    const C = 2 * Math.PI * 20;
+    if (arc) {
+      arc.style.strokeDasharray = String(C);
+      arc.style.strokeDashoffset = String(C * (1 - left / total));
+    }
+    if (num) num.textContent = String(Math.max(0, Math.ceil(left)));
+    ring.classList.toggle('is-urgent', left <= 5);
+    ring.hidden = false;
+  }
+
+  tickLive() {
+    if (this.destroyed || !this.roundNo) return;
+    const now = this.serverNow();
+    if (this.phase === 'betting') {
+      const left = this.closesAt - now;
+      this.paintRing(left / 1000);
+      if (now >= this.deadline) this.closeLive();
+    } else {
+      const ring = this.q('[data-ring]');
+      if (ring) ring.hidden = true;
+    }
+  }
+
+  applyLive(st, initial) {
+    super.applyLive(st, initial);
+    if (this.destroyed) return;
+    if (this.phase === 'betting') {
+      const ring = this.q('[data-ring]');
+      if (ring) ring.hidden = false;
+      const last = st?.last?.outcome || (st?.round?.phase === 'reveal' ? st.round.outcome : null);
+      if (last && !this._shownStatic) {
+        this._shownStatic = true;
+        this.setDieFaces(last.dice || [1, 1, 1]);
+      }
+    }
+  }
+
+  clearStage() {
+    this._shownStatic = false;
+    this.root?.classList.remove('is-rolling', 'is-zoom');
+    this.$$('[data-die]').forEach((d, i) => {
+      d.style.transform = '';
+      d.style.animationDelay = '';
+      d.innerHTML = pipHTML(1 + ((i * 2) % 6));
+    });
+    const big = this.q('[data-result-dice]');
+    if (big) { big.innerHTML = ''; big.classList.remove('is-on'); }
+    this.$$('.sbz2').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-super', 'is-hit'));
+    this.$$('.sbz2__mult').forEach((m) => m.remove());
+    const ring = this.q('[data-ring]');
+    if (ring) ring.hidden = false;
+    this.paintRing((this.liveBetMs || 15000) / 1000);
+  }
+
+  /* ---------------- 결과 표시 ---------------- */
+  showResult(res) {
+    const el = this.q('[data-result]');
+    if (!el) return;
+    if (res.spectator) { el.hidden = true; el.innerHTML = ''; return; }
+    const net = Number(res.net) || 0;
+    const kind = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
+    if (net > 0) sound.win(); else if (net < 0) sound.lose();
+    el.hidden = false;
+    el.className = `sbv__res ${kind}`;
+    el.innerHTML = `<b>${net > 0 ? 'WIN' : net === 0 ? 'PUSH' : 'NO WIN'}</b>
+      <span>${net > 0 ? '+' : net < 0 ? '-' : ''}₩${fmt(Math.abs(net))}</span>`;
+  }
+
+  showSpectatorResult() {
+    const el = this.q('[data-result]');
+    if (el) { el.hidden = true; el.innerHTML = ''; }
+  }
+
+  /* 영상과 같이 ×2 버튼은 항상 ×2 로 보인다(베팅이 없으면 누를 때 이전 베팅을 불러온다) */
+  paintRedouble() {
+    const btn = this.q('[data-rebet-x2]');
+    const lbl = this.q('[data-redouble]');
+    const cap = this.q('[data-redouble-cap]');
+    if (lbl) lbl.textContent = '×2';
+    if (cap) cap.textContent = '2배로 하다';
+    if (btn) {
+      btn.classList.remove('is-rebet');
+      btn.setAttribute('aria-label', this.totalBet() > 0 ? '현재 베팅을 두 배로' : '직전 라운드 베팅을 그대로 불러오기');
+    }
+  }
+
+  /* ---------------- 정산 유지: 하단 바를 당첨금으로 ---------------- */
+  footState() {
+    const t = this.totalBet();
+    if (this.settled && (this.phase === 'result' || (t === 0 && Date.now() < (this.footHoldUntil || 0)))) {
+      return { key: 'won', label: '당첨금', net: Number(this.settled.net) || 0, sub: `지급 ₩${fmt(this.settled.payout)}` };
+    }
+    return { key: 'bet', label: '총 베팅금', total: t, sub: this.bets.size ? `${this.bets.size}구역` : '' };
+  }
+
+  paintFoot() {
+    const label = this.q('[data-footlabel]');
+    const val = this.q('[data-total]');
+    const sub = this.q('[data-betcount]');
+    if (!label || !val) return;
+    const st = this.footState();
+    label.textContent = st.label;
+    if (st.key === 'bet') {
+      val.textContent = `₩${fmt(st.total)}`;
+      val.classList.remove('is-win', 'is-lose', 'is-push');
+    } else {
+      const n = Number(st.net) || 0;
+      val.textContent = `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(n))}`;
+      val.classList.toggle('is-win', n > 0);
+      val.classList.toggle('is-lose', n < 0);
+      val.classList.toggle('is-push', n === 0);
+    }
+    if (sub) sub.textContent = st.sub ? ` · ${st.sub}` : '';
+  }
+
+  renderTotal() {
+    super.renderTotal();
+    this.paintFoot();
+  }
+
+  /* ---------------- 주사위 ---------------- */
+  setDieFaces(dice) {
+    const els = this.$$('[data-die]');
+    els.forEach((d, i) => {
+      d.innerHTML = pipHTML(Number(dice[i]) || 1);
+      d.style.transform = '';
     });
   }
+
+  setResultDice(dice) {
+    const box = this.q('[data-result-dice]');
+    if (!box) return;
+    if (!dice) { box.innerHTML = ''; box.classList.remove('is-on'); return; }
+    box.innerHTML = [0, 1, 2].map((i) => sdieHTML(dice[i] || 1, 'sdie--big')).join('');
+    box.classList.add('is-on');
+  }
+
+  /* ---------------- 슈퍼 배당 칸 ---------------- */
+  supKey(sp) {
+    const t = String(sp?.t || '');
+    const v = String(sp?.v ?? '');
+    if (t === 'combination') return `combination|${v}`;
+    return `${t}|${v}`;
+  }
+
+  async revealSupers(list) {
+    const items = (list || []).filter((sp) => sp && Number(sp.m) > 1);
+    this._superKeys = new Set(items.map((sp) => this.supKey(sp)));
+    for (const sp of items) {
+      const key = this.supKey(sp);
+      const [type, value] = key.split('|');
+      const el = this.$$('.sbz2').find((z) => z.dataset.betType === type
+        && String(z.dataset.betValue || '') === value);
+      if (el) {
+        el.classList.add('is-super');
+        const badge = document.createElement('b');
+        badge.className = 'sbz2__mult';
+        badge.textContent = `${sp.m}x`;
+        el.appendChild(badge);
+        el.animate?.([
+          { filter: 'brightness(2.2)' }, { filter: 'brightness(1)' },
+        ], { duration: 420, easing: 'ease-out' });
+        sound.tick();
+      }
+      await this.wait(150);
+    }
+  }
+
+  /* 결과로 적중한 칸 — 베팅 유무와 무관하게 전부 점등한다(영상과 같음) */
+  winKeys(r) {
+    const dice = (r.dice || []).map(Number);
+    const total = Number(r.total ?? dice.reduce((a, b) => a + b, 0));
+    const win = new Set();
+    if (r.triple) {
+      win.add('any_triple|');
+      win.add(`specific_triple|${dice[0]}`);
+      win.add(`sum|${total}`);
+    } else {
+      if (total >= 4 && total <= 10) win.add('small|');
+      if (total >= 11 && total <= 17) win.add('big|');
+      win.add(total % 2 ? 'odd|' : 'even|');
+      win.add(`sum|${total}`);
+    }
+    const uniq = [...new Set(dice)].sort((a, b) => a - b);
+    for (let i = 0; i < uniq.length; i += 1) {
+      for (let j = i + 1; j < uniq.length; j += 1) win.add(`combination|${uniq[i]}-${uniq[j]}`);
+    }
+    const counts = {};
+    dice.forEach((d) => { counts[d] = (counts[d] || 0) + 1; });
+    Object.entries(counts).forEach(([n, c]) => { if (c >= 2) win.add(`double|${n}`); });
+    uniq.forEach((n) => win.add(`single|${n}`));
+    return win;
+  }
+
+  highlightWinners(r) {
+    const win = this.winKeys(r);
+    this.$$('.sbz2').forEach((z) => {
+      const key = `${z.dataset.betType}|${String(z.dataset.betValue || '')}`;
+      if (win.has(key)) z.classList.add('is-win');
+      else if (this.bets.has(key)) z.classList.add('is-lose');
+    });
+  }
+
+  /* ---------------- 연출 5단계 ---------------- */
+  async animateRound(res) { await this.animate(res); }
+
+  async animate(res) {
+    const s = this;
+    const r = res.result || {};
+    const dice = (r.dice || [1, 1, 1]).map((n) => Number(n) || 1);
+    const supers = Array.isArray(r.super) ? r.super : [];
+    s.root = s.root || s.q('.sbv');
+    s.$$('.sbz2').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-hit'));
+    s.$$('.sbz2__mult').forEach((m) => m.remove());
+    s.$$('.sbz2').forEach((z) => z.classList.remove('is-super'));
+    s.setResultDice(null);
+
+    /* 1) 마감 — 칩·실행취소·×2 숨기고 돔으로 줌인 */
+    s.root?.classList.add('is-rolling');
+    sound.lock();
+    await s.wait(90);
+    s.root?.classList.add('is-zoom');
+    await s.wait(430);
+
+    /* 2) 주사위 흔들기 */
+    const tick = s.tickLoop(120);
+    const spin = setInterval(() => {
+      s.$$('[data-die]').forEach((d) => {
+        d.innerHTML = pipHTML(1 + Math.floor(Math.random() * 6));
+        d.style.transform = `rotate(${(Math.random() * 70 - 35).toFixed(0)}deg) translateY(${(Math.random() * 5 - 2.5).toFixed(1)}px)`;
+      });
+    }, 85);
+    await s.wait(520);
+
+    /* 3) 흔들리는 동안 금색 슈퍼 배당이 한 칸씩 꽂힌다 */
+    await s.revealSupers(supers);
+    clearInterval(spin);
+    tick();
+    await s.wait(160);
+
+    /* 4) 주사위 정지 + 돔 위 큰 주사위 */
+    s.setDieFaces(dice);
+    s.setResultDice(dice);
+    s.$$('[data-die]').forEach((d, i) => {
+      d.animate?.([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 260, delay: i * 70, easing: 'ease-out' });
+    });
+    sound.reveal();
+    await s.wait(260);
+
+    /* 5) 적중 칸 점등 + 상단 기록 */
+    s.highlightWinners(r);
+    s.renderRecent();
+    await s.wait(340);
+  }
 }
+
 
 /* ============================================================
    크레이지 타임

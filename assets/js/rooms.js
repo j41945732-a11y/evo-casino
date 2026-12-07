@@ -56,8 +56,8 @@ export const ROOMS = {
     }),
   ],
   sicbo: [
-    R('sicbo', 'table-1', '01', '식보', 'SIC BO', 1000, 1000000, '#7A4FD0', {
-      hero: '주사위 3개 · 1,000 ~ 1,000,000',
+    R('sicbo', 'table-1', '01', '슈퍼 식보', 'SUPER SIC BO', 1000, 1000000, '#7A4FD0', {
+      hero: '주사위 3개 · 슈퍼 배당 5x~888x · 1,000 ~ 1,000,000',
     }),
   ],
   'dragon-tiger': [
@@ -83,7 +83,7 @@ export const ROOM_CATEGORIES = [
   { key: 'blackjack', title: '블랙잭', icon: 'cards' },
   { key: 'slots', title: '슬롯', icon: 'spin' },
   { key: 'roulette', title: '룰렛', icon: 'spin' },
-  { key: 'sicbo', title: '식보', icon: 'dice' },
+  { key: 'sicbo', title: '슈퍼 식보', icon: 'dice' },
   { key: 'dragon-tiger', title: '드래곤 타이거', icon: 'sparkles' },
   { key: 'show', title: '게임쇼 · 아케이드', icon: 'trophy' },
 ];
