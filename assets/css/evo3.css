@@ -1130,6 +1130,42 @@
 }
 
 /* ============================================================
+   2-b. 🐉 일반 드래곤 타이거 (v20 · 영상 1:1 · 중국점 3종)
+   ============================================================ */
+.gdt .ldt__stage { height: clamp(214px, 28.5vh, 282px); }
+.gdt.is-deal .ldt__stage { height: clamp(228px, 31vh, 300px); }
+.gdt .ldt__arena { min-height: 156px; }
+.gdt .ldt__tie { width: 138px; height: 138px; }
+/* 결과 화면에서 무 표시(진한 빨강 점)는 무가 이겼을 때만 */
+.gdt .ldt__arena.is-result .ldt__tiedot { display: none; }
+.gdt .ldt__arena.is-result.is-tie .ldt__tiedot { display: block; }
+.gdt .ldtz--tie { padding: 6px 0 24px; }
+.gdt .ldtz--stie { padding: 24px 0 6px; }
+.gdt .ldt__timer { width: 46px; height: 46px; }
+/* ★ 딜링 줌인(마감) 중에도 그림장·중국점은 그대로 보인다 — frame_006 */
+.gdt.is-deal .ldt__road { display: flex; }
+.gdt__road { height: auto; min-height: 0; gap: 2px; }
+.gdt__road .ldt__grid { height: 66px; }
+.gdt__china { padding: 1px 2px 0; gap: 1px; }
+.gdt__china .row { align-items: center; gap: 5px; }
+.gdt__china .row > b { width: 18px; font-size: 7px; letter-spacing: .02em; color: #9aa0aa; }
+.gdt__china .lchina { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.gdt .lcgrid { grid-template-columns: repeat(var(--rcols), 7px); grid-auto-rows: 9px; }
+.gdt .lcc { width: 7px; height: 9px; }
+.gdt .lcc i { width: 4.8px; height: 4.8px; border: 0; border-radius: 50%; background: #3b82f6; opacity: 1; }
+.gdt .lcc.is-cr i { background: #e11d48; }
+.gdt .lcc.is-cb i { background: #3b82f6; }
+/* 아주 작은 화면에서는 중국점 높이를 줄여 도크가 잘리지 않게 한다 */
+@media (max-height: 740px) {
+  .gdt .ldt__stage { height: 196px; }
+  .gdt.is-deal .ldt__stage { height: 212px; }
+  .gdt .ldt__arena { min-height: 142px; }
+  .gdt .ldt__tie { width: 120px; height: 120px; }
+  .gdt .lcgrid { grid-auto-rows: 7px; }
+  .gdt .lcc { height: 7px; }
+}
+
+/* ============================================================
    3. 🏇 레이스 트랙
    ============================================================ */
 .rct { background: #3b2a1a; }

@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612297';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612302';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612297';
-import { gameArt, authArt } from './art.js?v=202612297';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612297';
+} from './ui.js?v=202612302';
+import { gameArt, authArt } from './art.js?v=202612302';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612302';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612297';
-import { sound } from './sound.js?v=202612297';
+} from './rooms.js?v=202612302';
+import { sound } from './sound.js?v=202612302';
 
 const app = document.getElementById('app');
 
@@ -370,7 +370,12 @@ function bindShell() {
     document.body.classList.toggle('is-locked', open);
   };
   if (menuBtn && drawer) {
-    menuBtn.addEventListener('click', () => setDrawer(drawer.hidden));
+    menuBtn.addEventListener('click', () => {
+      /* 게임 화면에서는 같은 ≡ 메뉴를 바텀 시트로 연다 (v20) */
+      const screen = document.querySelector('[data-game-host]')?.__evo;
+      if (screen?.openSheet) { screen.openSheet(); return; }
+      setDrawer(drawer.hidden);
+    });
     drawer.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => setDrawer(false)));
     drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
       setDrawer(false);
@@ -632,7 +637,9 @@ function renderRegister() {
 /* ---------------- 로비 (Evolution 모바일 스타일) ---------------- */
 const FAV_KEY = 'evo.casino.player.favs.v1';
 
-/* 카테고리 스트립 — 아이콘 위 · 이름 아래 1줄 가로 스크롤 */
+/* 카테고리 스트립 — 아이콘 위 · 이름 아래 1줄 가로 스크롤
+   v20: 일반방(스피드)과 배당방(라이트닝·XXXtreme)을 같은 카테고리에 모았다.
+         ⚡ 라이트닝 단독 카테고리는 없애고 바카라·드래곤 타이거·룰렛 안에 나란히 보인다. */
 const LOBBY_CATS = [
   { key: 'all', title: '전체', icon: 'grid' },
   { key: 'pick', title: '추천게임', icon: 'trophy' },
@@ -644,12 +651,16 @@ const LOBBY_CATS = [
   { key: 'slots', title: '슬롯', icon: 'reels' },
   { key: 'crazy-time', title: '크레이지 타임', icon: 'sparkles' },
   { key: 'coin-flip', title: '코인 플립', icon: 'chip' },
-  { key: 'lightning-baccarat', title: '⚡ 라이트닝 바카라', icon: 'bolt' },
-  { key: 'xxxtreme-baccarat', title: '⚡ XXXtreme', icon: 'bolt' },
-  { key: 'lightning-roulette', title: '⚡ 라이트닝 룰렛', icon: 'bolt' },
-  { key: 'lightning-dragon-tiger', title: '⚡ 라이트닝 드래곤', icon: 'bolt' },
   { key: 'race-track', title: '🏇 레이스 트랙', icon: 'trophy' },
 ];
+/* 카테고리 → 게임 slug (배당방 포함). 없는 키는 자기 자신 한 게임 */
+const CAT_GAMES = {
+  baccarat: ['baccarat', 'lightning-baccarat', 'xxxtreme-baccarat'],
+  roulette: ['roulette', 'lightning-roulette'],
+  'dragon-tiger': ['dragon-tiger', 'lightning-dragon-tiger'],
+};
+const catGames = (key) => (CAT_GAMES[key] || [key]).map((slug) => state.games.find((g) => g.slug === slug)).filter(Boolean);
+const catTitle = (key) => LOBBY_CATS.find((c) => c.key === key)?.title || key;
 const SECTION_TITLE = { slots: '슬롯머신 인기 게임', 'coin-flip': '코인 플립 인기 게임' };
 const GAME_EN = {
   baccarat: 'BACCARAT', roulette: 'ROULETTE', blackjack: 'BLACKJACK', sicbo: 'SIC BO',
@@ -873,6 +884,27 @@ function rowSection({ id, title, entries: list, more = null, badge = '', cardBad
   </section>`;
 }
 
+/* 카테고리 한 줄 — 배당방(라이트닝)과 일반방 카드가 같은 레일에 나란히 놓인다 (v20) */
+function categorySection(key) {
+  const games = catGames(key);
+  if (!games.length) return '';
+  const list = games.flatMap((g) => gameEntries(g));
+  if (!list.length) return '';
+  const first = games[0];
+  const live = LIVE_SLUGS.includes(first.slug);
+  const extras = live ? `${histCard(first)}${roundCard(first)}` : (list.length < 3 ? payoutCard(first) : '');
+  const title = games.length > 1
+    ? `${catTitle(key)} 인기 테이블`
+    : sectionTitle(first);
+  return `<section class="lgsec" data-gsec="${esc(key)}">
+    <header class="lrow__hd">
+      <h2>${esc(title)}${games.length > 1 ? `<span class="lrow__badge">${games.length}종</span>` : ''}</h2>
+      <a class="lrow__more" href="#/game/${esc(first.slug)}">입장${icons.arrowRight}</a>
+    </header>
+    <div class="lrail" data-rail>${list.map((e) => tcard(e)).join('')}${extras}</div>
+  </section>`;
+}
+
 function gameSection(g) {
   const list = gameEntries(g);
   const live = LIVE_SLUGS.includes(g.slug);
@@ -989,15 +1021,19 @@ function gridCard(e) {
   </article>`;
 }
 
-function catViewHTML(game) {
-  const chips = catChipsFor(game.slug);
-  const list = catEntries(game);
-  return `<section class="lcatv" data-catv="${esc(game.slug)}">
+/* 게임 상세 보기(그리드) — 배당방(라이트닝 계열)은 원작 카테고리 안에 함께 놓는다 (v20) */
+function catViewHTML(key) {
+  const games = catGames(key);
+  const single = games.length === 1 ? games[0] : null;
+  const chips = single ? catChipsFor(single.slug) : [];
+  const list = games.flatMap((g) => catEntries(g));
+  const title = single ? single.name : catTitle(key);
+  return `<section class="lcatv" data-catv="${esc(key)}">
     <header class="lcatv__hd">
-      <h1 class="lcatv__title">${esc(game.name)}</h1>
+      <h1 class="lcatv__title">${esc(title)}</h1>
       <span class="lcatv__cnt"><b class="num" data-cat-count>${list.length}</b> 테이블</span>
     </header>
-    ${chips.length > 1 ? `<div class="lchips" data-chips role="group" aria-label="${esc(game.name)} 필터">
+    ${chips.length > 1 ? `<div class="lchips" data-chips role="group" aria-label="${esc(title)} 필터">
       ${chips.map((c) => `<button type="button" class="lchip" data-chip="${esc(c.key)}" aria-pressed="${state.catChip === c.key}">${esc(c.label)}</button>`).join('')}
     </div>` : ''}
     <div class="lgrid" data-cat-grid>${list.length ? list.map(gridCard).join('') : catEmpty()}</div>
@@ -1008,9 +1044,8 @@ const catEmpty = () => `<div class="lgrid__empty">${emptyState({ title: '해당 
 
 function paintCatGrid() {
   const grid = app.querySelector('[data-cat-grid]');
-  const game = gameBySlug(state.filter);
-  if (!grid || !game) return;
-  const list = catEntries(game);
+  if (!grid) return;
+  const list = catGames(state.filter).flatMap((g) => catEntries(g));
   grid.innerHTML = list.length ? list.map(gridCard).join('') : catEmpty();
   app.querySelectorAll('[data-chip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.chip === state.catChip)));
   const cnt = app.querySelector('[data-cat-count]');
@@ -1022,23 +1057,35 @@ function paintCatGrid() {
 /* ---------------- 미니 빅로드 (실제 서버 기록) ---------------- */
 let roadCache = { at: 0, hist: [] };
 
-/* 표준 빅로드: 같은 결과는 한 열에 아래로, 다른 결과는 다음 열 첫 행으로. 타이는 직전 칸 오른쪽에 초록 점. */
+/* 표준 빅로드: 같은 결과는 한 열에 아래로, 바닥에서는 오른쪽으로 꺾이고,
+   다른 결과는 직전 장줄이 시작된 열의 바로 다음 빈 열 첫 행으로(빈칸 0). 타이는 직전 칩에 표시. */
 function bigRoadCells(winners, rows = 6) {
   const out = [];
+  const grid = [];
   let col = -1;
-  let row = 0;
+  let row = -1;
+  let startCol = -1;
   let last = '';
   let cur = null;
+  const occ = (c, r) => !!grid[c]?.[r];
   winners.forEach((w) => {
     const k = w === 'player' ? 'p' : w === 'banker' ? 'b' : w === 'tie' ? 't' : '';
     if (!k) return;
     if (k === 't') { if (cur) cur.ties += 1; return; }
     if (k === last && cur) {
-      if (row + 1 < rows) row += 1;
-      else { col += 1; row = 0; }
-    } else { col += 1; row = 0; }
+      if (row + 1 < rows && !occ(col, row + 1)) row += 1;
+      else { let c = col + 1; while (occ(c, rows - 1)) c += 1; col = c; row = rows - 1; }
+    } else {
+      let c = startCol + 1;
+      while (occ(c, 0)) c += 1;
+      col = c;
+      row = 0;
+      startCol = c;
+    }
     last = k;
     cur = { r: row, c: col, k, ties: 0 };
+    if (!grid[col]) grid[col] = [];
+    grid[col][row] = 1;
     out.push(cur);
   });
   return out;
@@ -1087,7 +1134,8 @@ function renderLobby() {
   const filter = state.filter;
   const isAll = filter === 'all';
   const isPick = filter === 'pick';
-  const focus = !isAll && !isPick ? gameBySlug(filter) : null;
+  const focus = !isAll && !isPick ? catGames(filter) : null;
+  const focusKey = focus ? filter : null;
   const recent = recentEntries().slice(0, 6);
   const favList = favEntries();
   const pickList = PICK_GAMES.map(mainEntry).filter(Boolean);
@@ -1099,7 +1147,8 @@ function renderLobby() {
     if (recent.length) sections.push(rowSection({ id: 'recent', title: '최근 게임', entries: recent, more: { href: '#/history', label: '기록 전체' } }));
     sections.push(rowSection({ id: 'popular', title: '인기 게임', entries: popList, badge: 'TOP 4', cardBadge: 'rank' }));
     sections.push(rowSection({ id: 'pick', title: '추천 게임', entries: pickList, cardBadge: '추천' }));
-    sections.push(...state.games.map(gameSection));
+    /* 카테고리 단위로 한 줄씩 — 바카라 줄에 스피드·라이트닝·XXXtreme 이 함께 */
+    sections.push(...LOBBY_CATS.filter((c) => c.key !== 'all' && c.key !== 'pick').map((c) => categorySection(c.key)));
   } else if (isPick) {
     sections.push(rowSection({ id: 'pick', title: '추천 게임', entries: pickList, cardBadge: '추천' }));
     sections.push(rowSection({ id: 'popular', title: '인기 게임', entries: popList, badge: 'TOP 4', cardBadge: 'rank' }));
@@ -1111,7 +1160,7 @@ function renderLobby() {
       ${cfg.notice_banner ? `<div class="banner">${icons.bell}<span class="grow"><b>NOTICE</b>${esc(cfg.notice_banner)}</span><a href="#/notices" class="badge badge--gold">공지 보기</a></div>` : ''}
       ${catStripHTML()}
       <div class="lobby" data-lobby-main>
-        ${focus ? catViewHTML(focus) : `${heroHTML()}${sections.join('')}`}
+        ${focus && focus.length ? catViewHTML(focusKey) : `${heroHTML()}${sections.join('')}`}
         ${focus ? '' : `<section class="lgsec lgsec--notice">
           <header class="lrow__hd"><h2>공지사항</h2><a class="lrow__more" href="#/notices">전체 보기${icons.arrowRight}</a></header>
           <div class="card card--pad"><div class="notice-list" data-notices>
@@ -1146,7 +1195,8 @@ function renderLobby() {
     state.query = '';
     state.filter = key;
     state.catChip = 'all';
-    state.heroIndex = (key === 'all' || key === 'pick') ? 0 : Math.max(0, state.games.findIndex((g) => g.slug === key));
+    const first = (CAT_GAMES[key] || [key])[0];
+    state.heroIndex = (key === 'all' || key === 'pick') ? 0 : Math.max(0, state.games.findIndex((g) => g.slug === first));
     renderLobby();
     const nextCat = app.querySelector('[data-lcat]');
     if (nextCat) nextCat.scrollLeft = sx;
@@ -1355,7 +1405,7 @@ function renderGamePage(slug, roomId = '') {
   rememberRecent(key);
 
   /* 바카라는 Evolution 실화면처럼 헤더·푸터 없이 화면 전체를 쓴다 */
-  document.body.classList.toggle('is-evo-table', ['baccarat', 'blackjack', 'lightning-baccarat', 'xxxtreme-baccarat', 'lightning-dragon-tiger', 'race-track'].includes(slug));
+  document.body.classList.toggle('is-evo-table', ['baccarat', 'blackjack', 'lightning-baccarat', 'xxxtreme-baccarat', 'dragon-tiger', 'lightning-dragon-tiger', 'race-track'].includes(slug));
   document.body.classList.add('is-game');
   app.innerHTML = shell(`#/game/${slug}${room ? `/${room.id}` : ''}`, '<div class="wrap" data-game-host></div>');
   bindShell();

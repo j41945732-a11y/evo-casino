@@ -7,16 +7,25 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612297';
+import { api } from './api.js?v=202612302';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612297';
+} from './ui.js?v=202612302';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612297';
-import { sound } from './sound.js?v=202612297';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612297';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612297';
+} from './art.js?v=202612302';
+import { sound } from './sound.js?v=202612302';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612302';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612302';
+
+/* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
+const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const SHEET_ICO = {
+  chat: sheetIco('<path d="M4.2 6.6A2.4 2.4 0 0 1 6.6 4.2h10.8a2.4 2.4 0 0 1 2.4 2.4v7.2a2.4 2.4 0 0 1-2.4 2.4H10l-4.4 3.2v-3.2H6.6a2.4 2.4 0 0 1-2.4-2.4Z"/><path d="M8.4 9.4h7.2M8.4 12.4h4.6"/>'),
+  support: sheetIco('<path d="M5 13.4V12a7 7 0 0 1 14 0v1.4"/><rect x="2.8" y="12.6" width="4" height="6.4" rx="2"/><rect x="17.2" y="12.6" width="4" height="6.4" rx="2"/><path d="M19.2 19c0 1.6-1.6 2.4-4 2.4"/>'),
+  help: sheetIco('<circle cx="12" cy="12" r="8.6"/><path d="M9.7 9.3a2.4 2.4 0 1 1 3.6 2.1c-.7.4-1.2.9-1.2 1.8v.4"/><circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none"/>'),
+  updown: sheetIco('<path d="M8.4 20V4.6M5.2 7.8 8.4 4.6l3.2 3.2"/><path d="M15.6 4v15.4M12.4 16.2l3.2 3.2 3.2-3.2"/>'),
+};
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -592,6 +601,139 @@ class TableBase {
     </div>`;
   }
 
+  /* ============================================================
+     ≡ 메뉴 바텀 시트 (v20 · 모든 게임 공용)
+       화면 아래에서 190ms 로 올라온다. 메뉴 6개 + 지급금 & 한도 + 사운드
+     ============================================================ */
+  openSheet() {
+    document.querySelectorAll('[data-tsheet]').forEach((n) => n.remove());
+    const el = document.createElement('div');
+    el.className = 'tsheet';
+    el.setAttribute('data-tsheet', '');
+    el.innerHTML = `
+      <button type="button" class="tsheet__scrim" data-tsheet-close aria-label="메뉴 닫기" tabindex="-1"></button>
+      <section class="tsheet__panel" role="dialog" aria-modal="true" aria-label="테이블 메뉴">
+        <span class="tsheet__grip" aria-hidden="true"></span>
+        <div class="tsheet__hd">
+          <b>메뉴</b>
+          <button type="button" class="tsheet__x" data-tsheet-close aria-label="메뉴 닫기">${icons.x}</button>
+        </div>
+        <div class="tsheet__grid">
+          <button type="button" class="tsheet__tile" data-sheet-act="lobby"><span class="tsheet__ico">${icons.home}</span><span>로비</span></button>
+          <button type="button" class="tsheet__tile" data-sheet-act="chat"><span class="tsheet__ico">${SHEET_ICO.chat}</span><span>채팅</span></button>
+          <button type="button" class="tsheet__tile" data-sheet-act="support"><span class="tsheet__ico">${SHEET_ICO.support}</span><span>실시간 지원</span></button>
+          <button type="button" class="tsheet__tile" data-sheet-act="history"><span class="tsheet__ico">${icons.history}</span><span>게임 기록</span></button>
+          <button type="button" class="tsheet__tile" data-sheet-act="settings"><span class="tsheet__ico">${icons.settings}</span><span>설정</span></button>
+          <button type="button" class="tsheet__tile" data-sheet-act="rules"><span class="tsheet__ico">${SHEET_ICO.help}</span><span>플레이 방법</span></button>
+        </div>
+        <div class="tsheet__ft">
+          <button type="button" class="tsheet__pays" data-sheet-act="pays"><span class="tsheet__updown">${SHEET_ICO.updown}</span>지급금 &amp; 한도</button>
+          <button type="button" class="tsheet__snd${sound.muted ? ' is-off' : ''}" data-sheet-snd aria-pressed="${!sound.muted}" aria-label="사운드 ${sound.muted ? '켜기' : '끄기'}">${sound.muted ? icons.soundOff : icons.soundOn}</button>
+        </div>
+      </section>`;
+    document.body.appendChild(el);
+    document.body.classList.add('is-locked');
+    const close = () => {
+      if (!el.isConnected) return;
+      el.classList.remove('is-open');
+      document.body.classList.remove('is-locked');
+      document.removeEventListener('keydown', onKey);
+      this.q('[data-menu]')?.setAttribute('aria-expanded', 'false');
+      setTimeout(() => el.remove(), 220);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    /* 다음 프레임에 is-open — translateY(100%) → 0 (190ms) */
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
+    el.querySelectorAll('[data-tsheet-close]').forEach((b) => b.addEventListener('click', close));
+    el.querySelector('[data-sheet-snd]')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const muted = sound.toggle();
+      if (!muted) sound.click();
+      btn.innerHTML = muted ? icons.soundOff : icons.soundOn;
+      btn.classList.toggle('is-off', muted);
+      btn.setAttribute('aria-pressed', String(!muted));
+      btn.setAttribute('aria-label', `사운드 ${muted ? '켜기' : '끄기'}`);
+      toast(muted ? '사운드를 껐습니다.' : '사운드를 켰습니다.', { type: 'info', timeout: 1300 });
+    });
+    el.querySelectorAll('[data-sheet-act]').forEach((b) => b.addEventListener('click', () => {
+      const act = b.dataset.sheetAct;
+      sound.click();
+      if (act === 'lobby') { close(); location.hash = '#/lobby'; return; }
+      close();
+      if (act === 'history') this.openHistorySheet();
+      else if (act === 'rules') this.openRulesSheet();
+      else if (act === 'pays') this.openPayLimitSheet();
+      else if (act === 'settings') this.openSheetSettings();
+      else if (act === 'support') this.openSupportSheet();
+      else if (act === 'chat') this.openChatSheet();
+    }));
+    return { close };
+  }
+
+  /* 지급금 & 한도 — 배당표 · 테이블 한도 */
+  openPayLimitSheet() {
+    const pays = (this.cfg.pays || []).map(([n, v]) => `<div><span>${esc(n)}</span><b>${esc(v)}</b></div>`).join('');
+    openModal({
+      title: '지급금 & 한도',
+      body: `
+        <div class="sheet-pay">
+          <span>테이블 한도</span>
+          <b class="num">₩${fmt(this.min)} – ₩${fmt(this.max)}</b>
+        </div>
+        ${pays ? `<div class="rules-hd">지급 배당 · PAYOUT</div><div class="lv__pays">${pays}</div>` : ''}
+        <p class="lv__tip">모든 지급은 서버가 계산하며, 화면 금액과 정산 금액은 동일합니다.</p>`,
+    });
+  }
+
+  /* 설정 — 닉네임 · 사운드 · 테이블 조작 */
+  openSheetSettings() {
+    const nick = this.ctx?.user?.()?.nickname || this.ctx?.user?.()?.username || '—';
+    const m = openModal({
+      title: '설정',
+      body: `
+        <div class="sheet-set">
+          <div class="sheet-set__row"><span>닉네임</span><b>${esc(nick)}</b></div>
+          <div class="sheet-set__row"><span>사운드</span>
+            <button type="button" class="btn btn--ghost btn--sm" data-set-snd aria-pressed="${!sound.muted}">${sound.muted ? '꺼짐' : '켜짐'}</button>
+          </div>
+          <div class="sheet-set__row"><span>테이블</span><b>${esc(this.room?.name || this.game?.name || '')} ${esc(this.room?.no || '01')}</b></div>
+        </div>
+        <div class="rules-hd">테이블 조작</div>
+        <div class="sheet-set__acts">
+          <button type="button" class="btn btn--ghost" data-set-rebet>${icons.refresh} 재베팅</button>
+          <button type="button" class="btn btn--ghost" data-set-clear>${icons.x} 베팅 초기화</button>
+        </div>`,
+    });
+    m.el.querySelector('[data-set-snd]')?.addEventListener('click', (e) => {
+      const muted = sound.toggle();
+      if (!muted) sound.click();
+      e.currentTarget.textContent = muted ? '꺼짐' : '켜짐';
+      e.currentTarget.setAttribute('aria-pressed', String(!muted));
+    });
+    m.el.querySelector('[data-set-rebet]')?.addEventListener('click', () => { m.close(); this.rebet?.(); });
+    m.el.querySelector('[data-set-clear]')?.addEventListener('click', () => { m.close(); this.clearBets?.(true); });
+  }
+
+  /* 플레이 방법 안내 */
+  openSupportSheet() {
+    openModal({
+      title: '실시간 지원',
+      body: `<p class="sheet-note">게임 진행·지급·잔고에 대해 궁금한 점은 아래 방법으로 확인할 수 있습니다.</p>
+        <ul class="rules-list">
+          <li>플레이 방법·배당은 이 메뉴의 <b>플레이 방법</b>에서 바로 확인할 수 있습니다.</li>
+          <li>지급·한도는 <b>지급금 &amp; 한도</b>에서 확인합니다.</li>
+          <li>정산된 금액이 화면과 다르면 새로고침 후 지갑의 변동 기록을 확인해 주세요.</li>
+        </ul>
+        <p class="lv__tip">모든 베팅은 게임 칩으로만 진행되며 실제 금액은 오가지 않습니다.</p>`,
+    });
+  }
+
+  /* 채팅 — 이 테이블은 아직 채팅을 제공하지 않는다 */
+  openChatSheet() {
+    toast('이 테이블의 채팅은 아직 제공되지 않습니다.', { type: 'info', title: '채팅', timeout: 2000 });
+  }
+
   bindControls() {
     const stack = this.q('[data-chipstack]');
     const menu = this.q('[data-chipmenu]');
@@ -613,11 +755,10 @@ class TableBase {
     this.$$('[data-chip]').forEach((b) => b.addEventListener('click', () => { closeChips(); this.paintChipFace(); sound.click(); }));
     this.q('[data-menu]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!tmenu) return;
-      const open = tmenu.hidden;
-      tmenu.hidden = !open;
-      e.currentTarget.setAttribute('aria-expanded', String(open));
+      e.preventDefault();
       closeChips();
+      closeMenu();
+      this.openSheet();
     });
     tmenu?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1460,6 +1601,12 @@ class TableBase {
     this.shownRound = this.roundNo;
     this.phase = 'playing';
     this.clearBets(false);
+    /* 다음 라운드가 끝나면 지난 판 당첨금 표시는 즉시 사라진다 (v20) */
+    if (this.settled) {
+      this.settled = null;
+      this._footKey = null;
+      this.paintFoot?.();
+    }
     this.setStatus('PLAYING', '결과를 공개합니다');
     const round = this.roundNo;
     await this.animateRound({ result: outcome, bet: 0, payout: 0, net: 0, balance: this.ctx.balance(), spectator: true });
@@ -1687,51 +1834,92 @@ const BCT_ROWS = 6;          // 빅로드 6행
 const BCT_MIN_COLS = 22;     // 그림장이 비어 보이지 않도록 채우는 최소 열(데스크톱 26px×22=572px)
 const SUIT_OF = ['s', 'h', 'd', 'c'];   // 서버 evo_suit(): 0♠ 1♥ 2♦ 3♣
 
-/** 서버 결과 → 빅로드 좌표(행·열). 타이는 직전 칸에 빗금으로 붙는다.
-    opts.tie = 'overlay' 이면 타이가 칸을 차지하지 않고 직전 원 위의 초록 빗금이 되며,
-    첫 라운드가 무여도 그 자리에 빗금만 남긴다(XXXtreme 전용). litOf 는 배당 적중(2배 이상) 표시용. */
-function bacRoadLayout(outcomes, rows = BCT_ROWS, opts = {}) {
-  const overlay = opts.tie === 'overlay';
-  const litOf = typeof opts.litOf === 'function' ? opts.litOf : null;
+/** 표준 에볼루션 빅로드 배치 코어 (v20)
+    - 같은 결과: 같은 열에서 아래로. 바닥(마지막 행)에 닿으면 오른쪽으로 꺾여(장줄 꼬리) 같은 행에 이어 붙인다.
+    - 다른 결과: **직전 장줄이 시작된 열의 바로 다음 빈 열** 맨 위에서 시작한다.
+      꼬리 끝 다음 열로 건너뛰면 위쪽에 빈칸이 생기므로(이전 버그), 시작 열 기준으로 채운다.
+    - 무(tie): 칸을 차지하지 않고 직전 원에 표시(연속 무는 숫자). 첫 수부터 무면 빗금만 있는 칸.
+    seq: [{ w, tie, lit, pp, bp }] */
+function bigRoadCore(seq, rows, { overlay = false } = {}) {
   const grid = Array.from({ length: rows }, () => []);
-  let last = null; let col = -1; let row = -1;
   const occ = (c, r) => !!(grid[r] && grid[r][c]);
-  for (const o of outcomes) {
-    const w = o?.winner === 'player' ? 'p' : o?.winner === 'banker' ? 'b' : o?.winner === 'tie' ? 't' : null;
-    if (!w) continue;
-    if (w === 't') {
+  let last = null;                 // 마지막 결과 문자
+  let col = -1;
+  let row = -1;                    // 마지막 칸
+  let startCol = -1;               // 지금 장줄이 시작된 열
+  for (const e of seq) {
+    if (!e) continue;
+    if (e.tie) {
       if (col >= 0 && row >= 0 && occ(col, row)) grid[row][col].ties += 1;
-      else if (overlay && col < 0) {
+      else if (col < 0) {
         /* 첫 라운드부터 무 — 빗금만 있는 칸. 다음 결과는 그 아래 칸에서 시작한다 */
         if (grid[0][0]) grid[0][0].ties += 1;
         else grid[0][0] = { w: 't', ties: 1, solo: true };
-      } else if (col < 0) { col = 0; row = 0; grid[0][0] = { w: 't', ties: 0 }; }
+      }
       continue;
     }
+    const w = e.w;
+    if (!w) continue;
     if (last !== null && w === last) {
-      if (row + 1 < rows && !occ(col, row + 1)) row += 1;      // 같은 승자 → 아래로
+      if (row + 1 < rows && !occ(col, row + 1)) row += 1;      // 같은 결과 → 아래로
       else { let c = col + 1; while (occ(c, rows - 1)) c += 1; col = c; row = rows - 1; } // 용꼬리
     } else if (last === null) {
       col = 0; row = 0;
       if (overlay && grid[0][0]?.solo) row = 1;                // 첫 무 빗금 아래부터
+      startCol = 0;
     } else {
-      let c = col + 1; while (occ(c, 0)) c += 1; col = c; row = 0;
+      /* 새 장줄 — 직전 장줄이 시작된 열의 바로 다음 빈 열 (빈칸 0) */
+      let c = startCol + 1;
+      while (occ(c, 0)) c += 1;
+      col = c; row = 0; startCol = c;
     }
-    grid[row][col] = {
-      w, ties: 0, pp: !!o.player_pair, bp: !!o.banker_pair,
-      lit: litOf ? (litOf(o) || 0) : 0,
-    };
+    grid[row][col] = { w, ties: 0, pp: !!e.pp, bp: !!e.bp, lit: e.lit || 0 };
     last = w;
   }
   let nCols = 0;
   for (let c = 0; c < 400; c += 1) {
     if (grid.some((r) => r[c])) nCols = c + 1; else break;
   }
-  // 열별 높이(중국점 계산용)
   const heights = [];
   for (let c = 0; c < nCols; c += 1) heights.push(grid.reduce((n, r) => n + (r[c] ? 1 : 0), 0));
-  /* 마지막 결과의 좌표 — 예측 칸(다음 칸)을 계산하는 데 쓴다 */
-  return { grid, nCols, heights, cols: grid, lastCol: col, lastRow: row, lastW: last };
+  return { grid, nCols, heights, cols: grid, lastCol: col, lastRow: row, lastW: last, lastStart: startCol };
+}
+
+/** 다음 칸 위치 — 그 결과(같은 색/다른 색)가 나왔을 때 놓일 자리 */
+function bigRoadNext(lay, pick, rows) {
+  const { grid, lastCol, lastRow, lastW, lastStart } = lay;
+  if (lastW === null || lastW === undefined) return { c: 0, r: grid[0]?.[0]?.solo ? 1 : 0 };
+  if (lastW === pick) {
+    if (lastRow + 1 < rows && !grid[lastRow + 1]?.[lastCol]) return { c: lastCol, r: lastRow + 1 };
+    let c = lastCol + 1;
+    while (grid[rows - 1]?.[c]) c += 1;
+    return { c, r: rows - 1 };
+  }
+  let c = (lastStart ?? lastCol) + 1;
+  while (grid[0]?.[c]) c += 1;
+  return { c, r: 0 };
+}
+
+/** 서버 결과 → 빅로드 좌표(행·열). 타이는 직전 칸에 빗금으로 붙는다.
+    opts.tie = 'overlay' 이면 타이가 칸을 차지하지 않고 직전 원 위의 초록 빗금이 되며,
+    첫 라운드가 무여도 그 자리에 빗금만 남긴다(XXXtreme 전용). litOf 는 배당 적중(2배 이상) 표시용. */
+function bacRoadLayout(outcomes, rows = BCT_ROWS, opts = {}) {
+  const overlay = opts.tie === 'overlay';
+  const litOf = typeof opts.litOf === 'function' ? opts.litOf : null;
+  const seq = [];
+  for (const o of outcomes) {
+    const win = o?.winner;
+    if (!win) continue;
+    const w = win === 'player' ? 'p' : win === 'banker' ? 'b' : null;
+    seq.push({
+      w: w || '',
+      tie: win === 'tie',
+      pp: !!o.player_pair,
+      bp: !!o.banker_pair,
+      lit: litOf ? (litOf(o) || 0) : 0,
+    });
+  }
+  return bigRoadCore(seq, rows, { overlay });
 }
 
 /** 금액 표기 — 만/억 단위 축약 (33.5만 · 70,000 · 189만) */
@@ -1813,17 +2001,7 @@ class BacRoads {
   /* 다음 판 예측 칸 — 누른 색(P/B)이면 그 결과가 놓일 자리를 계산한다 */
   nextCell() {
     if (!this.predict) return null;
-    const { grid, lastCol, lastRow, lastW } = this.layout();
-    if (lastW === null || lastW === undefined) return { c: 0, r: grid[0]?.[0]?.solo ? 1 : 0 };
-    if (lastW === this.predict) {
-      if (lastRow + 1 < BCT_ROWS && !grid[lastRow + 1]?.[lastCol]) return { c: lastCol, r: lastRow + 1 };
-      let c = lastCol + 1;
-      while (grid[BCT_ROWS - 1]?.[c]) c += 1;
-      return { c, r: BCT_ROWS - 1 };
-    }
-    let c = lastCol + 1;
-    while (grid[0]?.[c]) c += 1;
-    return { c, r: 0 };
+    return bigRoadNext(this.layout(), this.predict, BCT_ROWS);
   }
 
   /* 화면 폭을 가득 채우는 최소 열 수 — 그림장이 오른쪽에 비어 보이지 않게 */
@@ -2058,12 +2236,6 @@ class BaccaratTable extends TableBase {
                       <div class="cg cg--pig"><div class="cgscroll"><div class="cg__cells" data-china="pig"></div></div></div>
                     </div>
                   </div>
-                  <div class="bct__recentcol" data-recents></div>
-                </div>
-              </div>
-              <div class="bct__page bct__page--bead" data-page="1">
-                <div class="bct__roadcard bct__roadcard--bead">
-                  <div class="bct__beadscroll" data-beadscroll><div class="bd" data-bead></div></div>
                 </div>
               </div>
             </div>
@@ -2085,11 +2257,6 @@ class BaccaratTable extends TableBase {
             <button type="button" class="bst__fold" data-roadfold aria-expanded="true" aria-label="중국점 접기" title="중국점 접기/펼치기">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/><path d="M6 19l6-6 6 6"/></svg>
             </button>
-          </div>
-          <div class="bct__pager" role="tablist" aria-label="그림장 페이지">
-            <button type="button" class="bct__ptab is-on" data-goto="0" role="tab" aria-selected="true">빅로드 · 중국점</button>
-            <button type="button" class="bct__ptab" data-goto="1" role="tab" aria-selected="false">비드플레이트</button>
-            <span class="bct__pghint">옆으로 밀어 전환</span>
           </div>
         </section>
 
@@ -2209,23 +2376,6 @@ class BaccaratTable extends TableBase {
     this.setCommission(this.noCommission, { announce: false });
     this.renderDetail();
     this.paintFoot();
-    this.loadLastSettle();
-  }
-
-  /* 지난 게임 정산(순액) — 서버 기록에서 읽어 대기 화면에 보여 준다 */
-  async loadLastSettle() {
-    try {
-      const { history } = await api.history(6, 'baccarat');
-      const row = (history || []).find((h) => h && h.net_delta !== undefined && h.net_delta !== null);
-      if (!row) return;
-      this.lastSettle = {
-        net: Number(row.net_delta) || 0,
-        bet: Number(row.bet_amount) || 0,
-        payout: Number(row.payout_amount) || 0,
-        round_no: (row.result_summary || {}).round_no,
-      };
-      this.paintFoot();
-    } catch { /* 기록을 못 읽어도 베팅은 그대로 가능하다 */ }
   }
 
   /* ============================================================
@@ -2277,6 +2427,9 @@ class BaccaratTable extends TableBase {
     const host = this.q('[data-pages-host]');
     if (!wrap) return;
     this.page = 0;
+    /* v20: 비드플레이트 페이지를 없애 페이지는 1장(빅로드·중국점)뿐이다 */
+    const maxPage = Math.max(0, wrap.children.length - 1);
+    if (!maxPage) { host?.setAttribute('data-page-on', '0'); return; }
     const apply = (animate = true) => {
       if (!wrap.clientWidth) return;
       wrap.style.transition = animate ? 'transform .34s cubic-bezier(.2,.8,.2,1)' : 'none';
@@ -2289,7 +2442,7 @@ class BaccaratTable extends TableBase {
       host?.setAttribute('data-page-on', String(this.page));
     };
     this.applyPage = apply;
-    this.gotoPage = (i) => { this.page = Math.max(0, Math.min(1, i)); apply(); };
+    this.gotoPage = (i) => { this.page = Math.max(0, Math.min(maxPage, i)); apply(); };
     this.$$('[data-goto]').forEach((b) => b.addEventListener('click', (e) => {
       e.stopPropagation();
       sound.click();
@@ -2435,27 +2588,19 @@ class BaccaratTable extends TableBase {
   }
 
   /* ============================================================
-     하단 바 — 총 베팅금 ↔ 당첨금 ↔ 이전 게임 당첨금
-       대기(이번 라운드 베팅 없음) : 이전 게임 당첨금 (±순액)
-       베팅 중                     : 총 베팅금 (이번 라운드 합계)
-       결과 공개 뒤                 : 당첨금 (이번 라운드 순액)
+     하단 바 — 총 베팅금 ↔ 당첨금
+       베팅 중  : 총 베팅금 (이번 라운드 합계)
+       결과 공개 뒤: 당첨금 (이번 라운드 순액) — 다음 라운드가 끝나거나
+                    방을 다시 들어오면 즉시 초기화된다(v20)
      ============================================================ */
   footState() {
     const t = this.totalBet();
-    const prev = this.lastSettle;
+    /* v20: 지난 판 당첨금은 방을 다시 들어오거나 다음 라운드가 끝나면 즉시 지운다 */
     if (this.settled && (this.phase === 'result' || this.phase === 'settled'
         || Date.now() < (this.footHoldUntil || 0))) {
       return {
         key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
         sub: `지급 ₩${fmt(this.settled.payout)}`,
-      };
-    }
-    const idle = t === 0;   // 이번 라운드에 건 칩이 없으면(대기·관전·결과) 지난 게임 정산을 보여 준다
-    if (idle) {
-      return {
-        key: 'prev', label: '이전 게임 당첨금',
-        net: prev ? Number(prev.net) || 0 : null,
-        sub: prev ? `지난 판 ₩${fmt(prev.bet)}` : '기록 없음',
       };
     }
     return {
@@ -2589,14 +2734,7 @@ class BaccaratTable extends TableBase {
     };
     paint('[data-pred-p]', pred.p);
     paint('[data-pred-b]', pred.b);
-    /* 오른쪽 세로 최근 결과 — 최근 6수를 위에서부터 */
-    const list = this.q('[data-recents]');
-    if (list) {
-      list.innerHTML = rows.slice(-6).reverse().map((h) => {
-        const k = h.outcome?.winner === 'player' ? 'p' : h.outcome?.winner === 'banker' ? 'b' : 't';
-        return `<i class="bct__rc is-${k}">${k.toUpperCase()}</i>`;
-      }).join('') || '<i class="bct__rc is-e">·</i>';
-    }
+    /* 오른쪽 세로 최근 결과 열은 v20에서 없버렸다 — 빅로드만 깔끔하게 보이도록 */
     this.renderDetail();
     this.setBetLock();
     this.paintFoot();
@@ -4181,17 +4319,9 @@ class BlackjackTable extends TableBase {
       if (sub) sub.textContent = `지급 ₩${fmt(this.settledInfo.payout)} · 베팅 ₩${fmt(this.settledInfo.bet)}`;
     } else if (this.phase === 'bet') {
       const t = this.totalBet();
-      if (t === 0 && this.lastSettle) {
-        const n = Number(this.lastSettle.net) || 0;
-        label.textContent = '지난 당첨금';
-        val.textContent = `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(n))}`;
-        val.className = n > 0 ? 'is-win' : n < 0 ? 'is-lose' : 'is-push';
-        if (sub) sub.textContent = `지급 ₩${fmt(this.lastSettle.payout)} · 베팅 ₩${fmt(this.lastSettle.bet)}`;
-      } else {
-        label.textContent = '총 베팅금';
-        val.textContent = `₩${fmt(t)}`;
-        if (sub) sub.textContent = t > 0 ? `${this.betSeats().length}자리` : '';
-      }
+      label.textContent = '총 베팅금';
+      val.textContent = `₩${fmt(t)}`;
+      if (sub) sub.textContent = t > 0 ? `${this.betSeats().length}자리` : '';
     } else {
       label.textContent = '총 베팅금';
       val.textContent = `₩${fmt(Number(this.bj?.bet) || this.totalBet())}`;
@@ -5170,10 +5300,6 @@ function dockFootStateOf(inst) {
       || Date.now() < (inst.footHoldUntil || 0))) {
     return { key: 'won', label: '당첨금', net: Number(inst.settled.net) || 0, sub: `지급 ₩${fmt(inst.settled.payout)}` };
   }
-  if (t === 0) {
-    const p = inst.lastSettle;
-    return { key: 'prev', label: '이전 게임 당첨금', net: p ? Number(p.net) || 0 : null, sub: p ? `지난 판 ₩${fmt(p.bet)}` : '기록 없음' };
-  }
   return { key: 'bet', label: '총 베팅금', total: t, sub: inst.bets.size ? `${inst.bets.size}구역` : '' };
 }
 function paintDockFoot(inst) {
@@ -5214,7 +5340,7 @@ function shotDock(inst) {
   const name = room.name || inst.game.name;
   const no = room.no || '01';
   const xxx = inst.slug === 'xxxtreme-baccarat';
-  const v17 = xxx || inst.slug === 'lightning-baccarat' || inst.slug === 'lightning-dragon-tiger';
+  const v17 = xxx || inst.slug === 'lightning-baccarat' || inst.slug === 'lightning-dragon-tiger' || inst.slug === 'dragon-tiger';
   const chipwrapHTML = `
       <div class="xdk__chipwrap">
         <div class="xdk__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${inst.chipMenuHTML()}</div>
@@ -5495,7 +5621,6 @@ class XXBaccaratTable extends BaccaratTable {
     this.paintLightning(null);
     this.renderTotal();
     this.paintFoot();
-    this.loadLastSettle();
   }
 
   /* ---------------- 상태 초기화 ---------------- */
@@ -6014,73 +6139,36 @@ function ldtLitWin(o) {
   return suit === Number(o.lightning_suit) && mult > 1 ? mult : 0;
 }
 
-/** 드래곤타이거 빅로드(4행) — 무는 직전 원 위 초록 빗금, 첫 라운드 무는 빗금만 */
+/** 드래곤타이거 빅로드(4행) — 무는 직전 원 위 초록 빗금, 첫 라운드 무는 빗금만
+    v20: 장줄 꼬리 뒤 새 장줄은 시작 열 다음 빈 열에서 시작(빈칸 0) — bigRoadCore 공용 규칙 */
 function ldtRoadLayout(rows) {
-  const grid = Array.from({ length: LDT_ROWS }, () => []);
-  let last = null; let col = -1; let row = -1;
-  const occ = (c, r) => !!(grid[r] && grid[r][c]);
-  for (const o of rows) {
+  const list = rows || [];
+  const seq = [];
+  for (const o of list) {
     const win = o?.winner;
-    if (win === 'tie') {
-      if (col >= 0 && row >= 0 && occ(col, row)) grid[row][col].ties += 1;
-      else if (col < 0) {
-        if (grid[0][0]) grid[0][0].ties += 1;
-        else grid[0][0] = { w: 'e', ties: 1, solo: true };
-      }
-      continue;
-    }
-    const w = win === 'dragon' ? 'd' : win === 'tiger' ? 't' : null;
-    if (!w) continue;
-    if (last !== null && w === last) {
-      if (row + 1 < LDT_ROWS && !occ(col, row + 1)) row += 1;
-      else { let c = col + 1; while (occ(c, LDT_ROWS - 1)) c += 1; col = c; row = LDT_ROWS - 1; }
-    } else if (last === null) {
-      col = 0; row = grid[0][0]?.solo ? 1 : 0;
-    } else {
-      let c = col + 1; while (occ(c, 0)) c += 1; col = c; row = 0;
-    }
-    grid[row][col] = { w, ties: 0, lit: ldtLitWin(o) };
-    last = w;
+    if (!win) continue;
+    seq.push({
+      w: win === 'dragon' ? 'd' : win === 'tiger' ? 't' : '',
+      tie: win === 'tie',
+      lit: ldtLitWin(o),
+    });
   }
-  let nCols = 0;
-  for (let c = 0; c < 400; c += 1) { if (grid.some((r) => r[c])) nCols = c + 1; else break; }
-  const heights = [];
-  for (let c = 0; c < nCols; c += 1) heights.push(grid.reduce((n, r) => n + (r[c] ? 1 : 0), 0));
-  return { grid, nCols, heights, lastCol: col, lastRow: row, lastW: last };
+  const lay = bigRoadCore(seq, LDT_ROWS, { overlay: true });
+  /* 그림장 테두리용 lit 은 셀에 이미 담겨 있다 */
+  return lay;
 }
 
 /** 다음 칸 예측 — 누른 쪽(D/T)이 이기면 놓일 자리 */
 function ldtNextCell(lay, pick) {
-  const { grid, lastCol, lastRow, lastW } = lay;
-  if (lastW === null || lastW === undefined) return { c: 0, r: grid[0]?.[0]?.solo ? 1 : 0 };
-  if (lastW === pick) {
-    if (lastRow + 1 < LDT_ROWS && !grid[lastRow + 1]?.[lastCol]) return { c: lastCol, r: lastRow + 1 };
-    let c = lastCol + 1; while (grid[LDT_ROWS - 1]?.[c]) c += 1;
-    return { c, r: LDT_ROWS - 1 };
-  }
-  let c = lastCol + 1; while (grid[0]?.[c]) c += 1;
-  return { c, r: 0 };
+  return bigRoadNext(lay, pick, LDT_ROWS);
 }
 
-/** 중국점 한 줄기 → 6행 격자 (같은 색은 아래로, 다른 색은 새 열) */
+/** 중국점 한 줄기 → 4행 격자 (같은 색은 아래로, 다른 색은 새 열) */
 const LDT_CROWS = 4;
 function ldtChinaLayout(marks) {
-  const rows = LDT_CROWS;
-  const grid = Array.from({ length: rows }, () => []);
-  let last = null; let col = -1; let row = -1;
-  for (const m of marks || []) {
-    const c = m.red ? 'r' : 'b';
-    if (last !== null && c === last) {
-      if (row + 1 < rows && !grid[row + 1][col]) row += 1;
-      else { let cc = col + 1; while (grid[rows - 1][cc]) cc += 1; col = cc; row = rows - 1; }
-    } else if (last === null) { col = 0; row = 0; }
-    else { let cc = col + 1; while (grid[0][cc]) cc += 1; col = cc; row = 0; }
-    grid[row][col] = c;
-    last = c;
-  }
-  let nCols = 0;
-  for (let c = 0; c < 300; c += 1) { if (grid.some((r) => r[c])) nCols = c + 1; else break; }
-  return { grid, nCols, lastCol: col };
+  const seq = (marks || []).map((m) => ({ w: m.red ? 'r' : 'b' }));
+  const lay = bigRoadCore(seq, LDT_CROWS, {});
+  return { grid: lay.grid, nCols: lay.nCols, lastCol: lay.lastCol };
 }
 
 class LightningDragonTigerTable extends DragonTigerTable {
@@ -6215,6 +6303,8 @@ class LightningDragonTigerTable extends DragonTigerTable {
     this.renderTotal();
     this.paintFoot();
     this.startLive();
+    /* 레이아웃이 잡힌 뒤 한 번 더 — 중국점이 그림장 폭을 끝까지 채우도록 */
+    requestAnimationFrame(() => { if (!this.destroyed) this.renderRoad(); });
   }
 
   bindPredict() {
@@ -6232,22 +6322,6 @@ class LightningDragonTigerTable extends DragonTigerTable {
   initBoard() {
     this.renderTotal();
     this.paintFoot();
-    this.loadLastSettle();
-  }
-
-  async loadLastSettle() {
-    try {
-      const { history } = await api.history(6, this.slug);
-      const row = (history || []).find((h) => h && h.net_delta !== undefined && h.net_delta !== null);
-      if (!row) return;
-      this.lastSettle = {
-        net: Number(row.net_delta) || 0,
-        bet: Number(row.bet_amount) || 0,
-        payout: Number(row.payout_amount) || 0,
-        round_no: (row.result_summary || {}).round_no,
-      };
-      this.paintFoot();
-    } catch { /* 기록을 못 읽어도 베팅은 가능 */ }
   }
 
   /* ---------------- 카드 ---------------- */
@@ -6270,7 +6344,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
     const wb = this.q('[data-winbar]');
     if (wb) { wb.hidden = true; wb.textContent = ''; wb.className = 'ldt__winbar'; }
     const arena = this.q('[data-arena]');
-    arena?.classList.remove('is-result');
+    arena?.classList.remove('is-result', 'is-tie');
     this.q('[data-tie]')?.classList.remove('is-result');
     this.$$('[data-cards]').forEach((el) => { el.innerHTML = ''; });
     ['dragon', 'tiger'].forEach((k) => {
@@ -6322,7 +6396,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
           } else html += '<span class="lrd"></span>';
           continue;
         }
-        const cls = cell.w === 'd' ? 'is-d' : cell.w === 't' ? 'is-t' : 'is-e';
+        const cls = cell.solo ? 'is-e' : cell.w === 'd' ? 'is-d' : cell.w === 't' ? 'is-t' : 'is-e';
         const lit = cell.lit ? (Number(cell.lit) >= 8 ? ' is-lit is-lit-red' : ' is-lit') : '';
         const solo = cell.solo ? ' is-solo' : '';
         const circle = cell.solo ? '' : '<i></i>';
@@ -6629,6 +6703,482 @@ class LightningDragonTigerTable extends DragonTigerTable {
 }
 
 /* ============================================================
+   🐉 일반 드래곤 타이거 (v20 · 플레이 영상 1:1)
+     스튜디오(용·호 · 실사 카드 · 우상단 카운트다운) →
+     용 1:1 / 호 1:1 · 가운데 원형 무 11:1 · 적절한 무 50:1 (수수료 없음) →
+     빅로드 4행(무 초록 빗금 · 장줄 빈칸 0) + 중국점 3종(BEB·SM·CB) + D?/T? 예측
+     딜링 줌인 중에도 그림장·중국점이 그대로 보인다(frame_006) · 새 도크 xdk--v17
+   ============================================================ */
+const GDT_CROWS = 4;
+
+class VideoDragonTigerTable extends TableBase {
+  constructor(ctx, game) {
+    super(ctx, game, {
+      live: true,
+      road: false,
+      pays: [
+        ['용', '1:1 · 2.00×'], ['호', '1:1 · 2.00×'],
+        ['무', '11:1 · 12.00×'], ['적절한 무', '50:1 · 51.00×'],
+      ],
+      rules: [
+        '용과 호에 카드 한 장씩 놓고 높은 쪽이 이깁니다. A가 가장 낮고 K가 가장 높습니다.',
+        '같은 값이면 무 — 무 베팅은 11:1로 지급되고, 용·호 베팅은 절반이 반환됩니다.',
+        '무늬까지 같으면 적절한 무 — 적절한 무 베팅은 50:1로 지급됩니다. 무에서도 용·호 베팅의 절반은 반환됩니다.',
+        '그림장의 무는 직전 원 위 초록 빗금(/)으로 표시하고, 연속 무는 숫자로 셉니다.',
+        '중국점 BEB·SM·CB는 앞 열과의 높이를 비교한 참고 지표입니다(빨강 = 같음 · 파랑 = 다름).',
+      ],
+      tip: '무에서 용·호 베팅은 절반만 반환됩니다. 카드·지급·잔액은 모두 서버가 계산합니다.',
+      resultText: (res) => {
+        const r = res.result || {};
+        const w = { dragon: '용', tiger: '호', tie: '무' }[r.winner] || '—';
+        return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${w}${r.suited_tie ? ' (적절한 무)' : ''}`;
+      },
+    });
+    this.predict = null;
+    this.shownAt = 0;
+    this._fullTimer = null;
+  }
+
+  root() { return this.q('.gdt'); }
+
+  labelFor(type) {
+    return {
+      dragon: '용', tiger: '호', tie: '무', suited_tie: '적절한 무',
+    }[type] || super.labelFor(type);
+  }
+
+  /* ---------------- 마크업 ---------------- */
+  shellHTML() {
+    const zoneCard = (side) => `<span class="ldtz__card" data-cards="${side}"></span>`;
+    return `
+    <div class="ldt gdt" data-gdt>
+      <section class="ldt__stage" data-stage aria-label="드래곤 타이거 무대">
+        <div class="ldt__betview" data-betview>
+          <div class="ldt__studio" aria-hidden="true">
+            <div class="ldt__wall"></div>
+            <div class="ldt__arch"></div>
+            <div class="ldt__pillars"><i></i><i></i><i></i><i></i></div>
+            <div class="ldt__panel d"><b>🐉</b></div>
+            <div class="ldt__panel t"><b>🐯</b></div>
+            <div class="ldt__dealer">${dealerPortrait()}</div>
+            <div class="ldt__rim"><span class="d">DRAGON</span><span class="t">TIGER</span></div>
+          </div>
+          <a class="ldt__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
+          <div class="ldt__timer" data-timer aria-label="다음 라운드까지 남은 시간"><b data-timernum>—</b></div>
+        </div>
+
+        <div class="ldt__zoom" data-zoomview hidden aria-hidden="true">
+          <div class="ldt__sleeves"><i></i><i></i></div>
+          <div class="ldt__felt">
+            <div class="ldt__fcol" data-fcol="dragon">
+              <b class="nm">DRAGON</b>
+              <span class="fm" data-fm="dragon"></span>
+              <div class="fc" data-fcard="dragon"></div>
+            </div>
+            <div class="ldt__fcol" data-fcol="tiger">
+              <b class="nm">TIGER</b>
+              <span class="fm" data-fm="tiger"></span>
+              <div class="fc" data-fcard="tiger"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ldt__winbar" data-winbar hidden aria-live="polite"></div>
+      </section>
+
+      <section class="ldt__arena" data-arena aria-label="베팅 구역">
+        <button type="button" class="ldtz ldtz--d" data-bet-type="dragon" data-bet-label="용" aria-label="용 1:1 베팅">
+          <span class="ldtz__pct" data-pct-d style="--v:0"><b>0%</b></span>
+          ${zoneCard('dragon')}
+          <span class="ldtz__side"><span class="ldtz__odds">1:1</span><span class="ldtz__name">용</span></span>
+          <span class="ldtz__mine" data-mine-d></span>
+          <span class="betspot" data-betspot></span>
+        </button>
+        <button type="button" class="ldtz ldtz--t" data-bet-type="tiger" data-bet-label="호" aria-label="호 1:1 베팅">
+          <span class="ldtz__pct" data-pct-t style="--v:0"><b>0%</b></span>
+          ${zoneCard('tiger')}
+          <span class="ldtz__side"><span class="ldtz__odds">1:1</span><span class="ldtz__name">호</span></span>
+          <span class="ldtz__mine" data-mine-t></span>
+          <span class="betspot" data-betspot></span>
+        </button>
+        <div class="ldt__tie" data-tie>
+          <button type="button" class="ldtz--tie" data-bet-type="tie" data-bet-label="무" aria-label="무 11:1 베팅">
+            <b data-tie-odds>11:1</b><span>무</span><span class="betspot" data-betspot></span>
+          </button>
+          <span class="ldt__tiepct" data-pct-tie style="--v:0"><b>0%</b></span>
+          <span class="ldt__tiedot" aria-hidden="true"></span>
+          <button type="button" class="ldtz--stie" data-bet-type="suited_tie" data-bet-label="적절한 무" aria-label="적절한 무 50:1 베팅">
+            <span>적절한 무</span><b data-stie-odds>50:1</b><span class="betspot" data-betspot></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="ldt__road gdt__road" aria-label="그림장">
+        <div class="ldt__stats">
+          <b class="h" data-hands>#—</b>
+          <span class="d">D <b data-cnt-d>0</b></span>
+          <span class="t">T <b data-cnt-t>0</b></span>
+          <span class="e">T <b data-cnt-e>0</b></span>
+          <span class="ldt__rooms">
+            <button type="button" class="ldt__pill d" data-pred-d aria-pressed="false" aria-label="다음 칸 용 예측"><b>D?</b><i></i><i></i><i></i><s>/</s></button>
+            <button type="button" class="ldt__pill t" data-pred-t aria-pressed="false" aria-label="다음 칸 호 예측"><b>T?</b><i></i><i></i><i></i><s>/</s></button>
+          </span>
+        </div>
+        <div class="ldt__grid" data-gdt-road></div>
+        <div class="ldt__china gdt__china" aria-label="중국점">
+          <div class="row"><b>BEB</b><span class="lchina" data-china="beb"></span></div>
+          <div class="row"><b>SM</b><span class="lchina" data-china="sm"></span></div>
+          <div class="row"><b>CB</b><span class="lchina" data-china="cb"></span></div>
+        </div>
+      </section>
+
+      ${shotDock(this)}
+    </div>`;
+  }
+
+  mount(host) {
+    this.host = host;
+    host.innerHTML = this.shellHTML();
+    this.bindShell();
+    this.bindZones();
+    this.bindPredict();
+    this.initBoard();
+    this.renderTotal();
+    this.paintFoot();
+    this.startLive();
+    /* 레이아웃이 잡힌 뒤 한 번 더 — 중국점이 그림장 폭을 끝까지 채우도록 */
+    requestAnimationFrame(() => { if (!this.destroyed) this.renderRoad(); });
+  }
+
+  bindPredict() {
+    const pick = (key) => {
+      this.predict = this.predict === key ? null : key;
+      this.q('[data-pred-d]')?.setAttribute('aria-pressed', String(this.predict === 'd'));
+      this.q('[data-pred-t]')?.setAttribute('aria-pressed', String(this.predict === 't'));
+      sound.click();
+      this.renderRoad();
+    };
+    this.q('[data-pred-d]')?.addEventListener('click', () => pick('d'));
+    this.q('[data-pred-t]')?.addEventListener('click', () => pick('t'));
+  }
+
+  initBoard() {
+    this.renderTotal();
+    this.paintFoot();
+  }
+
+  /* ---------------- 카드 ---------------- */
+  placeCard(side, card, suitIndex) {
+    const suit = SUIT_OF[Number(suitIndex)] ?? this.suitFor(side, 0, card);
+    const felt = this.q(`[data-fcard="${side}"]`);
+    if (felt) felt.innerHTML = realCard(card, suit, { cw: 58 });
+    const zone = this.q(`[data-cards="${side}"]`);
+    if (zone) zone.innerHTML = realCard(card, suit, { cw: 54 });
+  }
+
+  /* ---------------- 상태 초기화 ---------------- */
+  clearStage() {
+    const root = this.root();
+    root?.classList.remove('is-result');
+    this.q('[data-stage]')?.classList.remove('is-result');
+    this.q('[data-betview]')?.removeAttribute('hidden');
+    const zoom = this.q('[data-zoomview]');
+    if (zoom) zoom.setAttribute('hidden', '');
+    const wb = this.q('[data-winbar]');
+    if (wb) { wb.hidden = true; wb.textContent = ''; wb.className = 'ldt__winbar'; }
+    const arena = this.q('[data-arena]');
+    arena?.classList.remove('is-result', 'is-tie');
+    this.q('[data-tie]')?.classList.remove('is-result');
+    this.$$('[data-cards]').forEach((el) => { el.innerHTML = ''; });
+    ['dragon', 'tiger'].forEach((k) => {
+      const f = this.q(`[data-fcard="${k}"]`);
+      if (f) f.innerHTML = '';
+      const m = this.q(`[data-fm="${k}"]`);
+      if (m) { m.textContent = ''; m.classList.remove('is-high'); }
+      this.q(`[data-fcol="${k}"]`)?.classList.remove('is-win');
+    });
+    const to = this.q('[data-tie-odds]');
+    if (to) to.textContent = '11:1';
+    const so = this.q('[data-stie-odds]');
+    if (so) so.textContent = '50:1';
+    this.$$('.ldtz, .ldtz--tie, .ldtz--stie').forEach((z) => z.classList.remove('is-win', 'is-lose'));
+    this.$$('.ldt__fcol .nm').forEach((el) => el.classList.remove('is-lit'));
+    this.setDealLabel('');
+    this.paintPct();
+  }
+
+  /* ---------------- 그림장 ---------------- */
+  renderRoad() {
+    const host = this.q('[data-gdt-road]');
+    if (!host) return;
+    const upTo = this.roadUpTo;
+    const rows = (this.shared || []).filter((h) => upTo === null || upTo === undefined || h.no <= upTo);
+    const outs = rows.map((h) => h.outcome).filter((o) => o && o.winner);
+    const lay = ldtRoadLayout(outs);
+    const pred = this.predict ? ldtNextCell(lay, this.predict) : null;
+    const minCols = 26;
+    const cols = Math.max(lay.nCols + 1, minCols, pred ? pred.c + 1 : 0);
+    let html = '';
+    for (let r = 0; r < LDT_ROWS; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const cell = lay.grid[r]?.[c];
+        if (!cell) {
+          if (pred && pred.c === c && pred.r === r) {
+            html += `<span class="lrd is-pred is-pred-${this.predict}" data-predcell><i></i></span>`;
+          } else html += '<span class="lrd"></span>';
+          continue;
+        }
+        const cls = cell.solo ? 'is-e' : cell.w === 'd' ? 'is-d' : cell.w === 't' ? 'is-t' : 'is-e';
+        const solo = cell.solo ? ' is-solo' : '';
+        const circle = cell.solo ? '' : '<i></i>';
+        html += `<span class="lrd ${cls}${solo}${cell.ties ? ' has-tie' : ''}">${circle}<s class="lrd__tie"></s>${cell.ties >= 2 ? `<u>${cell.ties}</u>` : ''}</span>`;
+      }
+    }
+    host.innerHTML = `<div class="rdx" style="--rcols:${cols}">${html}</div>`;
+    host.scrollLeft = Math.max(0, host.scrollWidth - host.clientWidth);
+
+    /* 통계 — # 은 실제 진행된 게임 수(D+T+T) */
+    const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
+    set('[data-hands]', `#${outs.length}`);
+    const hands = this.q('[data-hands]');
+    if (hands) hands.title = '이번 세션에서 끝난 게임 수 (D+T+T)';
+    set('[data-cnt-d]', outs.filter((o) => o.winner === 'dragon').length);
+    set('[data-cnt-t]', outs.filter((o) => o.winner === 'tiger').length);
+    set('[data-cnt-e]', outs.filter((o) => o.winner === 'tie').length);
+
+    /* 중국점 3종 — 완성된 열의 높이를 2·3·4열 전과 비교 */
+    this.renderChina(lay);
+
+    /* 최근 3수 흐름 — D? / T? 알약 점 */
+    const last = outs.slice(-3);
+    const paint = (sel, key) => {
+      const pill = this.q(sel);
+      if (!pill) return;
+      pill.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('is-on', last[i]?.winner === key));
+    };
+    paint('[data-pred-d]', 'dragon');
+    paint('[data-pred-t]', 'tiger');
+  }
+
+  renderChina(lay) {
+    const marks = bacChinaMarks(lay.heights);
+    const put = (sel, list) => {
+      const host = this.q(sel);
+      if (!host) return;
+      const grid = ldtChinaLayout(list);
+      const avail = host.clientWidth || 0;
+      const fill = Math.max(24, Math.ceil((avail + 2) / 7));
+      const cols = Math.max(grid.nCols + 1, fill);
+      let html = '';
+      for (let r = 0; r < GDT_CROWS; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const cell = grid.grid[r]?.[c];
+          const red = cell?.w === 'r';
+          html += cell
+            ? `<span class="lcc ${red ? 'is-cr' : 'is-cb'}"><i></i></span>`
+            : '<span class="lcc"></span>';
+        }
+      }
+      host.innerHTML = `<div class="lcgrid" style="--rcols:${cols}">${html}</div>`;
+      /* 최신 열이 오른쪽 끝에 보이게 */
+      const inner = host.firstElementChild;
+      const over = inner ? inner.getBoundingClientRect().width - host.clientWidth : 0;
+      if (inner && over > 0) inner.style.marginLeft = `-${Math.ceil(over)}px`;
+    };
+    put('[data-china="beb"]', marks.beb);
+    put('[data-china="sm"]', marks.sm);
+    put('[data-china="cb"]', marks.pig);
+  }
+
+  /* ---------------- 비율 · 내 베팅 ---------------- */
+  paintPct() {
+    const d = this.bets.get('dragon|')?.amount || 0;
+    const t = this.bets.get('tiger|')?.amount || 0;
+    const tie = this.bets.get('tie|')?.amount || 0;
+    const st = this.bets.get('suited_tie|')?.amount || 0;
+    const total = d + t + tie + st;
+    const ratio = (v) => (total ? v / total : 0);
+    const set = (sel, v) => {
+      const el = this.q(sel);
+      if (!el) return;
+      el.style.setProperty('--v', String(Math.max(0, Math.min(1, v))));
+      const b = el.querySelector('b');
+      if (b) b.textContent = `${Math.round(v * 100)}%`;
+    };
+    set('[data-pct-d]', ratio(d));
+    set('[data-pct-t]', ratio(t));
+    set('[data-pct-tie]', ratio(tie + st));
+    const mine = (sel, v) => {
+      const el = this.q(sel);
+      if (!el) return;
+      el.textContent = v > 0 ? `내 베팅 ₩${fmt(v)}` : '';
+      el.classList.toggle('is-on', v > 0);
+    };
+    mine('[data-mine-d]', d);
+    mine('[data-mine-t]', t);
+  }
+
+  renderTotal() {
+    super.renderTotal();
+    this.paintPct();
+    this.paintFoot();
+  }
+
+  paintFoot() { paintDockFoot(this); this.paintRoundNo(); }
+
+  /* 하단 금액 줄 — 베팅 중 '총 베팅금'(수수료 없음) ↔ 정산 뒤 '당첨금' */
+  footState() {
+    if (this.settled && (this.phase === 'result' || this.phase === 'settled'
+        || Date.now() < (this.footHoldUntil || 0))) {
+      return {
+        key: 'won', label: '당첨금', net: Number(this.settled.net) || 0,
+        sub: `지급 ₩${fmt(this.settled.payout)}`,
+      };
+    }
+    const t = this.totalBet();
+    return { key: 'bet', label: '총 베팅금', total: t, sub: t ? `${this.bets.size}구역` : '' };
+  }
+
+  /* ---------------- 타이머 · 도크 ---------------- */
+  tickLive() {
+    super.tickLive();
+    const el = this.q('[data-timer]');
+    if (!el) return;
+    if (this.phase !== 'betting' || !this.deadline) { el.classList.add('is-off'); return; }
+    el.classList.remove('is-off');
+    const left = Math.max(0, (this.deadline - this.serverNow()) / 1000);
+    const num = el.querySelector('[data-timernum]');
+    if (num) num.textContent = String(Math.ceil(left));
+    const span = Math.max(1, ((this.deadline || 0) - (this.roundStarted || 0)) / 1000);
+    el.style.setProperty('--p', String(Math.max(0, Math.min(1, left / span))));
+    el.classList.toggle('is-closing', left <= 5);
+    this.paintRoundNo();
+  }
+
+  paintRoundNo() {
+    const foot = this.q('[data-roundno]');
+    if (!foot) return;
+    const t = new Date(this.serverNow());
+    const p = (n) => String(n).padStart(2, '0');
+    foot.textContent = `# ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
+  }
+
+  paintChipFace() {
+    const face = this.q('[data-stackface]');
+    if (!face) return;
+    const list = this.chips;
+    const idx = Math.max(0, list.indexOf(this.chip));
+    const left = list[idx - 1] ?? list[idx + 1] ?? this.chip;
+    const right = list[idx + 1] ?? list[idx - 1] ?? this.chip;
+    face.innerHTML = `${this.chipEl(left, 'cchip--sh1')}${this.chipEl(right, 'cchip--sh2')}${this.chipEl(this.chip)}`;
+  }
+
+  setDealLabel(text) {
+    const el = this.q('[data-deallabel]');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+
+  /* ---------------- 결과 연출 ---------------- */
+  async animateRound(res) {
+    const r = res.result || {};
+    const root = this.root();
+    this.clearStage();
+    root?.classList.add('is-deal');
+    this.setDealLabel('베팅 마감 · 카드 오픈 중');
+    sound.lock();
+    await this.wait(300);
+    if (this.destroyed) return;
+
+    /* 1) 딜러 손 · 펠트 줌인 — 그림장은 계속 보인다 */
+    root?.classList.add('is-zoom');
+    this.q('[data-zoomview]')?.removeAttribute('hidden');
+    this.setDealLabel('카드 오픈');
+    await this.wait(340);
+    if (this.destroyed) return;
+
+    /* 2) 용 → 호 카드 플립 */
+    this.placeCard('dragon', r.dragon_card, r.dragon_suit);
+    sound.card();
+    await this.wait(560);
+    if (this.destroyed) return;
+    this.placeCard('tiger', r.tiger_card, r.tiger_suit);
+    sound.card();
+    await this.wait(480);
+    if (this.destroyed) return;
+
+    /* 3) 결과 배너 · 적중 강조 */
+    const w = r.winner;
+    this.q('[data-betview]')?.setAttribute('hidden', '');
+    this.q('[data-stage]')?.classList.add('is-result');
+    root?.classList.add('is-result');
+    const wb = this.q('[data-winbar]');
+    if (wb) {
+      wb.hidden = false;
+      wb.textContent = w === 'tie' ? (r.suited_tie ? '적절한 무' : '무') : w === 'dragon' ? '용' : '호';
+      wb.classList.add(w === 'tiger' ? 'is-tiger' : w === 'tie' ? 'is-tie' : 'is-dragon');
+    }
+    this.q('[data-arena]')?.classList.add('is-result');
+    this.q('[data-arena]')?.classList.toggle('is-tie', w === 'tie');
+    this.q('[data-tie]')?.classList.add('is-result');
+    this.q('[data-fcol="dragon"]')?.classList.toggle('is-win', w === 'dragon');
+    this.q('[data-fcol="tiger"]')?.classList.toggle('is-win', w === 'tiger');
+
+    /* 구역 승·패 */
+    const bets = r.bets || [];
+    this.$$('[data-bet-type]').forEach((el) => {
+      const type = el.dataset.betType;
+      const z = bets.find((b) => b.bet_type === type);
+      const win = (type === 'dragon' && w === 'dragon') || (type === 'tiger' && w === 'tiger')
+        || (type === 'tie' && w === 'tie') || (type === 'suited_tie' && r.suited_tie);
+      el.classList.toggle('is-win', !!win);
+      el.classList.toggle('is-lose', !win && !!z);
+    });
+    this.setDealLabel(w === 'tie' ? '무 · 다음 라운드 준비' : `${w === 'dragon' ? '용' : '호'} 승 · 다음 라운드 준비`);
+    if (w === 'tie' || r.suited_tie) sound.win();
+    else sound.card();
+
+    /* 결과는 최소 2.5초 보여 준 뒤 풀샷으로 복귀 */
+    this.shownAt = Date.now();
+    clearTimeout(this._fullTimer);
+    this._fullTimer = setTimeout(() => this.returnToFullShot(), 2900);
+  }
+
+  returnToFullShot() {
+    if (this.destroyed) return;
+    const root = this.root();
+    if (!root) return;
+    root.classList.remove('is-deal', 'is-zoom', 'is-lit');
+    this.clearStage();
+    this.renderRoad();
+    if (this.deferred) {
+      const d = this.deferred;
+      this.deferred = null;
+      this.applyLive(d, false);
+    }
+  }
+
+  applyLive(st, initial) {
+    if (!initial && this.shownAt && this.phase === 'result'
+        && Date.now() - this.shownAt < 2500) {
+      this.deferred = st;
+      return;
+    }
+    super.applyLive(st, initial);
+  }
+
+  showResult() { /* 결과는 무대·아레나·도크에 직접 표시한다 */ }
+  showSpectatorResult() {}
+  clearResult() {}
+
+  destroy() {
+    clearTimeout(this._fullTimer);
+    super.destroy();
+  }
+}
+
+/* ============================================================
    🏇 레이스 트랙
    ============================================================ */
 /* ============================================================
@@ -6909,7 +7459,7 @@ const CLASSES = {
   'lightning-roulette': LightningRouletteTable,
   'lightning-dragon-tiger': LightningDragonTigerTable,
   'race-track': RaceTrackTable,
-  'dragon-tiger': DragonTigerTable,
+  'dragon-tiger': VideoDragonTigerTable,
   roulette: RouletteTable,
   sicbo: SicboTable,
   'crazy-time': CrazyTimeTable,
@@ -6926,6 +7476,8 @@ export function mountGame(host, ctx) {
   }
   const screen = new Klass(ctx, ctx.game);
   screen.mount(host);
+  /* 화면이 살아 있는 동안 헤더의 ≡ 도 같은 메뉴 시트를 열 수 있게 인스턴스를 붙여 둔다 */
+  try { host.__evo = screen; } catch { /* noop */ }
   return screen;
 }
 

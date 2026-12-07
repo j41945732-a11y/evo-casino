@@ -266,7 +266,65 @@ table.tbl{width:100%; border-collapse:separate; border-spacing:0; font-size:13.5
 @keyframes toastIn{from{opacity:0; transform:translateY(10px) scale(.97)}to{opacity:1; transform:none}}
 @keyframes toastOut{to{opacity:0; transform:translateY(6px) scale(.98)}}
 
-/* ---------- modal ---------- */
+/* ---------- ≡ 메뉴 바텀 시트 (v20 · 모든 게임 공용) ---------- */
+.tsheet{position:fixed; inset:0; z-index:105; display:flex; flex-direction:column; justify-content:flex-end; -webkit-tap-highlight-color:transparent}
+.tsheet__scrim{position:absolute; inset:0; width:100%; border:0; padding:0; background:rgba(4,5,8,.62); opacity:0; transition:opacity .18s ease}
+.tsheet.is-open .tsheet__scrim{opacity:1}
+.tsheet__panel{
+  position:relative; z-index:1;
+  background:#26262a; border-radius:18px 18px 0 0;
+  padding:10px 14px calc(14px + env(safe-area-inset-bottom));
+  box-shadow:0 -14px 40px rgba(0,0,0,.55);
+  transform:translateY(100%); transition:transform .19s cubic-bezier(.22,.8,.28,1);
+  will-change:transform;
+}
+.tsheet.is-open .tsheet__panel{transform:translateY(0)}
+.tsheet__grip{display:block; width:38px; height:4px; border-radius:99px; background:rgba(255,255,255,.22); margin:0 auto 4px}
+.tsheet__hd{position:relative; display:grid; place-items:center; padding:2px 0 12px}
+.tsheet__hd b{font-size:17px; font-weight:800; color:#f2f2f4; letter-spacing:.02em}
+.tsheet__x{
+  position:absolute; right:-2px; top:-4px; width:38px; height:38px; border-radius:50%;
+  display:grid; place-items:center; border:0; background:none; color:#f2f2f4; cursor:pointer;
+}
+.tsheet__x svg{width:22px; height:22px}
+.tsheet__grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px}
+.tsheet__tile{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:11px;
+  min-height:108px; padding:12px 6px; border:0; border-radius:14px;
+  background:#3a3a3f; color:#e9e9ec; font-family:inherit; font-size:13.5px; font-weight:700;
+  cursor:pointer; transition:background .14s, transform .12s;
+}
+.tsheet__tile:active{background:#47474d; transform:scale(.98)}
+.tsheet__ico svg{width:31px; height:31px; color:#fff}
+.tsheet__ft{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 2px 2px}
+.tsheet__pays{
+  display:inline-flex; align-items:center; gap:9px; border:0; background:none; padding:6px 0;
+  color:#ececed; font-family:inherit; font-size:15px; font-weight:700; cursor:pointer;
+}
+.tsheet__updown svg{width:21px; height:21px; color:#e8e8ea}
+.tsheet__snd{
+  width:48px; height:40px; border-radius:10px; border:0; background:#3a3a3f; color:#e9e9ec;
+  display:grid; place-items:center; cursor:pointer;
+}
+.tsheet__snd svg{width:22px; height:22px}
+.tsheet__snd.is-off{color:#8b8b92}
+/* 시트 안의 모달 내용 */
+.sheet-pay{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.03); margin-bottom:14px}
+.sheet-pay span{font-size:12.5px; color:var(--muted)}
+.sheet-pay b{font-size:15px; color:var(--gold-2)}
+.sheet-set{display:flex; flex-direction:column; gap:2px; margin-bottom:14px}
+.sheet-set__row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 2px; border-bottom:1px solid var(--line)}
+.sheet-set__row:last-child{border-bottom:0}
+.sheet-set__row span{font-size:13px; color:var(--muted)}
+.sheet-set__row b{font-size:13.5px}
+.sheet-set__acts{display:flex; gap:10px; flex-wrap:wrap}
+.sheet-note{font-size:13.5px; color:var(--text-2); line-height:1.65; margin-bottom:10px}
+@media (max-width:420px){
+  .tsheet__tile{min-height:100px; font-size:13px}
+  .tsheet__ico svg{width:28px; height:28px}
+}
+
+/* ---------- 모달 ---------- */
 .modal-scrim{position:fixed; inset:0; z-index:110; background:rgba(3,4,6,.76); backdrop-filter:blur(6px); display:flex; align-items:center; justify-content:center; padding:20px; animation:fade .18s ease}
 .modal{
   width:min(520px,100%); max-height:calc(100dvh - 40px); overflow:auto; border-radius:var(--r-lg);

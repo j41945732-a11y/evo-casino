@@ -354,7 +354,7 @@
 .pcard--back{background:linear-gradient(145deg,#2A1F4A,#140E22); border-color:rgba(208,169,75,.35)}
 .pcard--back::after{content:""; position:absolute; inset:5px; border-radius:5px; border:1px dashed rgba(208,169,75,.32);
   background:repeating-linear-gradient(45deg,rgba(208,169,75,.09) 0 5px,transparent 5px 10px)}
-.pcard--red{color:#B3232B}
+.pcard--red{color:#dc2626}
 .pcard--empty{background:rgba(255,255,255,.035); border:1px dashed rgba(255,255,255,.16); box-shadow:none; animation:none}
 .pcard--empty::after{content:"·"; color:rgba(255,255,255,.22); margin:auto; font-size:22px}
 .hand{display:flex; gap:6px; justify-content:center; align-items:center; min-height:94px}
@@ -919,7 +919,7 @@
   width:34px; height:46px; border-radius:5px; background:linear-gradient(160deg,#FFFEFA,#EFE7D6);
   color:#15171D; font-family:var(--font-display); box-shadow:0 6px 12px -8px #000, 0 0 0 1px rgba(0,0,0,.3);
 }
-.gh-card.is-red{color:#B3232B}
+.gh-card.is-red{color:#dc2626}
 .gh-card b{font-size:15px; line-height:1; font-weight:800}
 .gh-card i{font-size:12px; font-style:normal; line-height:1; margin-top:1px}
 .gh-hand--result{align-items:center; padding:0 10px; border-left:1px solid rgba(255,255,255,.08); border-right:1px solid rgba(255,255,255,.08)}

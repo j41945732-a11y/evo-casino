@@ -14,6 +14,10 @@ const CLUB = '<circle cx="50" cy="29" r="17"/><circle cx="29" cy="61" r="17"/><c
 
 export const SUIT_GLYPH = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const RED = new Set(['h', 'd']);
+/* 카드 무늬 잉크 — ♥·♦ 는 선명한 빨강, ♠·♣ 는 검정 (v20) */
+const INK_RED = '#dc2626';
+const INK_SUIT_RED = '#e11d48';
+const INK_BLACK = '#111318';
 
 function suitShape(suit) {
   if (suit === 'h') return `<path d="${HEART}"/>`;
@@ -102,11 +106,14 @@ function courtArt(rank, suit) {
 /** 카드 앞면 SVG (viewBox 0 0 100 140) — 일반 바카라 카드와 같은 단순한 디자인 */
 function faceSVG(rank, suit) {
   const r = Number(rank);
-  const ink = RED.has(suit) ? '#c0242e' : '#1b1b20';
+  const red = RED.has(suit);
+  const ink = red ? INK_RED : INK_BLACK;
+  /* 가운데 큰 무늬도 같은 잉크색 — fill 이 없으면 SVG 기본값(검정)으로 그려져
+     ♥·♦ 가 검게 보이던 버그가 있었다(v20 수정). */
   return `<svg viewBox="0 0 100 140" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="color:${ink}">
     <rect x=".6" y=".6" width="98.8" height="138.8" rx="7.6" fill="#fffdf7" stroke="#d9d2c1" stroke-width="1.2"/>
     <rect x="3.2" y="3.2" width="93.6" height="133.6" rx="5.6" fill="none" stroke="#ece5d4" stroke-width=".8"/>
-    <g transform="translate(50 70) scale(.52) translate(-50 -50)" opacity=".92">${suitShape(suit)}</g>
+    <g transform="translate(50 70) scale(.52) translate(-50 -50)" opacity=".95" fill="${red ? INK_SUIT_RED : ink}">${suitShape(suit)}</g>
     ${indexBlock(r, suit)}
     <g transform="rotate(180 50 70)">${indexBlock(r, suit)}</g>
   </svg>`;
@@ -142,7 +149,7 @@ function backSVG() {
 /** 카드 하나 — cw(px) 로 크기 지정, flip 이면 뒷면에서 앞면으로 3D 회전 */
 export function cardHTML(rank, suit, opts = {}) {
   const { horizontal = false, flip = true, cw = 44, cls = '' } = opts;
-  const ink = RED.has(suit) ? '#c0242e' : '#1b1b20';
+  const ink = RED.has(suit) ? INK_RED : INK_BLACK;
   const face = horizontal
     ? `<svg viewBox="0 0 140 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="rc__svg">
          <g transform="translate(140 0) rotate(90)" style="color:${ink}">${faceSVG(rank, suit).replace(/<\/?svg[^>]*>/g, '')}</g>

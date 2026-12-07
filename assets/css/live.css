@@ -183,8 +183,8 @@
 .c3d__corner i{font-size:calc(var(--cw) * .19); font-style:normal; opacity:.88}
 .c3d__corner--br{align-self:flex-end; transform:rotate(180deg)}
 .c3d__s{position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); font-size:calc(var(--cw) * .62); line-height:1; opacity:.92}
-.c3d__front.is-red{color:#B3232B}
-.c3d__front.is-red .c3d__s{color:#C22B34}
+.c3d__front.is-red{color:#dc2626}
+.c3d__front.is-red .c3d__s{color:#e11d48}
 
 /* ============================================================
    빅로드 / 비드플레이트
@@ -949,8 +949,8 @@
   background:linear-gradient(160deg,#FFFEFA,#F2EBDB 68%,#DFD6C2);
   color:#15171D; font-family:var(--font-display);
 }
-.pcard__face.is-red{color:#B3232B}
-.pcard__face.is-red .pcard__pip{color:#C22B34}
+.pcard__face.is-red{color:#dc2626}
+.pcard__face.is-red .pcard__pip{color:#e11d48}
 .pcard__corner{display:flex; flex-direction:column; align-items:center; line-height:1; gap:1px}
 .pcard__corner b{font-size:calc(var(--cw) * .28); font-weight:800}
 .pcard__corner i{font-size:calc(var(--cw) * .2); font-style:normal; opacity:.85}
