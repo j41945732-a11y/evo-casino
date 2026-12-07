@@ -1355,7 +1355,7 @@ function renderGamePage(slug, roomId = '') {
   rememberRecent(key);
 
   /* 바카라는 Evolution 실화면처럼 헤더·푸터 없이 화면 전체를 쓴다 */
-  document.body.classList.toggle('is-evo-table', ['baccarat', 'blackjack', 'lightning-baccarat', 'xxxtreme-baccarat'].includes(slug));
+  document.body.classList.toggle('is-evo-table', ['baccarat', 'blackjack', 'lightning-baccarat', 'xxxtreme-baccarat', 'lightning-dragon-tiger', 'race-track'].includes(slug));
   document.body.classList.add('is-game');
   app.innerHTML = shell(`#/game/${slug}${room ? `/${room.id}` : ''}`, '<div class="wrap" data-game-host></div>');
   bindShell();

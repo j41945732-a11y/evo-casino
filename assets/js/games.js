@@ -5267,171 +5267,799 @@ class LightningBaccaratTable extends BaccaratTable {
 }
 
 /* ============================================================
-   ⚡ 라이트닝 드래곤 타이거
+   v15 공통 — 실화면 도크 · 픽셀 말 · 점 그림장
+   ============================================================ */
+
+
+/* 하단 도크 금액 줄 — 베팅금 ↔ 당첨금 ↔ 이전 게임 (범용 테이블용) */
+function dockFootStateOf(inst) {
+  const t = inst.totalBet();
+  if (inst.settled && (inst.phase === 'result' || inst.phase === 'settled'
+      || Date.now() < (inst.footHoldUntil || 0))) {
+    return { key: 'won', label: '당첨금', net: Number(inst.settled.net) || 0, sub: `지급 ₩${fmt(inst.settled.payout)}` };
+  }
+  if (t === 0) {
+    const p = inst.lastSettle;
+    return { key: 'prev', label: '이전 게임 당첨금', net: p ? Number(p.net) || 0 : null, sub: p ? `지난 판 ₩${fmt(p.bet)}` : '기록 없음' };
+  }
+  return { key: 'bet', label: '총 베팅금', total: t, sub: inst.bets.size ? `${inst.bets.size}구역` : '' };
+}
+function paintDockFoot(inst) {
+  const host = inst.q('.bct__footmain');
+  if (!host) return;
+  const label = host.querySelector('[data-footlabel]');
+  const val = host.querySelector('[data-total]');
+  const sub = host.querySelector('[data-betcount]');
+  if (!label || !val) return;
+  const bal = inst.q('[data-bal]');
+  if (bal) bal.textContent = `₩${fmt(inst.ctx.balance())}`;
+  const st = dockFootStateOf(inst);
+  host.dataset.state = st.key;
+  label.textContent = st.label;
+  let txt = '₩0';
+  let tone = '';
+  if (st.key === 'bet') txt = `₩${fmt(st.total)}`;
+  else if (st.net === null || st.net === undefined) txt = '—';
+  else {
+    const n = Number(st.net) || 0;
+    txt = `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(n))}`;
+    tone = n > 0 ? 'win' : n < 0 ? 'lose' : 'push';
+  }
+  val.textContent = txt;
+  val.classList.toggle('is-win', tone === 'win');
+  val.classList.toggle('is-lose', tone === 'lose');
+  val.classList.toggle('is-push', tone === 'push');
+  if (sub) sub.textContent = st.sub ? ` · ${st.sub}` : '';
+}
+
+/* 시안의 하단 도크: 실행 취소 · 중앙 칩 · 2배(×2) · 메뉴 + 금액 줄 */
+function shotDock(inst) {
+  const room = inst.room || {};
+  const name = room.name || inst.game.name;
+  const no = room.no || '01';
+  return `<div class="xdk">
+    <div class="xdk__row">
+      <button type="button" class="xdk__btn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
+      <span class="xdk__lab">실행 취소하다</span>
+      <div class="xdk__chipwrap">
+        <div class="xdk__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${inst.chipMenuHTML()}</div>
+        <button type="button" class="xdk__stack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기"><span data-stackface></span></button>
+      </div>
+      <span class="xdk__lab" data-redouble-cap>2배로 하다</span>
+      <button type="button" class="xdk__btn" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 베팅"><b data-redouble>×2</b></button>
+      <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
+    </div>
+    <div class="xdk__foot">
+      <div class="xdk__fl">
+        <span class="bct__footmain"><em data-footlabel>베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
+        <span><em>잔고</em><b data-bal>₩0</b></span>
+      </div>
+      <div class="xdk__fr">
+        <span class="xdk__no" data-roundno># —</span>
+        <span class="xdk__tb"><b>${esc(name)} <i>${esc(no)}</i></b> <em>₩${fmt(inst.min)} - ${fmt(inst.max)}</em></span>
+      </div>
+    </div>
+    ${inst.menuHTML()}
+  </div>`;
+}
+
+/* 16비트 픽셀 말 — 시안(race_v2)의 28×16 도트 그림을 그대로 옮긴 것 */
+const PX_HORSE = [
+  { body: '#9a3412', mane: '#451a03', jockey: '#dc2626', saddle: '#dc2626', ink: '#fff' },
+  { body: '#d97706', mane: '#78350f', jockey: '#f8fafc', saddle: '#f8fafc', ink: '#111' },
+  { body: '#cbd5e1', mane: '#64748b', jockey: '#2563eb', saddle: '#2563eb', ink: '#fff' },
+  { body: '#27272a', mane: '#09090b', jockey: '#eab308', saddle: '#eab308', ink: '#111' },
+  { body: '#7c2d12', mane: '#271005', jockey: '#16a34a', saddle: '#16a34a', ink: '#fff' },
+  { body: '#a16207', mane: '#422006', jockey: '#ca8a04', saddle: '#ca8a04', ink: '#111' },
+];
+function pixelHorse(lane) {
+  const p = PX_HORSE[(Number(lane) - 1) % 6];
+  return `<svg viewBox="0 0 28 16" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <rect x="1" y="6" width="3" height="2" fill="${p.mane}"/><rect x="0" y="7" width="2" height="3" fill="${p.mane}"/>
+    <rect x="4" y="11" width="2" height="4" fill="${p.body}"/><rect x="2" y="13" width="2" height="2" fill="#1c1917"/>
+    <rect x="8" y="11" width="2" height="3" fill="${p.body}"/>
+    <rect x="15" y="11" width="2" height="4" fill="${p.body}"/><rect x="17" y="13" width="2" height="2" fill="#1c1917"/>
+    <rect x="19" y="10" width="2" height="3" fill="${p.body}"/>
+    <rect x="4" y="6" width="16" height="5" fill="${p.body}"/>
+    <rect x="18" y="3" width="4" height="5" fill="${p.body}"/><rect x="21" y="2" width="5" height="3" fill="${p.body}"/>
+    <rect x="25" y="4" width="2" height="2" fill="${p.body}"/>
+    <rect x="22" y="1" width="1" height="2" fill="${p.mane}"/><rect x="17" y="3" width="2" height="3" fill="${p.mane}"/>
+    <rect x="10" y="2" width="4" height="4" fill="${p.jockey}"/>
+    <rect x="11" y="0" width="3" height="2" fill="#fde68a"/><rect x="11" y="0" width="4" height="1" fill="${p.jockey}"/>
+    <rect x="7" y="6" width="7" height="5" fill="${p.saddle}" stroke="#111" stroke-width="0.4"/>
+    <text x="10.5" y="10" text-anchor="middle" font-size="4.5" font-weight="900" fill="${p.ink}" font-family="monospace">${lane}</text>
+  </svg>`;
+}
+const PX_COLOR = ['#dc2626', '#e5e7eb', '#2563eb', '#eab308', '#16a34a', '#ca8a04'];
+
+/* 드래곤 타이거 그림장 — 빅로드 점 격자 (시안의 붉은/노란 타원) */
+function dtRoadHTML(entries, rows = 4) {
+  const list = (entries || []).filter((e) => e && e.w).slice(-90);
+  const colsMap = [];
+  let col = -1; let row = -1; let last = null;
+  const occ = (c, r) => !!(colsMap[c] && colsMap[c][r]);
+  for (const e of list) {
+    if (e.w === 't') {
+      if (col >= 0 && row >= 0 && colsMap[col] && colsMap[col][row]) colsMap[col][row].ties += 1;
+      else if (col < 0) { colsMap[0] = []; colsMap[0][0] = { w: 't', ties: 0 }; }
+      continue;
+    }
+    if (last !== null && e.w === last) {
+      if (row + 1 < rows && !occ(col, row + 1)) row += 1;
+      else { let c = col + 1; while (occ(c, rows - 1)) c += 1; col = c; row = rows - 1; }
+    } else {
+      let c = col + 1; while (occ(c, 0)) c += 1; col = c; row = 0;
+    }
+    if (!colsMap[col]) colsMap[col] = [];
+    colsMap[col][row] = { w: e.w, ties: 0 };
+    last = e.w;
+  }
+  const nCols = Math.max(1, colsMap.length);
+  let html = '';
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < nCols; c += 1) {
+      const it = colsMap[c] && colsMap[c][r];
+      if (!it) { html += '<span class="rd__c"></span>'; continue; }
+      html += `<span class="rd__c is-${it.w}"><i></i></span>`;
+    }
+  }
+  return `<div class="rd" style="--rcols:${nCols}">${html}</div>`;
+}
+
+/* ============================================================
+   ⚡ XXXtreme 라이트닝 바카라 (v15 실화면)
+   ============================================================ */
+class XXXtremeBaccaratTable extends LightningBaccaratTable {
+  constructor(ctx, game) {
+    super(ctx, game);
+    this.cfg.road = false;
+    this.cfg.pays = [
+      ['플레이어', '1:1 · 최대 1,000:1'],
+      ['뱅커', '0.97:1 · 최대 1,000:1'],
+      ['무(Tie)', '2.85:1 · 최대 2,850:1'],
+      ['플레이어·뱅커 페어', '8:1 · 최대 800:1'],
+      ['라이트닝 피', '50%'],
+      ['라이트닝 카드', '4~8장 · 2·3·4·5·8·10×'],
+    ];
+    this.cfg.rules = [
+      'Evolution XXXtreme 라이트닝 바카라 룰입니다. 8덱으로 플레이하고 10·J·Q·K는 0, A는 1입니다.',
+      '베팅을 걸면 모든 베팅에 50% 라이트닝 피가 더해집니다. 예: 5,000 베팅 → 피 2,500 → 총 7,500 차감.',
+      '베팅 마감 후 가상 52장에서 라이트닝 카드 4~8장이 뽑히고 2·3·4·5·8·10배가 붙습니다.',
+      '이긴 쪽 패에 라이트닝 카드(숫자+무늬)가 있으면 배당에 배수가 곱해집니다. 여러 장이면 곱으로 누적됩니다(10×3장 = 1,000배).',
+      '기본 배당: 플레이어 1:1 · 뱅커 0.97:1 · 무 2.85:1 · 페어 8:1. 무가 나오면 플레이어·뱅커 베팅은 반환되고 피는 돌려받지 않습니다.',
+      '페어 베팅도 첫 두 장에 라이트닝 카드가 있으면 배수가 곱해집니다(최대 800:1).',
+    ];
+    this.cfg.tip = '라이트닝 피는 총 베팅금에 포함되어 표시됩니다. 라이트닝 카드는 베팅 마감 후 공개됩니다.';
+    this.zoneSuit = { player: [], banker: [] };
+    this.zoneMult = { player: 1, banker: 1 };
+  }
+
+  /* ---------------- 마크업 ---------------- */
+  shellHTML() {
+    const slot = (i) => `<span class="bct__slot" data-slot="${i}"></span>`;
+    const side = (k, label) => `
+      <div class="xx__side" data-side="${k}">
+        <b class="xx__sname">${label}</b>
+        <div class="xx__cards" data-cards="${k}">${slot(0)}${slot(1)}<span class="bct__slot bct__slot--bonus" data-slot="2"></span></div>
+      </div>`;
+    return `
+    <div class="xx" data-bct>
+      <section class="xx__stage" data-stage aria-label="XXXtreme 라이트닝 바카라 무대">
+        <div class="xx__pillars" aria-hidden="true"><i></i><i></i></div>
+        <div class="xx__dealer" aria-hidden="true"><i class="head"></i><i class="body"></i></div>
+        <a class="xx__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
+        <div class="xx__timer" data-timer aria-label="다음 라운드까지 남은 시간">—</div>
+        <div class="xx__banner" data-banner aria-live="polite"></div>
+        <div class="xx__felt">
+          ${side('player', 'PLAYER')}
+          ${side('banker', 'BANKER')}
+          <div class="xx__shoe" data-shoe aria-hidden="true"></div>
+        </div>
+        <div class="xx__strip">
+          <b class="xx__score" data-score="player"></b>
+          <div class="xx__lit" data-lit><span class="xx__wait">베팅 마감 후 라이트닝 카드 공개</span></div>
+          <b class="xx__score" data-score="banker"></b>
+        </div>
+      </section>
+
+      <section class="xx__road" aria-label="그림장">
+        <div class="xx__big" data-bigscroll><div class="rd" data-bigroad></div></div>
+        <div class="xx__china">
+          <div class="xx__cgrow"><b>BEB</b><div class="cg" data-china="beb"></div></div>
+          <div class="xx__cgrow"><b>SM</b><div class="cg" data-china="small"></div></div>
+          <div class="xx__cgrow"><b>CB</b><div class="cg" data-china="pig"></div></div>
+        </div>
+        <div class="xx__stats">
+          <b class="h" data-hands>#—</b>
+          <span class="p">P <b data-cnt-p>0</b></span>
+          <span class="b">B <b data-cnt-b>0</b></span>
+          <span class="t">T <b data-cnt-t>0</b></span>
+          <span class="sp">
+            <button type="button" class="xx__pill p" data-pred-p aria-pressed="false" aria-label="플레이어 다음 칸 예측"><b>P</b><i></i><i></i><s>/</s></button>
+            <button type="button" class="xx__pill b" data-pred-b aria-pressed="false" aria-label="뱅커 다음 칸 예측"><b>B</b><i></i><i></i><s>/</s></button>
+          </span>
+        </div>
+      </section>
+
+      <section class="xx__bets" aria-label="베팅 구역">
+        <div class="xx__main">
+          <button type="button" class="xxz xxz--p" data-bet-type="player" data-bet-label="플레이어" aria-label="플레이어 1:1 베팅">
+            <span class="xxz__mult" data-zmult="player"></span>
+            <span class="xxz__zc" data-zcards="player"></span>
+            <span class="xxz__lab">플레이어</span>
+            <span class="betspot" data-betspot></span>
+          </button>
+          <button type="button" class="xxz xxz--b" data-bet-type="banker" data-bet-label="뱅커" aria-label="뱅커 0.97:1 베팅">
+            <span class="xxz__mult" data-zmult="banker"></span>
+            <span class="xxz__zc" data-zcards="banker"></span>
+            <span class="xxz__lab">뱅커</span>
+            <span class="betspot" data-betspot></span>
+          </button>
+          <button type="button" class="xxz xxz--t" data-bet-type="tie" data-bet-label="무" aria-label="무 2.85:1 베팅">
+            <span class="xxz__lab">무 <i>2.85:1</i></span>
+            <span class="betspot" data-betspot></span>
+          </button>
+        </div>
+        <div class="xx__pair">
+          <button type="button" class="xxp" data-bet-type="player_pair" data-bet-label="플레이어 페어">
+            플레이어 페어 <b>8:1</b><span class="betspot" data-betspot></span>
+          </button>
+          <button type="button" class="xxp xxp--b" data-bet-type="banker_pair" data-bet-label="뱅커 페어">
+            뱅커 페어 <b>8:1</b><span class="betspot" data-betspot></span>
+          </button>
+        </div>
+      </section>
+
+      ${shotDock(this)}
+    </div>`;
+  }
+
+  mount(host) {
+    this.host = host;
+    host.innerHTML = this.shellHTML();
+    this.bindShell();
+    this.bindZones();
+    this.initBoard();
+    this.renderTotal();
+    this.paintFoot();
+    this.startLive();
+  }
+
+  initBoard() {
+    this.road = new BacRoads({
+      big: this.q('[data-bigroad]'),
+      china: {
+        beb: this.q('[data-china="beb"]'),
+        sm: this.q('[data-china="small"]'),
+        pig: this.q('[data-china="pig"]'),
+      },
+    });
+    this.road.set([]);
+    this.boardReady = true;
+    this.paintChipFace();
+    this.paintLightning(null);
+    this.renderTotal();
+    this.paintFoot();
+    this.loadLastSettle();
+  }
+
+  /* 라운드 초기화 — 카드·점수·배수·구역 표시를 모두 지운다 */
+  resetStage() {
+    ['player', 'banker'].forEach((k) => {
+      const box = this.q(`[data-cards="${k}"]`);
+      box?.querySelectorAll('.xxc').forEach((c) => c.remove());
+      const sc = this.q(`[data-score="${k}"]`);
+      if (sc) { sc.textContent = ''; sc.classList.remove('is-pop', 'is-final', 'is-win'); sc.classList.add('is-empty'); }
+      const zc = this.q(`[data-zcards="${k}"]`);
+      if (zc) zc.innerHTML = '';
+      const zm = this.q(`[data-zmult="${k}"]`);
+      if (zm) zm.textContent = '';
+      this.q(`[data-side="${k}"]`)?.classList.remove('is-win');
+    });
+    this.revealed = { player: [], banker: [] };
+    this.zoneSuit = { player: [], banker: [] };
+    this.zoneMult = { player: 1, banker: 1 };
+    this.$$('[data-bet-type]').forEach((el) => el.classList.remove('is-win', 'is-lose', 'is-push'));
+    this.q('[data-lit]')?.classList.remove('is-hit');
+    this.paintLightning(null);
+    this.syncShoe();
+  }
+  clearStage() { this.resetStage(); }
+
+  /* ---------------- 라이트닝 카드 띠 ---------------- */
+  paintLightning(cards) {
+    const host = this.q('[data-lit]');
+    if (!host) return;
+    this.$$('[data-cards] .xxc').forEach((c) => c.classList.remove('is-lightning'));
+    host.classList.remove('is-hit');
+    if (!cards || !cards.length) {
+      host.innerHTML = '<span class="xx__wait">베팅 마감 후 라이트닝 카드 공개</span>';
+      return;
+    }
+    host.innerHTML = cards.map((c) => `<span class="lcd${L_RED[Number(c.suit)] ? ' is-red' : ''}"><b>${Number(c.multiplier)}×</b><i>${esc(rankLabel(c.rank))}${L_SUIT[Number(c.suit)] || '♠'}</i></span>`).join('');
+  }
+
+  async revealLightning(res) {
+    const cards = res.result?.lightning_cards || [];
+    this.paintLightning(cards);
+    for (let i = 0; i < cards.length; i += 1) { sound.reveal(); await this.wait(110); }
+    await this.wait(320);
+  }
+
+  /* ---------------- 카드 배분 ---------------- */
+  feltSlot(side, i) {
+    const box = this.q(`[data-cards="${side}"]`);
+    if (!box) return null;
+    return [...box.querySelectorAll('.bct__slot')][i] || null;
+  }
+
+  cardEl(card, suit, cls = '') {
+    const red = RED_SUIT.has(suit);
+    return `<span class="xxc${red ? ' red' : ''}${cls ? ` ${cls}` : ''}">${esc(rankLabel(card))}<i>${SUIT[suit] || '♠'}</i></span>`;
+  }
+
+  async animateDeal(res) {
+    const r = res.result || {};
+    await this.revealLightning(res);
+    const p = r.player_cards || [];
+    const b = r.banker_cards || [];
+    const ps = r.player_suits || [];
+    const bs = r.banker_suits || [];
+    this.revealed = { player: [], banker: [] };
+    this.zoneSuit = { player: [], banker: [] };
+    this.syncScore('player');
+    this.syncScore('banker');
+
+    const seq = [];
+    for (let i = 0; i < Math.max(p.length, b.length); i += 1) {
+      if (p[i] !== undefined) seq.push({ side: 'player', i, card: p[i], suit: SUIT_OF[ps[i]] ?? this.suitFor('player', i, p[i]) });
+      if (b[i] !== undefined) seq.push({ side: 'banker', i, card: b[i], suit: SUIT_OF[bs[i]] ?? this.suitFor('banker', i, b[i]) });
+    }
+    for (const it of seq) {
+      const slot = this.feltSlot(it.side, it.i);
+      if (!slot) continue;
+      slot.classList.add('is-filled');
+      slot.innerHTML = this.cardEl(it.card, it.suit);
+      this.q('[data-shoe]')?.classList.add('is-dealing');
+      sound.card();
+      await this.wait(210);
+      this.q('[data-shoe]')?.classList.remove('is-dealing');
+      this.revealed[it.side].push(it.card);
+      this.zoneSuit[it.side].push(it.suit);
+      this.syncScore(it.side);
+      this.syncPair(it.side);
+      await this.wait(70);
+    }
+    this.syncScore('player', true);
+    this.syncScore('banker', true);
+    this.paintZoneCards();
+    this.markLightningHits(res);
+    this.highlightZones(res);
+  }
+
+  /* 배팅 칸 안의 카드 — 무대 카드와 같은 패를 작게 (시안) */
+  paintZoneCards() {
+    ['player', 'banker'].forEach((side) => {
+      const host = this.q(`[data-zcards="${side}"]`);
+      if (!host) return;
+      const cards = this.revealed[side] || [];
+      const suits = this.zoneSuit[side] || [];
+      host.innerHTML = cards.map((c, i) => this.cardEl(c, suits[i] || 's')).join('');
+    });
+  }
+
+  markLightningHits(res) {
+    const r = res.result || {};
+    const lc = r.lightning_cards || [];
+    const prod = { player: 1, banker: 1 };
+    ['player', 'banker'].forEach((side) => {
+      const cards = side === 'player' ? (r.player_cards || []) : (r.banker_cards || []);
+      const suits = side === 'player' ? (r.player_suits || []) : (r.banker_suits || []);
+      cards.forEach((card, i) => {
+        const hit = lc.find((c) => Number(c.rank) === Number(card) && Number(c.suit) === Number(suits[i]));
+        if (!hit) return;
+        prod[side] *= Number(hit.multiplier) || 1;
+        const tag = `<span class="xxc__tag">${Number(hit.multiplier)}x</span>`;
+        const felt = this.feltSlot(side, i)?.querySelector('.xxc');
+        if (felt) { felt.classList.add('is-lightning'); felt.insertAdjacentHTML('beforeend', tag); }
+        const zc = this.q(`[data-zcards="${side}"]`)?.children[i];
+        if (zc) { zc.classList.add('is-lightning'); zc.insertAdjacentHTML('beforeend', tag); }
+      });
+    });
+    this.zoneMult = prod;
+    const w = r.winner;
+    if (w === 'player' || w === 'banker') {
+      this.q(`[data-side="${w}"]`)?.classList.add('is-win');
+      this.q(`[data-score="${w}"]`)?.classList.add('is-win');
+      if (prod[w] > 1) {
+        const zm = this.q(`[data-zmult="${w}"]`);
+        if (zm) zm.textContent = `${prod[w]}x`;
+        this.q('[data-lit]')?.classList.add('is-hit');
+      }
+    }
+    this.renderTotal();
+  }
+
+  /* ---------------- 결과 표시 ---------------- */
+  showResult(res) {
+    const el = this.q('[data-banner]');
+    if (!el) return;
+    const net = Number(res.net) || 0;
+    const amt = net > 0 ? `+₩${fmt(net)}` : net < 0 ? `-₩${fmt(Math.abs(net))}` : '반환';
+    el.textContent = `${this.resultText(res)} · ${amt}`;
+    el.classList.add('is-on');
+    this.shownAt = Date.now();
+  }
+  showSpectatorResult(outcome) {
+    const el = this.q('[data-banner]');
+    if (!el) return;
+    el.textContent = `결과 · ${this.resultText({ result: outcome })}`;
+    el.classList.add('is-on');
+    this.shownAt = Date.now();
+  }
+  clearResult() {
+    const el = this.q('[data-banner]');
+    if (!el) return;
+    clearTimeout(this._resTimer);
+    const age = Date.now() - (this.shownAt || 0);
+    if (this.shownAt && age < 3200) {
+      this._resTimer = setTimeout(() => { if (!this.destroyed) el.classList.remove('is-on'); }, 3200 - age);
+      return;
+    }
+    el.classList.remove('is-on');
+  }
+
+  /* ---------------- 타이머 ---------------- */
+  tickLive() {
+    super.tickLive();
+    const el = this.q('[data-timer]');
+    if (!el) return;
+    if (this.phase !== 'betting' || !this.deadline) { el.classList.add('is-off'); return; }
+    el.classList.remove('is-off');
+    const left = Math.max(0, (this.deadline - this.serverNow()) / 1000);
+    el.textContent = String(Math.ceil(left));
+    el.classList.toggle('is-closing', left <= 5);
+  }
+
+  destroy() {
+    clearTimeout(this._resTimer);
+    super.destroy();
+  }
+}
+
+/* ============================================================
+   ⚡ 라이트닝 드래곤 타이거 (v15 실화면)
    ============================================================ */
 class LightningDragonTigerTable extends DragonTigerTable {
   constructor(ctx, game) {
     super(ctx, game);
-    this.feePct = 20;
-    this.feeRate = 0.2;
+    this.cfg.road = false;
     this.cfg.pays = [
-      ['드래곤 · 타이거', '1:1 (최대 8:1)'], ['타이', '6.5:1 (최대 416:1)'],
-      ['수티드 타이', '20:1 (최대 1,280:1)'], ['라이트닝 피', '20%'], ['라이트닝 수트', '2·3·4·5·8×'],
+      ['용 · 호', '1:1 (라이트닝 최대 8:1)'],
+      ['무', '6.5:1 (최대 416:1)'],
+      ['적절한 무', '20:1 (최대 1,280:1)'],
+      ['라이트닝 피', '20%'],
+      ['라이트닝 수트', '2·3·5·8×'],
     ];
     this.cfg.rules = [
-      'Evolution Lightning Dragon Tiger 룰입니다. 8덱에서 드래곤·타이거에 카드 한 장씩 놓습니다.',
-      'A가 가장 낮고 K가 가장 높습니다. 같은 값이면 타이이며 드래곤·타이거 베팅은 절반 반환됩니다.',
-      '모든 베팅에 20% 라이트닝 피가 붙습니다(반환·타이에도 피는 돌려받지 않음).',
-      '베팅 마감 후 4개 무늬 중 하나가 라이트닝 수트로 선택되고 2·3·4·5·8배가 붙습니다. 이긴 카드가 그 수트면 배당에 배수가 곱해집니다.',
-      '타이에서 양쪽 카드가 모두 라이트닝 수트면 두 배수가 곱해집니다(타이 최대 416:1, 수티드 타이 최대 1,280:1).',
+      'Evolution 라이트닝 드래곤 타이거 룰입니다. 8덱에서 용과 호에 카드 한 장씩 놓고 높은 쪽이 이깁니다(A 최저, K 최고).',
+      '모든 베팅에 20% 라이트닝 피가 더해집니다. 예: 1,000 베팅 → 피 200 → 총 1,200 차감(반환·무에도 피는 돌려받지 않음).',
+      '베팅 마감 후 4개 무늬 중 하나가 라이트닝 수트로 선택되고 2·3·5·8배가 붙습니다. 이긴 카드가 그 무늬면 배당에 배수가 곱해집니다.',
+      '같은 값이면 무 — 용·호 베팅은 절반이 반환되고 무 베팅은 6.5:1로 지급됩니다.',
+      '무늬까지 같으면 적절한 무 — 20:1로 지급되며, 두 카드 모두 라이트닝 수트면 두 배수가 곱해집니다(최대 1,280:1).',
     ];
-    this.cfg.tip = '라이트닝 수트는 베팅 마감 후 공개됩니다. 수티드 타이는 무늬까지 같아야 적중합니다.';
+    this.cfg.tip = '라이트닝 수트는 베팅 마감 후 공개됩니다. 무에서 용·호 베팅은 절반만 반환됩니다.';
+    this.raceLock = false;
+  }
+
+  shellHTML() {
+    const zoneCard = (side) => `<span class="ldtz__card" data-cards="${side}"></span>`;
+    return `
+    <div class="ldt" data-ldt>
+      <div class="ldt__winbar" data-winbar hidden aria-live="polite"></div>
+      <section class="ldt__stage" data-stage aria-label="라이트닝 드래곤 타이거 무대">
+        <div class="ldt__betview" data-betview>
+          <div class="ldt__panel d" aria-hidden="true">🐉</div>
+          <div class="ldt__panel t" aria-hidden="true">🐯</div>
+          <div class="ldt__dealer" aria-hidden="true"><i class="h"></i><i class="b"></i></div>
+          <div class="ldt__rim" aria-hidden="true"></div>
+          <a class="ldt__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
+          <div class="ldt__timer" data-timer aria-label="다음 라운드까지 남은 시간">—</div>
+        </div>
+        <div class="ldt__resview" data-resview hidden>
+          <div class="ldt__fc">
+            <b class="m" data-fm="dragon"></b>
+            <span class="n">DRAGON</span>
+            <span data-fcard="dragon"></span>
+          </div>
+          <div class="ldt__fc">
+            <b class="m" data-fm="tiger"></b>
+            <span class="n">TIGER</span>
+            <span data-fcard="tiger"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="ldt__arena" data-arena aria-label="베팅 구역">
+        <button type="button" class="ldtz ldtz--d" data-bet-type="dragon" data-bet-label="용" aria-label="용 1:1 베팅">
+          <span class="ldtz__pct" data-pct-d>0%</span>
+          ${zoneCard('dragon')}
+          <span class="ldtz__side"><span class="ldtz__odds">1:1</span><span class="ldtz__name">용</span></span>
+          <span class="ldtz__mult" data-mult-d></span>
+          <span class="betspot" data-betspot></span>
+        </button>
+        <button type="button" class="ldtz ldtz--t" data-bet-type="tiger" data-bet-label="호" aria-label="호 1:1 베팅">
+          <span class="ldtz__pct" data-pct-t>0%</span>
+          ${zoneCard('tiger')}
+          <span class="ldtz__side"><span class="ldtz__odds">1:1</span><span class="ldtz__name">호</span></span>
+          <span class="ldtz__mult" data-mult-t></span>
+          <span class="betspot" data-betspot></span>
+        </button>
+        <div class="ldt__tie">
+          <button type="button" class="ldtz--tie" data-bet-type="tie" data-bet-label="무" aria-label="무 6.5:1 베팅">
+            <b data-tie-odds>6.5:1</b><span>무</span><span class="betspot" data-betspot></span>
+          </button>
+          <span class="ldt__tiepct" data-pct-tie>0%</span>
+          <span class="ldt__tiedot" aria-hidden="true"></span>
+          <button type="button" class="ldtz--stie" data-bet-type="suited_tie" data-bet-label="적절한 무" aria-label="적절한 무 20:1 베팅">
+            <span>적절한 무</span><b data-stie-odds>20:1</b><span class="betspot" data-betspot></span>
+          </button>
+        </div>
+      </section>
+
+      <div class="ldt__feebar" aria-label="라이트닝 피 20%">20%</div>
+
+      <section class="ldt__road" aria-label="그림장">
+        <div class="dt-road-stats">
+          <b class="h" data-hands>#—</b>
+          <span class="d">D <b data-cnt-d>0</b></span>
+          <span class="t">T <b data-cnt-t>0</b></span>
+          <span class="e">E <b data-cnt-e>0</b></span>
+          <span class="ldt__rooms">
+            <span class="ldt__pill d">D?<i></i><i></i><i></i><s>/</s></span>
+            <span class="ldt__pill t">T?<i></i><i></i><i></i><s>/</s></span>
+          </span>
+        </div>
+        <div class="ldt__grid" data-ldt-road></div>
+      </section>
+
+      <section class="ldt__suit" data-suit hidden aria-label="라이트닝 수트">
+        ${[0, 1, 2, 3].map((s) => `<span class="sc${L_RED[s] ? ' is-red' : ''}" data-suit-card="${s}"><b>—</b><em>${L_SUIT[s]}</em></span>`).join('')}
+      </section>
+
+      ${shotDock(this)}
+    </div>`;
   }
 
   mount(host) {
-    super.mount(host);
-    this.q('.dt2')?.classList.add('dt2--lightning');
-    this.$$('.dtz--even, .dtz--odd').forEach((el) => el.remove());
-    this.q('.dt2__table')?.insertAdjacentHTML('beforebegin', `
-      <div class="ldx" data-ldx>
-        <span class="ldx__lab">⚡ LIGHTNING SUIT</span>
-        <div class="ldx__body" data-ldx-body><span class="ldx__wait">베팅 마감 후 공개</span></div>
-        <span class="ldx__fee">20% FEE</span>
-      </div>`);
+    this.host = host;
+    host.innerHTML = this.shellHTML();
+    this.bindShell();
+    this.bindZones();
+    this.initBoard();
+    this.renderTotal();
+    this.paintFoot();
+    this.startLive();
   }
 
-  feeOf(base) { return Math.round(base * this.feeRate); }
+  initBoard() {
+    this.renderTotal();
+    this.paintFoot();
+    this.loadLastSettle();
+  }
 
+  async loadLastSettle() {
+    try {
+      const { history } = await api.history(6, this.slug);
+      const row = (history || []).find((h) => h && h.net_delta !== undefined && h.net_delta !== null);
+      if (!row) return;
+      this.lastSettle = {
+        net: Number(row.net_delta) || 0,
+        bet: Number(row.bet_amount) || 0,
+        payout: Number(row.payout_amount) || 0,
+        round_no: (row.result_summary || {}).round_no,
+      };
+      this.paintFoot();
+    } catch { /* 기록을 못 읽어도 베팅은 가능 */ }
+  }
+
+  cardEl(card, suit, cls = '') {
+    const red = RED_SUIT.has(suit);
+    return `<span class="xxc${red ? ' red' : ''}${cls ? ` ${cls}` : ''}">${esc(rankLabel(card))}<i>${SUIT[suit] || '♠'}</i></span>`;
+  }
+
+  /* ---------------- 상태 초기화 ---------------- */
   clearStage() {
-    super.clearStage();
-    const body = this.q('[data-ldx-body]');
-    if (body) body.innerHTML = '<span class="ldx__wait">베팅 마감 후 공개</span>';
-    this.q('.ldx')?.classList.remove('is-live', 'is-hit');
-    this.$$('.ldx__mult').forEach((e) => e.remove());
-  }
-
-  async revealSuit(res) {
-    const r = res.result || {};
-    const suit = Number(r.lightning_suit);
-    const mult = Number(r.lightning_multiplier) || 1;
-    const body = this.q('[data-ldx-body]');
-    if (!body) return;
-    this.q('.ldx')?.classList.add('is-live');
-    body.innerHTML = `<span class="ldx__suit${L_RED[suit] ? ' is-red' : ''}">${L_SUIT[suit] || '♠'}</span>
-      <b class="ldx__mul">×${mult}</b>`;
-    sound.reveal();
-    await this.wait(900);
-  }
-
-  async animateRound(res) {
-    const r = res.result || {};
-    await this.revealSuit(res);
-    const dBox = this.q('[data-cards="dragon"]');
-    const tBox = this.q('[data-cards="tiger"]');
-    if (!dBox || !tBox) return;
-    dBox.innerHTML = '';
-    tBox.innerHTML = '';
-    dBox.insertAdjacentHTML('beforeend', cardHTML(r.dragon_card, ['s', 'h', 'd', 'c'][Number(r.dragon_suit)] || 's'));
-    tBox.insertAdjacentHTML('beforeend', cardHTML(r.tiger_card, ['s', 'h', 'd', 'c'][Number(r.tiger_suit)] || 's'));
-    await this.wait(380);
-    const dc = dBox.firstElementChild;
-    const tc = tBox.firstElementChild;
-    if (dc) { sound.card(); dc.classList.add('c3d--open'); await this.wait(480); }
-    if (tc) { sound.card(); tc.classList.add('c3d--open'); await this.wait(340); }
-    const dRank = this.q('[data-rank="dragon"]');
-    const tRank = this.q('[data-rank="tiger"]');
-    if (dRank) dRank.textContent = rankLabel(r.dragon_card);
-    if (tRank) tRank.textContent = rankLabel(r.tiger_card);
-
-    const suit = Number(r.lightning_suit);
-    const mult = Number(r.lightning_multiplier) || 1;
-    const dm = Number(r.dragon_suit) === suit ? mult : 1;
-    const tm = Number(r.tiger_suit) === suit ? mult : 1;
-    if (dm > 1) dc?.classList.add('is-lightning');
-    if (tm > 1) tc?.classList.add('is-lightning');
-
-    if (r.suited_tie) this.q('.dtz--suited')?.classList.add('is-win');
-    this.q(`.dtz--${r.winner}`)?.classList.add('is-win');
-    this.$$('.dtz').forEach((z) => { if (!z.classList.contains('is-win')) z.classList.add('is-lose'); });
-
-    if ((r.winner === 'dragon' && dm > 1) || (r.winner === 'tiger' && tm > 1)) {
-      this.q('.ldx')?.classList.add('is-hit');
-      const side = this.q(`.dt2__side--${r.winner}`);
-      side?.insertAdjacentHTML('beforeend', `<span class="ldx__mult">⚡ ×${r.winner === 'dragon' ? dm : tm}</span>`);
+    this.q('[data-stage]')?.classList.remove('is-result');
+    this.q('[data-betview]')?.removeAttribute('hidden');
+    this.q('[data-resview]')?.setAttribute('hidden', '');
+    const wb = this.q('[data-winbar]');
+    if (wb) { wb.hidden = true; wb.textContent = ''; wb.className = 'ldt__winbar'; }
+    const arena = this.q('[data-arena]');
+    arena?.classList.remove('is-result');
+    this.$$('[data-cards]').forEach((el) => { el.innerHTML = ''; });
+    ['dragon', 'tiger'].forEach((k) => {
+      const f = this.q(`[data-fcard="${k}"]`);
+      if (f) f.innerHTML = '';
+      const m = this.q(`[data-fm="${k}"]`);
+      if (m) m.textContent = '';
+      const zm = this.q(`[data-mult-${k === 'dragon' ? 'd' : 't'}]`);
+      if (zm) zm.textContent = '';
+      this.q(`[data-pct-${k === 'dragon' ? 'd' : 't'}]`)?.classList.remove('is-hidden');
+    });
+    const to = this.q('[data-tie-odds]');
+    if (to) to.textContent = '6.5:1';
+    const so = this.q('[data-stie-odds]');
+    if (so) so.textContent = '20:1';
+    this.$$('.ldtz, .ldtz--tie, .ldtz--stie').forEach((z) => z.classList.remove('is-win', 'is-lose'));
+    const suit = this.q('[data-suit]');
+    if (suit) {
+      suit.hidden = true;
+      suit.classList.remove('is-live');
+      this.$$('[data-suit-card]').forEach((el) => { el.classList.remove('is-on', 'is-done'); el.querySelector('b').textContent = '—'; });
     }
-    if (r.winner === 'tie' && (dm > 1 || tm > 1)) {
-      this.q('.dtz--tie')?.insertAdjacentHTML('beforeend', `<span class="ldx__mult ldx__mult--tie">⚡ ×${dm * tm}</span>`);
-      this.q('.ldx')?.classList.add('is-hit');
-    }
-    await this.wait(400);
+    this.paintPct();
   }
 
-  resultText(res) {
-    const r = res.result || {};
-    const w = { dragon: '드래곤', tiger: '타이거', tie: '타이' }[r.winner] || '—';
-    const suit = Number(r.lightning_suit);
-    const mult = Number(r.lightning_multiplier) || 1;
-    const dHit = Number(r.dragon_suit) === suit;
-    const tHit = Number(r.tiger_suit) === suit;
-    /* 배수는 이긴 쪽 카드에만 적용된다(타이는 양쪽 카드 모두) */
-    const m = r.winner === 'dragon' ? (dHit ? mult : 1)
-      : r.winner === 'tiger' ? (tHit ? mult : 1)
-        : (dHit ? mult : 1) * (tHit ? mult : 1);
-    const li = m > 1 ? ` · ⚡×${m}` : '';
-    return `${rankLabel(r.dragon_card)} : ${rankLabel(r.tiger_card)} · ${w}${r.suited_tie ? ' (수티드 타이)' : ''}${li}`;
+  /* ---------------- 그림장 ---------------- */
+  renderRoad() {
+    const host = this.q('[data-ldt-road]');
+    if (!host) return;
+    const upTo = this.roadUpTo;
+    const rows = (this.shared || []).filter((h) => upTo === null || upTo === undefined || h.no <= upTo);
+    const entries = rows.map((h) => this.cfg.roadEntry(h.outcome)).filter(Boolean);
+    host.innerHTML = dtRoadHTML(entries, 4);
+    const outs = rows.map((h) => h.outcome).filter(Boolean);
+    const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
+    set('[data-hands]', this.roundNo ? `#${String(this.roundNo).slice(-6)}` : '#—');
+    set('[data-cnt-d]', outs.filter((o) => o.winner === 'dragon').length);
+    set('[data-cnt-t]', outs.filter((o) => o.winner === 'tiger').length);
+    set('[data-cnt-e]', outs.filter((o) => o.winner === 'tie').length);
+    /* 예측 알약 — 최근 3수의 용·호 여부 */
+    const dPill = this.q('.ldt__pill.d');
+    const tPill = this.q('.ldt__pill.t');
+    const last = outs.slice(-3);
+    const paint = (pill, key) => {
+      if (!pill) return;
+      pill.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('is-on', last[i]?.winner === key));
+    };
+    paint(dPill, 'dragon');
+    paint(tPill, 'tiger');
+  }
+
+  /* ---------------- 비율 ---------------- */
+  paintPct() {
+    const d = this.bets.get('dragon|')?.amount || 0;
+    const t = this.bets.get('tiger|')?.amount || 0;
+    const tie = this.bets.get('tie|')?.amount || 0;
+    const st = this.bets.get('suited_tie|')?.amount || 0;
+    const total = d + t + tie + st;
+    const p = (v) => (total ? `${Math.round((v / total) * 100)}%` : '0%');
+    const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = v; };
+    set('[data-pct-d]', p(d));
+    set('[data-pct-t]', p(t));
+    set('[data-pct-tie]', p(tie + st));
   }
 
   renderTotal() {
     super.renderTotal();
-    const base = this.totalBet();
-    const fee = this.feeOf(base);
-    const t = this.q('[data-total]');
-    if (t) t.textContent = `₩${fmt(base + fee)}`;
-    const cnt = this.q('[data-betcount]');
-    if (cnt && base > 0) cnt.textContent = ` · 피 ₩${fmt(fee)} 포함`;
+    this.paintPct();
+    this.paintFoot();
   }
 
-  availableBalance() {
-    const base = this.totalBet();
-    return Math.max(0, Math.floor((Number(this.ctx?.balance?.() ?? 0) - this.feeOf(base)) / 1.2) - base);
+  paintFoot() { paintDockFoot(this); }
+
+  /* ---------------- 타이머 ---------------- */
+  tickLive() {
+    super.tickLive();
+    const el = this.q('[data-timer]');
+    if (!el) return;
+    if (this.phase !== 'betting' || !this.deadline) { el.classList.add('is-off'); return; }
+    el.classList.remove('is-off');
+    const left = Math.max(0, (this.deadline - this.serverNow()) / 1000);
+    el.textContent = String(Math.ceil(left));
+    el.classList.toggle('is-closing', left <= 5);
   }
 
-  addChip(el) {
-    if (this.phase === 'betting') {
-      const base = this.totalBet();
-      const nextBase = base + this.chip;
-      if (nextBase <= this.max && nextBase + this.feeOf(nextBase) > this.ctx.balance()) {
-        toast('라이트닝 피(20%)를 포함하면 잔고가 부족합니다.', { type: 'err' });
-        return;
-      }
+  /* ---------------- 결과 연출 ---------------- */
+  async animateRound(res) {
+    const r = res.result || {};
+    const suit = Number(r.lightning_suit);
+    const mult = Number(r.lightning_multiplier) || 1;
+    const dm = Number(r.dragon_suit) === suit ? mult : 1;
+    const tm = Number(r.tiger_suit) === suit ? mult : 1;
+
+    /* 1) 라이트닝 수트 공개 */
+    const suitBox = this.q('[data-suit]');
+    if (suitBox) {
+      suitBox.hidden = false;
+      suitBox.classList.add('is-live');
+      this.$$('[data-suit-card]').forEach((el) => {
+        const s = Number(el.dataset.suitCard);
+        el.classList.toggle('is-on', s === suit);
+        el.classList.toggle('is-done', s !== suit);
+        el.querySelector('b').textContent = s === suit ? `${mult}×` : '—';
+      });
     }
-    super.addChip(el);
+    sound.reveal();
+    await this.wait(900);
+    if (this.destroyed) return;
+
+    /* 2) 카드 두 장 */
+    this.q('[data-stage]')?.classList.add('is-result');
+    this.q('[data-resview]')?.removeAttribute('hidden');
+    const dSuit = SUIT_OF[Number(r.dragon_suit)] || 's';
+    const tSuit = SUIT_OF[Number(r.tiger_suit)] || 's';
+    const put = (side, card, s) => {
+      const html = this.cardEl(card, s);
+      const z = this.q(`[data-cards="${side}"]`);
+      if (z) z.innerHTML = html;
+      const f = this.q(`[data-fcard="${side}"]`);
+      if (f) f.innerHTML = html;
+    };
+    put('dragon', r.dragon_card, dSuit);
+    sound.card();
+    await this.wait(430);
+    put('tiger', r.tiger_card, tSuit);
+    sound.card();
+    await this.wait(380);
+    if (this.destroyed) return;
+
+    /* 3) 승자 · 배수 */
+    const w = r.winner;
+    const arena = this.q('[data-arena]');
+    arena?.classList.add('is-result');
+    const label = { dragon: '용', tiger: '호', tie: '무' }[w] || '결과';
+    const wb = this.q('[data-winbar]');
+    if (wb) {
+      wb.hidden = false;
+      wb.textContent = w === 'tie' && r.suited_tie ? '적절한 무' : label;
+      wb.classList.add(w === 'tiger' ? 'is-tiger' : w === 'tie' ? 'is-tie' : 'is-dragon');
+    }
+    if (dm > 1) this.q('[data-mult-d]').textContent = `${dm}x`;
+    if (tm > 1) this.q('[data-mult-t]').textContent = `${tm}x`;
+    /* 무·적절한 무 지급 배수 — 이긴 카드의 라이트닝 배수를 곱해 표시 */
+    const tieM = w === 'tie' ? dm * tm : (w === 'tiger' ? tm : dm);
+    const fmtM = (v) => (Number.isInteger(v) ? `${v}x` : `${v.toFixed(2)}x`);
+    const to = this.q('[data-tie-odds]');
+    if (to) to.textContent = fmtM(6.5 * tieM);
+    const so = this.q('[data-stie-odds]');
+    if (so) so.textContent = fmtM(20 * tieM);
+    /* 적중 카드 강조 */
+    this.q(`[data-cards="dragon"] .xxc`)?.classList.toggle('is-lightning', dm > 1);
+    this.q(`[data-fcard="dragon"] .xxc`)?.classList.toggle('is-lightning', dm > 1);
+    this.q(`[data-cards="tiger"] .xxc`)?.classList.toggle('is-lightning', tm > 1);
+    this.q(`[data-fcard="tiger"] .xxc`)?.classList.toggle('is-lightning', tm > 1);
+    if (w === 'dragon' && dm > 1) this.q('[data-fm="dragon"]').textContent = `${dm}x`;
+    if (w === 'tiger' && tm > 1) this.q('[data-fm="tiger"]').textContent = `${tm}x`;
+    /* 구역 표시 */
+    const bets = r.bets || [];
+    this.$$('[data-bet-type]').forEach((el) => {
+      const type = el.dataset.betType;
+      const z = bets.find((b) => b.bet_type === type);
+      const win = (type === 'dragon' && w === 'dragon') || (type === 'tiger' && w === 'tiger')
+        || (type === 'tie' && w === 'tie') || (type === 'suited_tie' && r.suited_tie);
+      el.classList.toggle('is-win', !!win);
+      el.classList.toggle('is-lose', !win && !!z);
+    });
+    if (w === 'tie' || r.suited_tie) sound.win();
+    await this.wait(320);
   }
 
-  doubleBets() {
-    const total = this.totalBet();
-    if (this.phase === 'betting' && total > 0 && total * 2 + this.feeOf(total * 2) > this.ctx.balance()) {
-      toast('라이트닝 피를 포함하면 두 배로 늘릴 잔고가 부족합니다.', { type: 'err' });
-      return;
-    }
-    super.doubleBets();
-  }
+  showResult(res) { /* 결과는 무대·아레나·도크에 직접 표시한다 */ }
+  showSpectatorResult() {}
+  clearResult() {}
 
-  rebet() {
-    const list = this.lastBets;
-    if (this.phase === 'betting' && list?.length) {
-      const total = list.reduce((s, b) => s + b.amount, 0);
-      if (total + this.feeOf(total) > this.ctx.balance()) {
-        toast(`라이트닝 피를 포함하면 잔고가 부족합니다. 필요 ₩${fmt(total + this.feeOf(total))}`, { type: 'err' });
-        return;
-      }
-    }
-    super.rebet();
+  destroy() {
+    super.destroy();
   }
 }
 
 /* ============================================================
    🏇 레이스 트랙
+   ============================================================ */
+/* ============================================================
+   🏇 레이스 트랙 (v15 실화면 · CRT · 16비트 픽셀 경마)
    ============================================================ */
 class RaceTrackTable extends TableBase {
   constructor(ctx, game) {
@@ -5439,17 +6067,18 @@ class RaceTrackTable extends TableBase {
       live: true,
       road: false,
       pays: [
-        ['우승마 단승', '1.05× ~ 89×'], ['환수율 (RTP)', '96.00%'],
-        ['경주 구성', '강 2 · 중 2 · 약 2 (50마리 풀)'], ['지원 베팅', '단승(Win)만'],
+        ['우승마 단승', '1.05× ~ 89×'],
+        ['환수율 (RTP)', '96.00%'],
+        ['경주 구성', '강 2 · 중 2 · 약 2 (50마리 풀)'],
+        ['지원 베팅', '단승(Win)만'],
       ],
       rules: [
         'Evolution Race Track 룰입니다. 50마리 중 매 경주 6마리가 출전하고, 우승마 한 마리만 맞히면 됩니다.',
-        '출전마는 강한 말 2 · 평균 2 · 약한 말 2로 구성되며, 1번 레인이 가장 강하고 6번이 가장 약합니다.',
+        '출전마는 강한 말 2 · 평균 2 · 약한 말 2로 구성되며, 강한 말일수록 배당이 낮습니다.',
         '말마다 배당이 다르고 경주마다 바뀝니다. 배당은 그 경주에서 계산된 우승 확률에 따라 정해지며 환수율은 96%입니다.',
         '베팅 마감 후 RNG로 우승마가 결정됩니다. 우승마에 건 베팅만 지급되고 나머지는 잃습니다. 복식·연승·플레이스 베팅은 없습니다.',
       ],
       tip: '레이스 트랙은 단승만 지원합니다. 6마리 모두 또는 일부에 동시에 베팅할 수 있습니다.',
-      stage: () => this.stageHTML(),
       init: (s) => s.initRace(),
       clearStage: (s) => s.clearRace(),
       animate: (s, res) => s.runRace(res),
@@ -5458,38 +6087,64 @@ class RaceTrackTable extends TableBase {
     this.lineup = [];
     this._lineupNo = null;
     this.racing = false;
+    this.betMark = {};   // lane -> 마지막에 보여 준 내 베팅
   }
 
-  stageHTML() {
+  /* ---------------- 마크업 ---------------- */
+  shellHTML() {
     const lanes = [1, 2, 3, 4, 5, 6];
+    const card = (l) => `
+      <button type="button" class="rct__card is-small-zone" data-bet-type="horse" data-bet-value="${l}" data-bet-label="${l}번마" aria-label="${l}번마 베팅">
+        <span class="rct__num ${l % 2 === 0 ? 'c' + l : ''}" style="background:${PX_COLOR[l - 1]}">${l}</span>
+        <span class="rct__info">
+          <span class="rct__topline"><b class="rct__odds" data-rt-od="${l}">—</b><span class="rct__name" data-rt-name="${l}">—</span></span>
+          <span class="rct__meta" data-rt-meta="${l}">내 베팅 —</span>
+        </span>
+        <span class="betspot" data-betspot></span>
+      </button>`;
     return `
-      <div class="rt">
-        <div class="rt__top">
-          <span class="rt__title">RACE TRACK</span>
-          <span class="rt__sub">6 RUNNERS · WIN</span>
+    <div class="rct" data-rct>
+      <div class="rct__crt">
+        <div class="rct__top">
+          <a class="rct__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
+          <span class="rct__btn" aria-hidden="true">○</span>
+          <span class="rct__btn" aria-hidden="true">|</span>
+          <span class="rct__btn" aria-hidden="true">||</span>
+          <span class="rct__bar" aria-hidden="true"><span></span><i data-racebar></i></span>
+          <b class="rct__clock" data-clock2>—</b>
         </div>
-        <div class="rt__recent" data-rt-recent><span class="rt__recent-wait">최근 우승</span></div>
-        <div class="rt__track" data-rt-track>
-          <div class="rt__finish" aria-hidden="true"></div>
-          ${lanes.map((l) => `
-            <div class="rt__lane" data-rt-lane="${l}">
-              <span class="rt__lane-no">${l}</span>
-              <div class="rt__rail">
-                <span class="rt__runner" data-rt-runner="${l}">${horseSVG(l)}</span>
-              </div>
-              <span class="rt__lane-name" data-rt-name="${l}">—</span>
-            </div>`).join('')}
+        <div class="rct__frame">
+          <div class="rct__sky"></div>
+          <div class="rct__dirt">
+            <div class="rct__start" aria-hidden="true"></div>
+            <div class="rct__lanes" data-lanes>
+              ${lanes.map((l) => `<div class="rct__lane" data-rt-lane="${l}"><span class="rct__runner" data-rt-runner="${l}">${pixelHorse(l)}</span></div>`).join('')}
+            </div>
+          </div>
+          <div class="rct__infield">
+            <b class="rct__dist">100</b><b class="rct__dist">80</b>
+            <div class="rct__tv" data-tv><i></i><span>LIVE CAM</span></div>
+            <b class="rct__dist">60</b>
+            <div class="rct__crowd" aria-hidden="true"><i></i><i style="background:#3b82f6"></i><i style="background:#eab308"></i><i style="background:#a855f7"></i></div>
+            <div class="rct__winner" data-winner aria-live="polite"></div>
+          </div>
         </div>
-        <div class="rt__board" data-rt-board>
-          ${lanes.map((l) => `
-            <button type="button" class="rt__bet is-small-zone" data-bet-type="horse" data-bet-value="${l}" data-bet-label="${l}번마">
-              <span class="rt__bet-no">${l}</span>
-              <span class="rt__bet-nm" data-rt-betname="${l}">—</span>
-              <b class="rt__bet-od" data-rt-od="${l}">—</b>
-              <span class="betspot" data-betspot></span>
-            </button>`).join('')}
-        </div>
-      </div>`;
+      </div>
+      <div class="rct__grid" data-grid aria-label="우승마 베팅">
+        ${lanes.map(card).join('')}
+      </div>
+      ${shotDock(this)}
+    </div>`;
+  }
+
+  mount(host) {
+    this.host = host;
+    host.innerHTML = this.shellHTML();
+    this.bindShell();
+    this.bindZones();
+    this.renderTotal();
+    this.paintFoot();
+    this.startLive();
   }
 
   initRace() { this.renderRecent(); }
@@ -5501,62 +6156,103 @@ class RaceTrackTable extends TableBase {
     if (data?.horses) this.renderLineup(data, r.no);
   }
 
+  /* ---------------- 출전마 · 배당 ---------------- */
   renderLineup(data, roundNo) {
-    const horses = data.horses || [];
+    const horses = (data && data.horses) || [];
     if (!horses.length) return;
-    if (this._lineupNo === roundNo) return;
+    if (this._lineupNo === roundNo && this.lineup.length) return;
     this._lineupNo = roundNo;
     this.lineup = horses;
     horses.forEach((h) => {
       const lane = Number(h.lane);
       const name = this.q(`[data-rt-name="${lane}"]`);
       if (name) name.textContent = h.name;
-      const bn = this.q(`[data-rt-betname="${lane}"]`);
-      if (bn) bn.textContent = h.name;
       const od = this.q(`[data-rt-od="${lane}"]`);
-      if (od) od.textContent = `${(h.mult_x100 / 100).toFixed(2)}×`;
-      const btn = this.q(`.rt__bet[data-bet-value="${lane}"]`);
-      if (btn) {
-        btn.dataset.betLabel = `${lane}번마 ${h.name}`;
-        btn.classList.toggle('is-fav', Number(h.mult_x100) === Math.min(...horses.map((x) => Number(x.mult_x100))));
-      }
+      if (od) od.textContent = this.oddsText(h.mult_x100);
+      const btn = this.q(`.rct__card[data-bet-value="${lane}"]`);
+      if (btn) btn.dataset.betLabel = `${lane}번마 ${h.name}`;
+    });
+    this.paintMeta();
+  }
+
+  oddsText(multX100) {
+    const m = Number(multX100) / 100;
+    if (!Number.isFinite(m) || m <= 1) return '—';
+    const o = Math.round((m - 1) * 100) / 100;
+    return `${Number.isInteger(o) ? o.toFixed(0) : o.toFixed(2).replace(/0$/, '')}:1`;
+  }
+
+  paintMeta() {
+    [1, 2, 3, 4, 5, 6].forEach((l) => {
+      const el = this.q(`[data-rt-meta="${l}"]`);
+      if (!el) return;
+      const amt = this.bets.get(`horse|${l}`)?.amount || 0;
+      el.innerHTML = amt > 0 ? `내 베팅 <b>₩${fmt(amt)}</b>` : '내 베팅 —';
     });
   }
 
-  clearRace() {
-    this.racing = false;
-    this.$$('[data-rt-runner]').forEach((el) => { el.style.transform = 'translateX(0)'; el.classList.remove('is-go'); });
-    this.$$('.rt__lane').forEach((el) => el.classList.remove('is-winner'));
-    this.$$('.rt__bet').forEach((el) => el.classList.remove('is-win', 'is-lose'));
-    this.$barrier = null;
+  renderTotal() {
+    super.renderTotal();
+    this.paintMeta();
+    this.paintFoot();
   }
 
+  paintFoot() { paintDockFoot(this); }
+
+  clearRace() {
+    this.racing = false;
+    this.$$('[data-rt-runner]').forEach((el) => {
+      el.style.transform = 'translateX(0)';
+      el.classList.remove('is-go');
+    });
+    this.$$('.rct__lane').forEach((el) => el.classList.remove('is-winner'));
+    this.$$('.rct__card').forEach((el) => el.classList.remove('is-win', 'is-lose', 'is-picked'));
+    const bar = this.q('[data-racebar]');
+    if (bar) bar.style.width = '0%';
+    const win = this.q('[data-winner]');
+    if (win) { win.classList.remove('is-on'); win.textContent = ''; }
+    this.q('[data-tv]')?.classList.remove('is-live');
+  }
+
+  /* ---------------- 경주 연출 ---------------- */
   async runRace(res) {
     const r = res.result || {};
     const horses = (r.horses && r.horses.length) ? r.horses : this.lineup;
     const winner = Number(r.winner_lane);
     if (!horses?.length || this.racing) return;
     this.racing = true;
-    const rail = this.q('[data-rt-runner="1"]')?.parentElement;
-    const width = Math.max(220, rail?.clientWidth || 300);
-    const dur = Math.min(7000, Number(r.race_ms) || 6000);
+    const wrap = this.q('[data-lanes]');
+    const width = Math.max(200, wrap?.clientWidth || 300);
+    const travel = Math.max(60, width - 74);
+    const dur = Math.min(6800, Number(r.race_ms) || 6000);
+    const order = horses.map((h) => Number(h.lane));
     const finish = horses.map((h) => {
       if (Number(h.lane) === winner) return 1;
       const p = Math.max(0.01, Math.min(1, (Number(h.prob_bp) || 100) / 10000));
-      return Math.min(0.965, 0.58 + (1 - p) * 0.4 + Math.random() * 0.03);
+      return Math.min(0.972, 0.6 + (1 - p) * 0.34 + Math.random() * 0.03);
     });
+    this.q('[data-tv]')?.classList.add('is-live');
+    const bar = this.q('[data-racebar]');
+    const beat = new Map();
     await new Promise((done) => {
       const t0 = performance.now();
       const frame = (t) => {
         const p = Math.min(1, (t - t0) / dur);
+        if (bar) bar.style.width = `${Math.round(p * 100)}%`;
         horses.forEach((h, i) => {
           const el = this.q(`[data-rt-runner="${h.lane}"]`);
           if (!el) return;
-          const e = 1 - Math.pow(1 - p, 2.3);
-          const wobble = Math.sin(p * 22 + i * 1.7) * 0.006 * (1 - p);
+          const e = 1 - Math.pow(1 - p, 1.7);
+          const wobble = Math.sin(p * 20 + i * 1.9) * 0.008 * (1 - p);
           const x = Math.max(0, Math.min(1, e * finish[i] + wobble));
-          el.style.transform = `translateX(${x * (width - 46)}px)`;
-          if (p > 0.02 && !el.classList.contains('is-go')) el.classList.add('is-go');
+          el.style.transform = `translateX(${(x * travel).toFixed(1)}px)`;
+          if (p > 0.03 && !el.classList.contains('is-go')) el.classList.add('is-go');
+          /* 달리는 소리 — 말마다 조금씩 다르게 */
+          const k = Math.floor(x * 7);
+          if (p > 0.05 && p < 0.96 && beat.get(h.lane) !== k) {
+            beat.set(h.lane, k);
+            if (Math.random() < 0.06) sound.tick();
+          }
         });
         if (p < 1) requestAnimationFrame(frame); else done();
       };
@@ -5564,16 +6260,34 @@ class RaceTrackTable extends TableBase {
     });
     if (this.destroyed) { this.racing = false; return; }
     this.q(`[data-rt-lane="${winner}"]`)?.classList.add('is-winner');
-    this.$$('.rt__bet').forEach((btn) => {
+    this.$$('.rct__card').forEach((btn) => {
       const lane = Number(btn.dataset.betValue);
       const z = (r.bets || []).find((b) => b.bet_type === 'horse' && String(b.value) === String(lane));
       if (lane === winner) btn.classList.add('is-win');
       else if (z) btn.classList.add('is-lose');
-      else btn.classList.add('is-lose');
     });
+    const horse = horses.find((h) => Number(h.lane) === winner);
+    const win = this.q('[data-winner]');
+    if (win) {
+      win.textContent = `${winner}번 ${horse?.name || r.winner_name || ''} 우승`;
+      win.classList.add('is-on');
+    }
+    this.q('[data-tv]')?.classList.remove('is-live');
     sound.win();
     this.racing = false;
     await this.wait(350);
+  }
+
+  /* ---------------- 타이머 ---------------- */
+  tickLive() {
+    super.tickLive();
+    const el = this.q('[data-clock2]');
+    if (!el) return;
+    if (this.phase !== 'betting' || !this.deadline) { el.textContent = '—'; el.classList.add('is-off'); return; }
+    el.classList.remove('is-off');
+    const left = Math.max(0, (this.deadline - this.serverNow()) / 1000);
+    el.textContent = `${Math.ceil(left)}s`;
+    el.classList.toggle('is-closing', left <= 4);
   }
 
   winTag(outcome) {
@@ -5611,13 +6325,14 @@ class RaceTrackTable extends TableBase {
   }
 }
 
+
 /* ============================================================
    게임 등록
    ============================================================ */
 const CLASSES = {
   baccarat: BaccaratTable,
   'lightning-baccarat': LightningBaccaratTable,
-  'xxxtreme-baccarat': LightningBaccaratTable,
+  'xxxtreme-baccarat': XXXtremeBaccaratTable,
   'lightning-roulette': LightningRouletteTable,
   'lightning-dragon-tiger': LightningDragonTigerTable,
   'race-track': RaceTrackTable,
