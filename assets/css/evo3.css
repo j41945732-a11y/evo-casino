@@ -290,7 +290,7 @@
 .xx__sleeves i:nth-child(2)::after { right: auto; left: -8px; }
 .xx__felt {
   position: absolute; left: 0; right: 0; top: clamp(56px, 8vh, 66px); bottom: 70px;
-  display: flex; justify-content: space-around; align-items: flex-start; padding: 0 10px;
+  display: flex; justify-content: space-between; align-items: flex-start; padding: 0 22px;
 }
 .xx__fcol { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; }
 .xx__fcol > b {
@@ -711,8 +711,8 @@
 .xx .xxf.is-hit { box-shadow: none; }
 .xx .xxf.is-hit .rc { box-shadow: 0 0 0 2px #fbbf24, 0 0 14px rgba(251,191,36,.9); }
 .xx .xxf.is-hit .xxf__tag { top: -11px; }
-.xxz__cards .rc { --cw: 24px; }
-.xxz__cards .rc.is-hor { --cw: 21px; }
+.xxz__cards .rc { --cw: 20px; }
+.xxz__cards .rc.is-hor { --cw: 17px; }
 
 .ldt { background: #0b0c10; }
 .ldt__betview { position: absolute; inset: 0; }

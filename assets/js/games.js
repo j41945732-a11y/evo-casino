@@ -5710,9 +5710,10 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   }
 
   /* ---------------- 카드 ---------------- */
-  feltCardHTML(card, suit, { horiz = false, tag = '' } = {}) {
+  feltCardHTML(card, suit, { horiz = false, tag = '', cw = 0 } = {}) {
     /* 실사 카드 — 가로(3번째 카드)는 카드 자체를 90° 돌려 그린다 */
-    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}">${realCard(card, suit, { cw: horiz ? 30 : 34 })}
+    const size = cw || (horiz ? 28 : 31);
+    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}">${realCard(card, suit, { cw: size })}
       ${tag ? `<span class="xxf__tag">${tag}x</span>` : ''}</span>`;
   }
 
@@ -5729,7 +5730,7 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   addZoneCard(side, card, suit, horiz, tag) {
     const host = this.q(`[data-zcards="${side}"]`);
     if (!host) return;
-    const html = this.feltCardHTML(card, suit, { horiz, tag });
+    const html = this.feltCardHTML(card, suit, { horiz, tag, cw: horiz ? 17 : 20 });
     if (horiz && side === 'player') host.insertAdjacentHTML('afterbegin', html);
     else host.insertAdjacentHTML('beforeend', html);
   }
