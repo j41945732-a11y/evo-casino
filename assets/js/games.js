@@ -4132,6 +4132,7 @@ class SicboTable extends TableBase {
     await s.wait(160);
 
     /* 4) 주사위 정지 + 돔 위 큰 주사위 */
+    s.root?.classList.remove('is-rolling');
     s.setDieFaces(dice);
     s.setResultDice(dice);
     s.$$('[data-die]').forEach((d, i) => {

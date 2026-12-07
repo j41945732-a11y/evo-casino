@@ -531,7 +531,8 @@
   width: 196px;
   z-index: 40;
 }
-.sbv.is-rolling .sbv__betools { visibility: hidden; pointer-events: none; }
+.sbv.is-rolling .sbv__betools,
+.sbv.is-zoom .sbv__betools { visibility: hidden; pointer-events: none; }
 
 /* ---------------- 5. 하단 바 ---------------- */
 .sbv__foot {
