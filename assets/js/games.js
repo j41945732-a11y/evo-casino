@@ -4318,8 +4318,8 @@ class CrazyWheel {
       ctx.closePath();
       ctx.fillStyle = g;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(70,38,12,.45)';
-      ctx.lineWidth = Math.max(.5, r * .005);
+      ctx.strokeStyle = 'rgba(255,255,255,.22)';
+      ctx.lineWidth = Math.max(.4, r * .004);
       ctx.stroke();
 
       const a = a0 + seg / 2;
@@ -4380,31 +4380,32 @@ class CrazyWheel {
         ctx.shadowBlur = 0;
         ctx.restore();
       } else {
-        /* 숫자 방패 명패 */
+        /* 숫자 명패 (모서리 둥근 사각 + 흰 숫자) */
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(a + Math.PI / 2);
         ctx.translate(0, -r * .745);
-        const w = r * .034;
-        const h = r * .050;
+        const w = r * .036;
+        const h = r * .046;
+        const rad = Math.max(1, r * .014);
         ctx.beginPath();
-        ctx.moveTo(-w, -h);
-        ctx.lineTo(w, -h);
-        ctx.lineTo(w, h * .45);
-        ctx.lineTo(0, h * 1.5);
-        ctx.lineTo(-w, h * .45);
+        ctx.moveTo(-w + rad, -h);
+        ctx.arcTo(w, -h, w, h, rad);
+        ctx.arcTo(w, h, -w, h, rad);
+        ctx.arcTo(-w, h, -w, -h, rad);
+        ctx.arcTo(-w, -h, w, -h, rad);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(14,9,16,.9)';
+        ctx.fillStyle = 'rgba(12,8,18,.92)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,.4)';
-        ctx.lineWidth = Math.max(.4, r * .004);
+        ctx.strokeStyle = 'rgba(255,244,214,.55)';
+        ctx.lineWidth = Math.max(.4, r * .0045);
         ctx.stroke();
         ctx.fillStyle = '#FFFDF6';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const fs = Math.max(3.8, r * (s.key === '10x' ? .046 : .058));
+        const fs = Math.max(4, r * (s.key === '10x' ? .048 : .06));
         ctx.font = `700 ${fs}px Georgia, "Times New Roman", serif`;
-        ctx.fillText(CT_NUM[s.key] || '', 0, -h * .12);
+        ctx.fillText(CT_NUM[s.key] || '', 0, 0.2);
         ctx.restore();
       }
     }
