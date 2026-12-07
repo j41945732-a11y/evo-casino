@@ -820,10 +820,13 @@ body.is-crazy #toasts .toast { pointer-events: none; }
   .ctv { align-items: center; background: #03100A; }
   .ctv__strip, .ctv__studio, .ctv__board, .ctv__dock, .ctv__foot { width: 100%; max-width: 720px; }
   .ctv__studio { flex: 0 0 37%; max-height: 336px; }
-  .ctv__wheelwrap { width: 60%; max-width: 296px; top: 16px; }
+  .ctv__wheelwrap { width: 66%; max-width: 330px; top: 14px; }
   .ctv__ring { width: 58px; height: 58px; }
   .ctv__ring b { font-size: 21px; }
-  .ctv__ts { width: 208px; height: 50px; }
+  .ctv__ts { width: 236px; height: 48px; }
+  .ctv__ts-reel.is-seg { font-size: 10px; }
+  .ctv__ts-reel.is-mult { font-size: 22px; }
+  .ctv__dealer { height: 72%; }
   .ctv__crest { max-width: 82px; }
   .ctv__crest b { font-size: 30px; }
   .ctv__ink b { font-size: 22px; }
