@@ -356,7 +356,8 @@
 }
 .xxz.is-win { box-shadow: 0 0 0 2px #fde047 inset, 0 0 18px rgba(253,224,71,.5); }
 .xxz.is-lose { box-shadow: inset 0 0 0 999px rgba(0,0,0,.22); }
-.xx__main .xxz .betspot { left: 10px; top: 9px; bottom: auto; transform: none; justify-content: flex-start; }
+.xx__main .xxz .betspot { left: 10px; top: auto; bottom: 8px; transform: none; justify-content: flex-start; }
+.xxz--p .xxz__mult { right: auto; left: 10px; }
 .xx__main .xxz--t .betspot { left: 50%; top: auto; bottom: 4px; transform: translateX(-50%); }
 .xxz--t .xxz__lab { font-size: 12px; gap: 3px; }
 .xxz--t .xxz__lab i { font-size: 10px; }
