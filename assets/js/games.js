@@ -3850,9 +3850,15 @@ class SicboTable extends TableBase {
   }
 
   mount(host) {
+    document.body.classList.add('is-sicbo');
     super.mount(host);
     this.root = this.q('.sbv');
     this.paintRing(15);
+  }
+
+  destroy() {
+    document.body.classList.remove('is-sicbo');
+    super.destroy();
   }
 
   /* ---------------- 상단 최근 합계 바 ---------------- */

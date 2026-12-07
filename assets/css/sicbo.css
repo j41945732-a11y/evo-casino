@@ -531,6 +531,9 @@
   z-index: 12;
 }
 
+/* 토스트는 읽기만 하고 탭을 가로막지 않는다 — 베팅판 아래쪽 칸이 가려지지 않게 */
+body.is-sicbo #toasts .toast { pointer-events: none; }
+
 /* ---------------- 6. 데스크톱 ---------------- */
 @media (min-width: 900px) {
   .sbv { align-items: center; background: #14030A; }
