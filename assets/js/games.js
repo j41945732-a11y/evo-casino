@@ -854,7 +854,7 @@ class TableBase {
     const handsHTML = hands.length ? hands.map((h) => `
       <div class="thd__hand${h.win ? ' is-win' : ''}">
         <span class="thd__hlabel">${esc(h.label)}</span>
-        <span class="thd__hcards">${h.cards.map((c) => realCard(c.rank, c.suit, { cw: 30, horizontal: !!c.hor, flip: false })).join('')}</span>
+        <span class="thd__hcards">${h.cards.map((c) => realCard(c.rank, c.suit, { cw: c.hor ? 34 : 30, horizontal: !!c.hor, flip: false, rankScale: 1.1 })).join('')}</span>
         <b class="thd__hscore">${esc(h.score)}</b>
       </div>`).join('') : '';
     const betRows = bets.length ? bets.map((b) => `
