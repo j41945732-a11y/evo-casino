@@ -498,8 +498,8 @@
 /* 구역 안 카드 */
 .xxz__cards { position: relative; z-index: 2; display: flex; gap: 4px; align-items: center; justify-content: center; margin-bottom: 26px; }
 .xxz__cards:empty { display: none; }
-.xxz__cards .xxf { width: 28px; height: 40px; flex-direction: column; gap: 1px; font-size: 11px; }
-.xxz__cards .xxf.horiz { width: 38px; height: 26px; flex-direction: row; font-size: 11px; }
+.xxz__cards .xxf { width: 26px; height: 36px; flex-direction: column; gap: 1px; font-size: 10.5px; }
+.xxz__cards .xxf.horiz { width: 34px; height: 24px; flex-direction: row; font-size: 10.5px; }
 .xxz__cards .xxf__tag { top: -11px; font-size: 9px; }
 
 /* 실시간 배당 */
