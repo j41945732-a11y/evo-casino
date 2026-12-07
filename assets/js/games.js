@@ -7,16 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612302';
+import { api } from './api.js?v=202612303';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612302';
+} from './ui.js?v=202612303';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612302';
-import { sound } from './sound.js?v=202612302';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612302';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612302';
+} from './art.js?v=202612303';
+import { sound } from './sound.js?v=202612303';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612303';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612303';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -26,6 +26,27 @@ const SHEET_ICO = {
   help: sheetIco('<circle cx="12" cy="12" r="8.6"/><path d="M9.7 9.3a2.4 2.4 0 1 1 3.6 2.1c-.7.4-1.2.9-1.2 1.8v.4"/><circle cx="12" cy="16.6" r="1" fill="currentColor" stroke="none"/>'),
   updown: sheetIco('<path d="M8.4 20V4.6M5.2 7.8 8.4 4.6l3.2 3.2"/><path d="M15.6 4v15.4M12.4 16.2l3.2 3.2 3.2-3.2"/>'),
 };
+
+/* 게임 기록 시트용 — 영문 게임명 · 한국식 날짜/시각 */
+const GAME_EN_NAME = {
+  baccarat: 'Baccarat', roulette: 'Roulette', blackjack: 'Blackjack', sicbo: 'Sic Bo',
+  'dragon-tiger': 'Dragon Tiger', slots: 'Slots', 'crazy-time': 'Crazy Time', 'coin-flip': 'Coin Flip',
+  'lightning-roulette': 'Lightning Roulette', 'lightning-baccarat': 'Lightning Baccarat',
+  'xxxtreme-baccarat': 'XXXtreme Lightning Baccarat', 'lightning-dragon-tiger': 'Lightning Dragon Tiger',
+  'race-track': 'Race Track',
+};
+const KO_DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const pad2 = (n) => String(n).padStart(2, '0');
+function historyClock(d) {
+  const h = d.getHours();
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+function historyDay(d) {
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${KO_DAYS[d.getDay()]}요일`;
+}
+function historyFullDate(d) {
+  return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}. ${historyClock(d)}`;
+}
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -602,8 +623,9 @@ class TableBase {
   }
 
   /* ============================================================
-     ≡ 메뉴 바텀 시트 (v20 · 모든 게임 공용)
-       화면 아래에서 190ms 로 올라온다. 메뉴 6개 + 지급금 & 한도 + 사운드
+     ≡ 메뉴 바텀 시트 (v20.1 · 모든 게임 공용)
+       화면 아래에서 190ms 로 올라오고, 시트 안에서
+       메뉴 → 게임 기록 목록 → 게임 세부정보 로 전환한다.
      ============================================================ */
   openSheet() {
     document.querySelectorAll('[data-tsheet]').forEach((n) => n.remove());
@@ -614,25 +636,14 @@ class TableBase {
       <button type="button" class="tsheet__scrim" data-tsheet-close aria-label="메뉴 닫기" tabindex="-1"></button>
       <section class="tsheet__panel" role="dialog" aria-modal="true" aria-label="테이블 메뉴">
         <span class="tsheet__grip" aria-hidden="true"></span>
-        <div class="tsheet__hd">
-          <b>메뉴</b>
-          <button type="button" class="tsheet__x" data-tsheet-close aria-label="메뉴 닫기">${icons.x}</button>
-        </div>
-        <div class="tsheet__grid">
-          <button type="button" class="tsheet__tile" data-sheet-act="lobby"><span class="tsheet__ico">${icons.home}</span><span>로비</span></button>
-          <button type="button" class="tsheet__tile" data-sheet-act="chat"><span class="tsheet__ico">${SHEET_ICO.chat}</span><span>채팅</span></button>
-          <button type="button" class="tsheet__tile" data-sheet-act="support"><span class="tsheet__ico">${SHEET_ICO.support}</span><span>실시간 지원</span></button>
-          <button type="button" class="tsheet__tile" data-sheet-act="history"><span class="tsheet__ico">${icons.history}</span><span>게임 기록</span></button>
-          <button type="button" class="tsheet__tile" data-sheet-act="settings"><span class="tsheet__ico">${icons.settings}</span><span>설정</span></button>
-          <button type="button" class="tsheet__tile" data-sheet-act="rules"><span class="tsheet__ico">${SHEET_ICO.help}</span><span>플레이 방법</span></button>
-        </div>
-        <div class="tsheet__ft">
-          <button type="button" class="tsheet__pays" data-sheet-act="pays"><span class="tsheet__updown">${SHEET_ICO.updown}</span>지급금 &amp; 한도</button>
-          <button type="button" class="tsheet__snd${sound.muted ? ' is-off' : ''}" data-sheet-snd aria-pressed="${!sound.muted}" aria-label="사운드 ${sound.muted ? '켜기' : '끄기'}">${sound.muted ? icons.soundOff : icons.soundOn}</button>
-        </div>
+        <div class="tsheet__views" data-sheet-views></div>
       </section>`;
     document.body.appendChild(el);
     document.body.classList.add('is-locked');
+    const panel = el.querySelector('.tsheet__panel');
+    const views = el.querySelector('[data-sheet-views]');
+    let cur = 'menu';
+
     const close = () => {
       if (!el.isConnected) return;
       el.classList.remove('is-open');
@@ -643,33 +654,311 @@ class TableBase {
     };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
-    /* 다음 프레임에 is-open — translateY(100%) → 0 (190ms) */
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
     el.querySelectorAll('[data-tsheet-close]').forEach((b) => b.addEventListener('click', close));
-    el.querySelector('[data-sheet-snd]')?.addEventListener('click', (e) => {
-      const btn = e.currentTarget;
-      const muted = sound.toggle();
-      if (!muted) sound.click();
-      btn.innerHTML = muted ? icons.soundOff : icons.soundOn;
-      btn.classList.toggle('is-off', muted);
-      btn.setAttribute('aria-pressed', String(!muted));
-      btn.setAttribute('aria-label', `사운드 ${muted ? '켜기' : '끄기'}`);
-      toast(muted ? '사운드를 껐습니다.' : '사운드를 켰습니다.', { type: 'info', timeout: 1300 });
-    });
-    el.querySelectorAll('[data-sheet-act]').forEach((b) => b.addEventListener('click', () => {
-      const act = b.dataset.sheetAct;
-      sound.click();
-      if (act === 'lobby') { close(); location.hash = '#/lobby'; return; }
-      close();
-      if (act === 'history') this.openHistorySheet();
-      else if (act === 'rules') this.openRulesSheet();
-      else if (act === 'pays') this.openPayLimitSheet();
-      else if (act === 'settings') this.openSheetSettings();
-      else if (act === 'support') this.openSupportSheet();
-      else if (act === 'chat') this.openChatSheet();
-    }));
-    return { close };
+
+    const openList = async () => {
+      paint('list', { loading: true });
+      await this.loadHistoryRows();
+      if (el.isConnected) paint('list');
+    };
+    const sheet = {
+      close,
+      view: (name) => (name === 'list' ? openList() : paint(name)),
+      list: openList,
+    };
+    this._sheet = sheet;
+
+    const paint = (name, opts = {}) => {
+      cur = name;
+      panel.classList.toggle('tsheet__panel--tall', name !== 'menu');
+      let html = '';
+      if (name === 'menu') html = this.sheetMenuHTML();
+      else if (name === 'list') html = this.sheetHistoryListHTML(opts);
+      else html = this.sheetHistoryDetailHTML();
+      views.innerHTML = `<div class="tsheet__view tsheet__view--in" data-sheet-view="${name}">${html}</div>`;
+      views.scrollTop = 0;
+
+      if (name === 'menu') {
+        views.querySelector('[data-sheet-snd]')?.addEventListener('click', (e) => {
+          const btn = e.currentTarget;
+          const muted = sound.toggle();
+          if (!muted) sound.click();
+          btn.innerHTML = muted ? icons.soundOff : icons.soundOn;
+          btn.classList.toggle('is-off', muted);
+          btn.setAttribute('aria-pressed', String(!muted));
+          btn.setAttribute('aria-label', `사운드 ${muted ? '켜기' : '끄기'}`);
+          toast(muted ? '사운드를 껐습니다.' : '사운드를 켰습니다.', { type: 'info', timeout: 1300 });
+        });
+        views.querySelectorAll('[data-sheet-act]').forEach((b) => b.addEventListener('click', () => {
+          const act = b.dataset.sheetAct;
+          sound.click();
+          if (act === 'lobby') { close(); location.hash = '#/lobby'; return; }
+          if (act === 'history') { openList(); return; }
+          close();
+          if (act === 'rules') this.openRulesSheet();
+          else if (act === 'pays') this.openPayLimitSheet();
+          else if (act === 'settings') this.openSheetSettings();
+          else if (act === 'support') this.openSupportSheet();
+          else if (act === 'chat') this.openChatSheet();
+        }));
+      } else {
+        views.querySelectorAll('[data-sheet-back]').forEach((b) => b.addEventListener('click', () => {
+          sound.click();
+          paint(b.dataset.sheetBack || 'menu');
+        }));
+        views.querySelectorAll('[data-tsheet-close]').forEach((b) => b.addEventListener('click', close));
+      }
+
+      if (name === 'list') {
+        views.querySelectorAll('[data-hist-open]').forEach((b) => b.addEventListener('click', () => {
+          sound.click();
+          this._histIdx = Number(b.dataset.histOpen) || 0;
+          paint('detail');
+          views.querySelector('.tsheet__dbody')?.scrollTo?.({ top: 0 });
+        }));
+      }
+
+      if (name === 'detail') {
+        views.querySelector('[data-hist-copy]')?.addEventListener('click', async () => {
+          const row = (this._histRows || [])[this._histIdx];
+          if (!row) return;
+          try {
+            await navigator.clipboard.writeText(String(row.id));
+            toast('게임 ID를 복사했습니다.', { type: 'ok', timeout: 1400 });
+          } catch {
+            toast(`게임 ID: ${row.id}`, { type: 'info', timeout: 4000 });
+          }
+        });
+        const go = (d) => {
+          const rows = this._histRows || [];
+          const next = (this._histIdx || 0) + d;
+          if (next < 0 || next >= rows.length) return;
+          this._histIdx = next;
+          sound.click();
+          paint('detail');
+        };
+        views.querySelector('[data-hist-prev]')?.addEventListener('click', () => go(-1));
+        views.querySelector('[data-hist-next]')?.addEventListener('click', () => go(1));
+      }
+    };
+
+    paint('menu');
+    return sheet;
   }
+
+  /* ---------- 시트: 메뉴 ---------- */
+  sheetMenuHTML() {
+    return `
+      <div class="tsheet__hd">
+        <b>메뉴</b>
+        <button type="button" class="tsheet__x" data-tsheet-close aria-label="메뉴 닫기">${icons.x}</button>
+      </div>
+      <div class="tsheet__grid">
+        <button type="button" class="tsheet__tile" data-sheet-act="lobby"><span class="tsheet__ico">${icons.home}</span><span>로비</span></button>
+        <button type="button" class="tsheet__tile" data-sheet-act="chat"><span class="tsheet__ico">${SHEET_ICO.chat}</span><span>채팅</span></button>
+        <button type="button" class="tsheet__tile" data-sheet-act="support"><span class="tsheet__ico">${SHEET_ICO.support}</span><span>실시간 지원</span></button>
+        <button type="button" class="tsheet__tile" data-sheet-act="history"><span class="tsheet__ico">${icons.history}</span><span>게임 기록</span></button>
+        <button type="button" class="tsheet__tile" data-sheet-act="settings"><span class="tsheet__ico">${icons.settings}</span><span>설정</span></button>
+        <button type="button" class="tsheet__tile" data-sheet-act="rules"><span class="tsheet__ico">${SHEET_ICO.help}</span><span>플레이 방법</span></button>
+      </div>
+      <div class="tsheet__ft">
+        <button type="button" class="tsheet__pays" data-sheet-act="pays"><span class="tsheet__updown">${SHEET_ICO.updown}</span>지급금 &amp; 한도</button>
+        <button type="button" class="tsheet__snd${sound.muted ? ' is-off' : ''}" data-sheet-snd aria-pressed="${!sound.muted}" aria-label="사운드 ${sound.muted ? '켜기' : '끄기'}">${sound.muted ? icons.soundOff : icons.soundOn}</button>
+      </div>`;
+  }
+
+  /* ---------- 시트: 게임 기록 목록 ---------- */
+  async loadHistoryRows() {
+    try {
+      const { history } = await api.history(40);
+      this._histRows = (history || []).filter((r) => r && r.played_at);
+    } catch {
+      this._histRows = [];
+    }
+  }
+
+  sheetHistoryListHTML({ loading = false } = {}) {
+    const head = `
+      <div class="tsheet__hd tsheet__hd--nav">
+        <button type="button" class="tsheet__nav" data-sheet-back="menu" aria-label="메뉴로 돌아가기">${icons.arrowLeft}</button>
+        <b class="tsheet__title"><span class="tsheet__tico">${icons.history}</span>게임 기록</b>
+        <button type="button" class="tsheet__x" data-tsheet-close aria-label="닫기">${icons.x}</button>
+      </div>`;
+    if (loading) {
+      return `${head}<div class="tsheet__hbody"><div class="tsheet__loading"><span class="spinner"></span>게임 기록을 불러오는 중…</div></div>`;
+    }
+    const rows = this._histRows || [];
+    if (!rows.length) {
+      return `${head}<div class="tsheet__hbody"><div class="tsheet__loading">아직 게임 기록이 없습니다.<br>결과가 나오면 자동으로 쌓입니다.</div></div>`;
+    }
+    /* 날짜별 그룹 — 합계는 그날의 베팅·결과 합 */
+    const groups = [];
+    rows.forEach((r, i) => {
+      const d = new Date(r.played_at);
+      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      let g = groups.find((x) => x.key === key);
+      if (!g) {
+        g = { key, at: d, bet: 0, net: 0, items: [] };
+        groups.push(g);
+      }
+      g.bet += Number(r.bet_amount) || 0;
+      g.net += Number(r.net_delta) || 0;
+      g.items.push({ row: r, i, d });
+    });
+    const money = (n) => `₩${fmt(Math.abs(Math.round(n)))}`;
+    const signedMoney = (n) => {
+      const v = Math.round(Number(n) || 0);
+      return `${v > 0 ? '+' : v < 0 ? '-' : ''}₩${fmt(Math.abs(v))}`;
+    };
+    const body = groups.map((g) => `
+      <div class="thg__grp">
+        <div class="thg__date"><span>${historyDay(g.at)}</span><b>${money(g.bet)}</b><b>${signedMoney(g.net)}</b></div>
+        ${g.items.map(({ row, i, d }) => `
+          <button type="button" class="thg__row" data-hist-open="${i}">
+            <span class="thg__t">${historyClock(d)}</span>
+            <span class="thg__n">${esc(row.game_name || row.slug || '')}</span>
+            <b class="thg__b">${money(row.bet_amount)}</b>
+            <b class="thg__r${(Number(row.net_delta) || 0) < 0 ? ' is-neg' : ''}">${signedMoney(row.net_delta)}</b>
+          </button>`).join('')}
+      </div>`).join('');
+    return `${head}
+      <div class="tsheet__cols"><span>베팅</span><span>결과</span></div>
+      <div class="tsheet__hbody">${body}</div>`;
+  }
+
+  /* ---------- 시트: 게임 세부정보 ---------- */
+  sheetHistoryDetailHTML() {
+    const rows = this._histRows || [];
+    const idx = Math.min(Math.max(0, Number(this._histIdx) || 0), Math.max(0, rows.length - 1));
+    this._histIdx = idx;
+    const r = rows[idx];
+    const head = `
+      <div class="tsheet__hd tsheet__hd--nav">
+        <button type="button" class="tsheet__nav" data-sheet-back="list" aria-label="목록으로 돌아가기">${icons.arrowLeft}</button>
+        <b class="tsheet__title">게임 세부정보</b>
+        <button type="button" class="tsheet__x" data-tsheet-close aria-label="닫기">${icons.x}</button>
+      </div>`;
+    if (!r) return `${head}<div class="tsheet__hbody"><div class="tsheet__loading">기록이 없습니다.</div></div>`;
+    const s = r.result_summary || {};
+    const d = new Date(r.played_at);
+    const bet = Number(r.bet_amount) || 0;
+    const payout = Number(r.payout_amount) || 0;
+    const net = Number(r.net_delta) || 0;
+    const signed = (n) => `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(Math.round(n)))}`;
+    const mode = this.historyModeOf(r);
+    const hands = this.historyHands(r);
+    const bets = Array.isArray(s.bets) ? s.bets.filter((b) => b && Number(b.bet) > 0) : [];
+    const sumBet = bets.reduce((a, b) => a + (Number(b.bet) || 0), 0) || bet;
+    const sumPay = bets.reduce((a, b) => a + (Number(b.payout) || 0), 0) || payout;
+    const handsHTML = hands.length ? hands.map((h) => `
+      <div class="thd__hand${h.win ? ' is-win' : ''}">
+        <span class="thd__hlabel">${esc(h.label)}</span>
+        <span class="thd__hcards">${h.cards.map((c) => realCard(c.rank, c.suit, { cw: 30, horizontal: !!c.hor, flip: false })).join('')}</span>
+        <b class="thd__hscore">${esc(h.score)}</b>
+      </div>`).join('') : '';
+    const betRows = bets.length ? bets.map((b) => `
+      <div class="thd__brow">
+        <span>${esc(this.historyBetLabel(b))}</span>
+        <b>₩${fmt(Number(b.bet) || 0)}</b>
+        <b>₩${fmt(Number(b.payout) || 0)}</b>
+      </div>`).join('') : `
+      <div class="thd__brow"><span>${esc(this.historyBetLabel({ bet_type: s.winner || '' }))}</span><b>₩${fmt(bet)}</b><b>₩${fmt(payout)}</b></div>`;
+    const showTable = bets.length > 0;
+    return `${head}
+      <div class="tsheet__dbody">
+        <section class="thd__card">
+          <div class="thd__top">
+            <b class="thd__name">${esc(r.game_name || r.slug || '')}</b>
+            <button type="button" class="thd__copy" data-hist-copy aria-label="게임 ID 복사">${icons.copy}</button>
+          </div>
+          <span class="thd__when">${historyFullDate(d)}</span>
+          <div class="thd__kv"><span>게임</span><b>${esc(GAME_EN_NAME[r.slug] || r.slug || '')}</b></div>
+          <div class="thd__kv"><span>게임 ID</span><b class="thd__id">${esc(r.id || '—')}</b></div>
+        </section>
+        <section class="thd__card">
+          <div class="thd__kv thd__kv--money"><span>총 베팅금</span><b>₩${fmt(bet)}</b></div>
+          <div class="thd__kv thd__kv--money"><span>총 상금</span><b>₩${fmt(payout)}</b></div>
+          <div class="thd__kv thd__kv--money"><span>결과</span><b class="thd__net">${signed(net)}</b></div>
+        </section>
+        ${mode ? `<section class="thd__card thd__card--mode"><div class="thd__kv"><span>모드</span><b class="thd__mode">${esc(mode)}</b></div></section>` : ''}
+        ${handsHTML}
+        ${showTable ? `
+        <div class="thd__tbl">
+          <div class="thd__trow thd__trow--hd"><span>베팅 유형</span><b>베팅</b><b>승</b></div>
+          ${betRows}
+          <div class="thd__trow thd__trow--sum"><span>합계</span><b>₩${fmt(bet)}</b><b>₩${fmt(payout)}</b></div>
+        </div>` : ''}
+      </div>
+      <div class="thd__foot">
+        <button type="button" class="thd__navbtn" data-hist-prev aria-label="이전 기록"${idx <= 0 ? ' disabled' : ''}>${icons.arrowLeft}</button>
+        <span class="thd__footdate">${historyFullDate(d)}</span>
+        <button type="button" class="thd__navbtn" data-hist-next aria-label="다음 기록"${idx >= rows.length - 1 ? ' disabled' : ''}>${icons.arrowRight}</button>
+      </div>`;
+  }
+
+  /* 기록 표시 도우미 */
+  historyModeOf(r) {
+    const s = r?.result_summary || {};
+    if (Number(s.fee_pct) > 0) return `라이트닝 피 ${s.fee_pct}%`;
+    if (r?.slug === 'baccarat') {
+      /* 뱅커 베팅이 이긴 판이면 지급 배율로 모드를 알 수 있다: 2.00×=노 커미션 · 1.95×=커미션 5% */
+      const b = (s.bets || []).find((x) => x && x.bet_type === 'banker' && Number(x.bet) > 0);
+      if (b && Number(b.payout) > 0) return Number(b.payout) === Number(b.bet) * 2 ? '노 커미션' : '커미션 5%';
+      return '';
+    }
+    return '';
+  }
+
+  /* 기록의 실제 카드 — 바카라(플레이어/뱅커) · 드래곤 타이거(용/호). 3번째 카드는 가로 */
+  historyHands(r) {
+    const s = r?.result_summary || {};
+    const suitOf = (i) => SUIT_OF[Number(i)] || 's';
+    const mk = (cards, suits) => (Array.isArray(cards) ? cards : []).map((c, i) => ({ rank: c, suit: suitOf((suits || [])[i]), hor: i === 2 }));
+    if (Array.isArray(s.player_cards) || Array.isArray(s.banker_cards)) {
+      const w = s.winner;
+      const out = [];
+      out.push({
+        label: w === 'player' ? '플레이어 승리' : '플레이어',
+        cards: mk(s.player_cards, s.player_suits),
+        score: String(s.player_total ?? ''),
+        win: w === 'player',
+      });
+      out.push({
+        label: w === 'banker' ? '뱅커 승리' : '뱅커',
+        cards: mk(s.banker_cards, s.banker_suits),
+        score: String(s.banker_total ?? ''),
+        win: w === 'banker',
+      });
+      return out.filter((h) => h.cards.length);
+    }
+    if (s.dragon_card !== undefined || s.tiger_card !== undefined) {
+      const w = s.winner;
+      return [
+        { label: w === 'dragon' ? '용 승리' : '용', cards: [{ rank: s.dragon_card, suit: suitOf(s.dragon_suit) }], score: rankLabel(s.dragon_card), win: w === 'dragon' },
+        { label: w === 'tiger' ? '호 승리' : '호', cards: [{ rank: s.tiger_card, suit: suitOf(s.tiger_suit) }], score: rankLabel(s.tiger_card), win: w === 'tiger' },
+      ].filter((h) => h.cards[0].rank !== undefined && h.cards[0].rank !== null);
+    }
+    return [];
+  }
+
+  historyBetLabel(b) {
+    const t = b?.bet_type || '';
+    const v = b?.value;
+    const base = this.labelFor(t);
+    if (base !== t) return v ? `${base} ${v}` : base;
+    const map = {
+      suited_tie: '적절한 무', player_pair: '플레이어 페어', banker_pair: '뱅커 페어',
+      player_bonus: '플레이어 보너스', banker_bonus: '뱅커 보너스', perfect_pair: '퍼펙트 페어',
+      either_pair: '이더 페어', super_six: '극상의 6', even: '이븐', odd: '오드',
+      color: '컬러', parity: '홀짝', half: '하프', dozen: '구간', column: '열', number: '숫자',
+      big: '빅', small: '스몰', any_triple: '애니 트리플', specific_triple: '트리플', sum: '합계', single: '싱글',
+      horse: '우승마',
+    };
+    const label = map[t] || t;
+    return v ? `${label} ${v}` : label;
+  }
+
 
   /* 지급금 & 한도 — 배당표 · 테이블 한도 */
   openPayLimitSheet() {
@@ -783,30 +1072,11 @@ class TableBase {
   }
 
   /* 배팅기록 시트 — 이 테이블의 최근 결과와 내 정산 내역 */
+  /* 게임 기록 — ≡ 시트 안에서 목록 → 세부정보로 전환한다 */
   openHistorySheet() {
-    const rows = this.live
-      ? this.shared.slice(-16).reverse().map((h) => {
-        const mine = this.myRounds[h.no];
-        return { key: `#${String(h.no).slice(-5)}`, txt: describeResult(this.slug, h.outcome), net: mine ? mine.net : null, bet: mine ? mine.bet : 0 };
-      })
-      : (this.personal || []).slice(0, 16).map((h) => ({
-        key: dtShort(h.at), txt: describeResult(this.slug, h.summary), net: h.net, bet: h.bet,
-      }));
-    const body = rows.length
-      ? `<div class="hsheet">${rows.map((r) => `<div class="hsheet__row" data-hist-row>
-          <span class="hsheet__no">${esc(r.key)}</span>
-          <span class="hsheet__res">${esc(r.txt)}</span>
-          ${r.net === null || r.net === undefined
-    ? '<b class="hsheet__na">미참여</b>'
-    : `<b class="hsheet__net is-${outcomeKind(r.net + r.bet, r.bet)}">${r.net > 0 ? '+' : ''}${fmt(r.net)}</b>`}
-        </div>`).join('')}</div>`
-      : '<p class="lv__empty">아직 기록이 없습니다.<br>결과가 나오면 자동으로 쌓입니다.</p>';
-    const m = openModal({
-      title: '배팅 기록',
-      body,
-      footer: `<a class="btn btn--ghost" href="#/history" data-hist-all>전체 기록 보기</a>`,
-    });
-    m.el.querySelector('[data-hist-all]')?.addEventListener('click', () => m.close());
+    const sheet = this.openSheet();
+    sheet?.list?.();
+    return sheet;
   }
 
   /* 게임 방식 시트 — 규칙 · 배당 */
@@ -5728,7 +5998,8 @@ class XXBaccaratTable extends BaccaratTable {
     /* 일반 바카라 카드 그대로 — 3번째(보너스) 카드는 카드 자체를 90° 눕혀 가로로 놓는다 */
     const size = cw || (horiz ? 30 : 31);
     const high = Number(tag) >= 8;
-    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}${high ? ' is-high' : ''}">${realCard(card, suit, { cw: size, horizontal: horiz })}
+    /* 배당방 카드 숫자를 한 단계 더 크게 — 카드 비율은 그대로 (v20.1) */
+    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}${high ? ' is-high' : ''}">${realCard(card, suit, { cw: size, horizontal: horiz, rankScale: 1.22 })}
       ${tag ? `<span class="xxf__tag">${tag}x</span>` : ''}</span>`;
   }
 
@@ -6330,9 +6601,9 @@ class LightningDragonTigerTable extends DragonTigerTable {
   placeCard(side, card, suitIndex, { horizontal = false } = {}) {
     const suit = SUIT_OF[Number(suitIndex)] || 's';
     const felt = this.q(`[data-fcard="${side}"]`);
-    if (felt) felt.innerHTML = realCard(card, suit, { cw: horizontal ? 44 : 58, horizontal });
+    if (felt) felt.innerHTML = realCard(card, suit, { cw: horizontal ? 44 : 58, horizontal, rankScale: 1.2 });
     const zone = this.q(`[data-cards="${side}"]`);
-    if (zone) zone.innerHTML = realCard(card, suit, { cw: 54, horizontal });
+    if (zone) zone.innerHTML = realCard(card, suit, { cw: 54, horizontal, rankScale: 1.2 });
   }
 
   /* ---------------- 상태 초기화 ---------------- */

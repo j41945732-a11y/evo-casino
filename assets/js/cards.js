@@ -36,11 +36,13 @@ function pip(suit, x, y, size, flip) {
 const RANK_TEXT = (r) => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[r] || String(r));
 const isCourt = (r) => r === 11 || r === 12 || r === 13;
 
-/** 좌상단 인덱스(숫자 위 + 무늬 아래). 카드 중심 180° 회전본이 우하단 인덱스가 된다. */
-function indexBlock(rank, suit) {
+/** 좌상단 인덱스(숫자 위 + 무늬 아래). 카드 중심 180° 회전본이 우하단 인덱스가 된다.
+    scale>1 이면 인덱스(숫자+무늬)를 카드 모서리 기준으로 함께 키운다 — 배당방 카드용. */
+function indexBlock(rank, suit, scale = 1) {
   const t = RANK_TEXT(rank);
   const fs = t.length > 1 ? 15.5 : 20;
-  return `<g fill="currentColor">
+  const tf = scale && scale !== 1 ? ` transform="scale(${scale})"` : '';
+  return `<g fill="currentColor"${tf}>
     <text x="9" y="20" font-family="Georgia,'Times New Roman',serif" font-size="${fs}" font-weight="700" letter-spacing="-.6">${t}</text>
     <g transform="translate(9.5 28) scale(.115) translate(-50 -50)">${suitShape(suit)}</g>
   </g>`;
@@ -104,7 +106,7 @@ function courtArt(rank, suit) {
 }
 
 /** 카드 앞면 SVG (viewBox 0 0 100 140) — 일반 바카라 카드와 같은 단순한 디자인 */
-function faceSVG(rank, suit) {
+function faceSVG(rank, suit, { rankScale = 1 } = {}) {
   const r = Number(rank);
   const red = RED.has(suit);
   const ink = red ? INK_RED : INK_BLACK;
@@ -114,8 +116,8 @@ function faceSVG(rank, suit) {
     <rect x=".6" y=".6" width="98.8" height="138.8" rx="7.6" fill="#fffdf7" stroke="#d9d2c1" stroke-width="1.2"/>
     <rect x="3.2" y="3.2" width="93.6" height="133.6" rx="5.6" fill="none" stroke="#ece5d4" stroke-width=".8"/>
     <g transform="translate(50 70) scale(.52) translate(-50 -50)" opacity=".95" fill="${red ? INK_SUIT_RED : ink}">${suitShape(suit)}</g>
-    ${indexBlock(r, suit)}
-    <g transform="rotate(180 50 70)">${indexBlock(r, suit)}</g>
+    ${indexBlock(r, suit, rankScale)}
+    <g transform="rotate(180 50 70)">${indexBlock(r, suit, rankScale)}</g>
   </svg>`;
 }
 
@@ -148,13 +150,13 @@ function backSVG() {
 
 /** 카드 하나 — cw(px) 로 크기 지정, flip 이면 뒷면에서 앞면으로 3D 회전 */
 export function cardHTML(rank, suit, opts = {}) {
-  const { horizontal = false, flip = true, cw = 44, cls = '' } = opts;
+  const { horizontal = false, flip = true, cw = 44, cls = '', rankScale = 1 } = opts;
   const ink = RED.has(suit) ? INK_RED : INK_BLACK;
   const face = horizontal
     ? `<svg viewBox="0 0 140 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="rc__svg">
-         <g transform="translate(140 0) rotate(90)" style="color:${ink}">${faceSVG(rank, suit).replace(/<\/?svg[^>]*>/g, '')}</g>
+         <g transform="translate(140 0) rotate(90)" style="color:${ink}">${faceSVG(rank, suit, { rankScale }).replace(/<\/?svg[^>]*>/g, '')}</g>
        </svg>`
-    : `<span class="rc__svg">${faceSVG(rank, suit)}</span>`;
+    : `<span class="rc__svg">${faceSVG(rank, suit, { rankScale })}</span>`;
   const back = `<span class="rc__svg rc__svg--back">${backSVG()}</span>`;
   const inner = flip
     ? `<span class="rc__3d"><span class="rc__side rc__side--b">${back}</span><span class="rc__side rc__side--f">${face}</span></span>`
