@@ -67,6 +67,23 @@
 .xdk__stack .cchip--sh1 { transform: translate(-50%,-50%) translate(3px,-3px) scale(.94); opacity: .8; }
 .xdk__stack .cchip--sh2 { transform: translate(-50%,-50%) translate(-3px,3px) scale(.9); opacity: .65; }
 .xdk__stack.is-poor { opacity: .45; }
+
+/* v17-⑤ XXXtreme 도크 — 사진과 같은 순서: 홈(로비) · 실행 취소 · 3장 칩 · ×2 · 메뉴 */
+.xdk--v17 .xdk__row { gap: 4px; padding: 0 1px; }
+.xdk--v17 .xdk__btn { width: 34px; height: 34px; }
+.xdk--v17 .xdk__btn svg { width: 16px; height: 16px; }
+.xdk--v17 .xdk__home { width: 36px; height: 36px; text-decoration: none; color: #e5e7eb; }
+.xdk--v17 .xdk__home svg { width: 19px; height: 19px; }
+.xdk--v17 .xdk__lab { font-size: 10px; color: #cbd5e1; letter-spacing: -.01em; }
+.xdk--v17 .xdk__chipwrap { flex: 0 0 auto; }
+.xdk--v17 .xdk__stack { width: 74px; height: 38px; }
+.xdk--v17 .xdk__stack > span { width: 74px; height: 38px; }
+.xdk--v17 .xdk__stack .cchip { --cs: 32px; position: absolute; left: 50%; top: 50%; }
+.xdk--v17 .xdk__stack .cchip--sh1 { transform: translate(-50%,-50%) translateX(-20px) scale(.92); opacity: 1; }
+.xdk--v17 .xdk__stack .cchip--sh2 { transform: translate(-50%,-50%) translateX(20px) scale(.92); opacity: 1; }
+.xdk--v17 .xdk__stack .cchip:last-child { --cs: 34px; z-index: 2; }
+.xdk--v17 .xdk__stack .cchip--sh1, .xdk--v17 .xdk__stack .cchip--sh2 { z-index: 1; }
+.xdk--v17 .xdk__no { font-size: 10px; color: #cbd5e1; }
 .xdk__chipmenu {
   position: absolute; left: 50%; bottom: 58px; transform: translateX(-50%);
   display: flex; gap: 7px; padding: 8px 10px; border-radius: 14px;
@@ -391,7 +408,33 @@
 .xx__big .rd__c.is-b i { border-color: #ef4444; }
 .xx__big .rd__c.is-t i { border-color: #22c55e; }
 .xx__big .rd__c u { position: absolute; right: 0; bottom: 0; font: 800 7px/1 var(--font-num); color: #fca5a5; text-decoration: none; }
-.xx__big .rd__c.is-pred i { animation: xxvBlink .8s infinite; }
+.xx__big .rd__c.is-pred i { border-color: #60a5fa; border-style: dashed; animation: xxvPredBlink .9s infinite; }
+.xx__big .rd__c.is-pred-b i { border-color: #f87171; }
+.xx__big .rd__c.is-pred i { box-shadow: 0 0 7px rgba(96, 165, 250, .75); }
+.xx__big .rd__c.is-pred-b i { box-shadow: 0 0 7px rgba(248, 113, 113, .8); }
+@keyframes xxvPredBlink { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+/* v17-② 무(Tie) — 칸을 차지하지 않고 직전 원 위에 초록 빗금(/) */
+.xx__big .rd__c s.rd__tie {
+  position: absolute; left: 50%; top: 50%; width: 13px; height: 2.2px;
+  margin: -1.1px 0 0 -6.5px; border-radius: 2px; background: #22c55e;
+  transform: rotate(-45deg); pointer-events: none;
+  box-shadow: 0 0 3px rgba(34, 197, 94, .55);
+}
+.xx__big .rd__c.has-tie.is-solo i { display: none; }
+.xx__big .rd__c.has-tie u {
+  right: -1px; top: -1px; bottom: auto; color: #22c55e;
+  font: 800 7.5px/1 var(--font-num);
+  text-shadow: 0 0 3px rgba(0, 0, 0, .9);
+}
+
+/* v17-③ P/B 예측 — 누른 색의 다음 칸이 깜박인다(빅로드·중국점) */
+.xx__pill[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .85), 0 0 8px rgba(255, 255, 255, .18); }
+
+/* v17-④ 배당 적중(2배 이상) 승리 라운드 — 원 바깥 얇은 금색 테두리 */
+.xx__big .rd__c.is-lit i {
+  box-shadow: 0 0 0 1.4px #14161c, 0 0 0 2.6px #f5c542, 0 0 7px rgba(245, 197, 66, .45);
+}
 @keyframes xxvBlink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 
 /* 기존 화면 보존 — v15 이전부터 이 파일에 있던 공용 규칙(클래식 바카라 슬롯 · 라이트닝 DT 그림장) */
@@ -415,7 +458,8 @@
 .xx__cgrow .cg__c { display: grid; place-items: center; border: 0 !important; width: 7px; height: 13px; }
 .xx__cgrow .cg__c i { width: 4px; height: 4px; border-radius: 50%; border: 1.2px solid #3b82f6; }
 .xx__cgrow .cg__c.is-r i { border-color: #ef4444; }
-.xx__cgrow .cg__c.is-pred i { animation: xxvBlink .8s infinite; }
+.xx__cgrow .cg__c.is-pred i { border-color: #60a5fa; animation: xxvPredBlink .9s infinite; }
+.xx__cgrow .cg__c.is-pred-b i { border-color: #f87171; }
 
 .xx__stats { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 1px 2px 0; font-size: 11px; font-weight: 800; }
 .xx__stats .h { font-family: var(--font-num); color: #fff; }

@@ -7,15 +7,15 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612286';
+import { api } from './api.js?v=202612287';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612286';
+} from './ui.js?v=202612287';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612286';
-import { sound } from './sound.js?v=202612286';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612286';
+} from './art.js?v=202612287';
+import { sound } from './sound.js?v=202612287';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612287';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -1680,8 +1680,12 @@ const BCT_ROWS = 6;          // 빅로드 6행
 const BCT_MIN_COLS = 22;     // 그림장이 비어 보이지 않도록 채우는 최소 열(데스크톱 26px×22=572px)
 const SUIT_OF = ['s', 'h', 'd', 'c'];   // 서버 evo_suit(): 0♠ 1♥ 2♦ 3♣
 
-/** 서버 결과 → 빅로드 좌표(행·열). 타이는 직전 칸에 빗금으로 붙는다. */
-function bacRoadLayout(outcomes, rows = BCT_ROWS) {
+/** 서버 결과 → 빅로드 좌표(행·열). 타이는 직전 칸에 빗금으로 붙는다.
+    opts.tie = 'overlay' 이면 타이가 칸을 차지하지 않고 직전 원 위의 초록 빗금이 되며,
+    첫 라운드가 무여도 그 자리에 빗금만 남긴다(XXXtreme 전용). litOf 는 배당 적중(2배 이상) 표시용. */
+function bacRoadLayout(outcomes, rows = BCT_ROWS, opts = {}) {
+  const overlay = opts.tie === 'overlay';
+  const litOf = typeof opts.litOf === 'function' ? opts.litOf : null;
   const grid = Array.from({ length: rows }, () => []);
   let last = null; let col = -1; let row = -1;
   const occ = (c, r) => !!(grid[r] && grid[r][c]);
@@ -1690,7 +1694,11 @@ function bacRoadLayout(outcomes, rows = BCT_ROWS) {
     if (!w) continue;
     if (w === 't') {
       if (col >= 0 && row >= 0 && occ(col, row)) grid[row][col].ties += 1;
-      else if (col < 0) { col = 0; row = 0; grid[0][0] = { w: 't', ties: 0 }; }
+      else if (overlay && col < 0) {
+        /* 첫 라운드부터 무 — 빗금만 있는 칸. 다음 결과는 그 아래 칸에서 시작한다 */
+        if (grid[0][0]) grid[0][0].ties += 1;
+        else grid[0][0] = { w: 't', ties: 1, solo: true };
+      } else if (col < 0) { col = 0; row = 0; grid[0][0] = { w: 't', ties: 0 }; }
       continue;
     }
     if (last !== null && w === last) {
@@ -1698,10 +1706,14 @@ function bacRoadLayout(outcomes, rows = BCT_ROWS) {
       else { let c = col + 1; while (occ(c, rows - 1)) c += 1; col = c; row = rows - 1; } // 용꼬리
     } else if (last === null) {
       col = 0; row = 0;
+      if (overlay && grid[0][0]?.solo) row = 1;                // 첫 무 빗금 아래부터
     } else {
       let c = col + 1; while (occ(c, 0)) c += 1; col = c; row = 0;
     }
-    grid[row][col] = { w, ties: 0, pp: !!o.player_pair, bp: !!o.banker_pair };
+    grid[row][col] = {
+      w, ties: 0, pp: !!o.player_pair, bp: !!o.banker_pair,
+      lit: litOf ? !!litOf(o) : false,
+    };
     last = w;
   }
   let nCols = 0;
@@ -1768,12 +1780,21 @@ function bacPredict(outcomes) {
 }
 
 class BacRoads {
-  constructor({ big, beads, china }) {
+  constructor({ big, beads, china, tieOverlay = false, litOf = null }) {
     this.big = big;
     this.beads = beads;
     this.china = china;
+    this.tieOverlay = !!tieOverlay;   // 무를 직전 원 위 초록 빗금으로 그린다
+    this.litOf = litOf;               // 배당 적중 라운드 판별(금색 테두리)
     this.outcomes = [];
     this.folded = false;
+  }
+
+  layout() {
+    return bacRoadLayout(this.outcomes, BCT_ROWS, {
+      tie: this.tieOverlay ? 'overlay' : 'cell',
+      litOf: this.litOf,
+    });
   }
 
   set(outcomes) {
@@ -1784,8 +1805,8 @@ class BacRoads {
   /* 다음 판 예측 칸 — 누른 색(P/B)이면 그 결과가 놓일 자리를 계산한다 */
   nextCell() {
     if (!this.predict) return null;
-    const { grid, lastCol, lastRow, lastW } = bacRoadLayout(this.outcomes);
-    if (lastW === null || lastW === undefined) return { c: 0, r: 0 };
+    const { grid, lastCol, lastRow, lastW } = this.layout();
+    if (lastW === null || lastW === undefined) return { c: 0, r: grid[0]?.[0]?.solo ? 1 : 0 };
     if (lastW === this.predict) {
       if (lastRow + 1 < BCT_ROWS && !grid[lastRow + 1]?.[lastCol]) return { c: lastCol, r: lastRow + 1 };
       let c = lastCol + 1;
@@ -1807,7 +1828,7 @@ class BacRoads {
   }
 
   render() {
-    const { grid, nCols, heights } = bacRoadLayout(this.outcomes);
+    const { grid, nCols, heights } = this.layout();
     const pred = this.nextCell();
     const minCols = this.big ? this.fillCols(this.big, '--rdw', BCT_MIN_COLS) : BCT_MIN_COLS;
     const cols = Math.max(nCols, minCols, pred ? pred.c + 1 : 0);
@@ -1824,9 +1845,21 @@ class BacRoads {
             continue;
           }
           const cls = cell.w === 'p' ? 'is-p' : cell.w === 'b' ? 'is-b' : 'is-t';
+          const lit = cell.lit ? ' is-lit' : '';
+          if (this.tieOverlay && (cell.w === 't' || cell.ties)) {
+            /* 무 — 칸을 차지하지 않고 직전 원 위에 초록 빗금을 긋고, 연속 무는 숫자로 센다 */
+            const ties = cell.ties || 1;
+            const solo = cell.w === 't';
+            const circle = solo ? '' : '<i></i>';
+            const dots = solo ? ''
+              : `${cell.pp ? '<span class="rd__dot rd__dot--p"></span>' : ''}${cell.bp ? '<span class="rd__dot rd__dot--b"></span>' : ''}`;
+            html += `<span class="rd__c ${cls} has-tie${solo ? ' is-solo' : ''}${lit}">`
+              + `${circle}${dots}<s class="rd__tie"></s>${ties >= 2 ? `<u>${ties}</u>` : ''}</span>`;
+            continue;
+          }
           const ties = cell.w === 't' ? 1 : cell.ties;
           const dots = `${cell.pp ? '<span class="rd__dot rd__dot--p"></span>' : ''}${cell.bp ? '<span class="rd__dot rd__dot--b"></span>' : ''}`;
-          html += `<span class="rd__c ${cls}"><i></i>${dots}${ties >= 2 ? `<u>${ties}</u>` : ''}</span>`;
+          html += `<span class="rd__c ${cls}${lit}"><i></i>${dots}${ties >= 2 ? `<u>${ties}</u>` : ''}</span>`;
         }
       }
       this.big.style.setProperty('--rcols', String(cols));
@@ -5312,27 +5345,44 @@ function paintDockFoot(inst) {
   if (sub) sub.textContent = st.sub ? ` · ${st.sub}` : '';
 }
 
-/* 시안의 하단 도크: 실행 취소 · 중앙 칩 · 2배(×2) · 메뉴 + 금액 줄 */
+/* 시안의 하단 도크: 실행 취소 · 중앙 칩 · 2배(×2) · 메뉴 + 금액 줄
+   XXXtreme 은 사용자 첨부 사진과 같은 순서로 한 줄을 짠다.
+   [홈(로비)] [실행 취소하다] [↩] [3장 칩] [×2] [2배로 하다] [≡] */
+const DOCK_TRAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="17.6" height="11.4" rx="3.4"/><path d="M8.4 15.4c0-2.7 1.6-4.6 3.6-4.6s3.6 1.9 3.6 4.6"/></svg>';
+
 function shotDock(inst) {
   const room = inst.room || {};
   const name = room.name || inst.game.name;
   const no = room.no || '01';
-  return `<div class="xdk">
-    <div class="xdk__row">
-      <button type="button" class="xdk__btn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
-      ${inst.slug === 'xxxtreme-baccarat' ? '<span class="xx__deallabel" data-deallabel hidden aria-live="polite"></span>' : ''}
-      <span class="xdk__lab">실행 취소하다</span>
+  const xxx = inst.slug === 'xxxtreme-baccarat';
+  const chipwrapHTML = `
       <div class="xdk__chipwrap">
         <div class="xdk__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${inst.chipMenuHTML()}</div>
         <button type="button" class="xdk__stack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기"><span data-stackface></span></button>
-      </div>
+      </div>`;
+  const row = xxx
+    ? `
+      <a class="xdk__btn xdk__home" href="#/lobby" aria-label="로비로 이동" title="로비로 이동">${DOCK_TRAY_ICON}</a>
+      <span class="xx__deallabel" data-deallabel hidden aria-live="polite"></span>
+      <span class="xdk__lab">실행 취소하다</span>
+      <button type="button" class="xdk__btn" data-undo aria-label="실행 취소">${icons.undo}</button>
+      ${chipwrapHTML}
+      <button type="button" class="xdk__btn" data-rebet-x2 aria-label="이전 베팅 또는 현재 베팅 2배"><b data-redouble>×2</b></button>
+      <span class="xdk__lab" data-redouble-cap>2배로 하다</span>
+      <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>`
+    : `
+      <button type="button" class="xdk__btn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
+      <span class="xdk__lab">실행 취소하다</span>
+      ${chipwrapHTML}
       <span class="xdk__lab" data-redouble-cap>2배로 하다</span>
       <button type="button" class="xdk__btn" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 베팅"><b data-redouble>×2</b></button>
-      <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
+      <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>`;
+  return `<div class="xdk${xxx ? ' xdk--v17' : ''}">
+    <div class="xdk__row">${row}
     </div>
     <div class="xdk__foot">
       <div class="xdk__fl">
-        <span class="bct__footmain"><em data-footlabel>베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
+        <span class="bct__footmain"><em data-footlabel>${xxx ? '총 베팅금' : '베팅금'}</em><b data-total>₩0</b><small data-betcount></small></span>
         <span><em>잔고</em><b data-bal>₩0</b></span>
       </div>
       <div class="xdk__fr">
@@ -5417,6 +5467,22 @@ function dtRoadHTML(entries, rows = 4) {
      딜링 줌인(딜러 손·펠트·점수 박스) → 카드 공개 + 실시간 배당 →
      3번째 카드 가로 오픈 · 정산(승자 점수 테두리·구역 금색 테두리)
    ============================================================ */
+/* 이 라운드 이긴 패에 붙은 라이트닝 배수(곱) — 그림장 원 바깥 금색 테두리 판정 */
+function xxxLitWin(o) {
+  const win = o?.winner;
+  if (win !== 'player' && win !== 'banker') return false;
+  const cards = (win === 'player' ? o.player_cards : o.banker_cards) || [];
+  const suits = (win === 'player' ? o.player_suits : o.banker_suits) || [];
+  const lc = Array.isArray(o.lightning_cards) ? o.lightning_cards : [];
+  if (!lc.length) return false;
+  let m = 1;
+  cards.forEach((card, i) => {
+    const hit = lc.find((x) => Number(x.rank) === Number(card) && Number(x.suit) === Number(suits[i]));
+    if (hit) m *= Number(hit.multiplier) || 1;
+  });
+  return m > 1;
+}
+
 class XXXtremeBaccaratTable extends LightningBaccaratTable {
   constructor(ctx, game) {
     super(ctx, game);
@@ -5547,6 +5613,8 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
         sm: this.q('[data-china="small"]'),
         pig: this.q('[data-china="pig"]'),
       },
+      tieOverlay: true,
+      litOf: xxxLitWin,
     });
     this.road.set([]);
     this.boardReady = true;
@@ -5739,6 +5807,11 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   }
 
   /* ---------------- 딜링 연출 ---------------- */
+  /* 카드 1장당 1.3초 — 라이트닝 배수(4x · 11.40x · 32x) 변화를 눈으로 따라갈 수 있게 여유 있게 깐다.
+     라운드 주기(28초·1면 21초) 안에서 마감 직후 7초를 쓰고, 길어지면 다음 라운드 베팅 앞부분에
+     살짝 걸치는데(applyLive 가 연출 뒤로 미룸) 남은 베팅 시간은 그대로 확보된다. */
+  cardGapMs() { return 1300; }
+
   async animateDeal(res) {
     const r = res.result || {};
     this.result = r;
@@ -5746,17 +5819,17 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     this.zmult = { player: 1, banker: 1 };
     this.root()?.classList.add('is-deal');
     this.setDealLabel('베팅 마감 · 카드 오픈 중');
-    await this.wait(380);
+    await this.wait(320);
 
     await this.revealLightning(res);
-    await this.wait(220);
+    await this.wait(200);
 
     /* 딜러 손·펠트로 줌인 */
     this.root()?.classList.add('is-zoom');
     this.syncScore('player', false);
     this.syncScore('banker', false);
     this.setDealLabel('딜링 · PLAYER / BANKER');
-    await this.wait(520);
+    await this.wait(420);
 
     const p = r.player_cards || [];
     const b = r.banker_cards || [];
@@ -5771,12 +5844,15 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     if (p[2] !== undefined) seq.push({ side: 'player', i: 2, card: p[2], si: suitIdx(ps, 2) });
     if (b[2] !== undefined) seq.push({ side: 'banker', i: 2, card: b[2], si: suitIdx(bs, 2) });
 
-    for (const it of seq) {
+    const gap = this.cardGapMs();
+    for (let k = 0; k < seq.length; k += 1) {
       if (this.destroyed) return;
+      const it = seq[k];
+      this.setDealLabel(`${it.side === 'player' ? 'PL' : 'BK'} ${k + 1}/${seq.length} · ${rankLabel(it.card)} 카드`);
       this.placeCard(it.side, it.i, it.card, it.si);
-      await this.wait(420);
+      await this.wait(gap);
     }
-    await this.wait(220);
+    await this.wait(260);
   }
 
   /* ---------------- 결과 ---------------- */
@@ -5866,20 +5942,9 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
   }
 
   /* ---------------- 도크 · 타이머 ---------------- */
-  /* 시안의 하단 도크: 베팅이 없어도 '×2 · 2배로 하다' 고정 */
-  paintRedouble() {
-    const lbl = this.q('[data-redouble]');
-    if (lbl) lbl.textContent = '×2';
-    const cap = this.q('[data-redouble-cap]');
-    if (cap) cap.textContent = '2배로 하다';
-    const btn = this.q('[data-rebet-x2]');
-    if (btn) {
-      btn.classList.remove('is-rebet');
-      btn.setAttribute('aria-label', '현재 베팅 2배 또는 이전 라운드 베팅');
-    }
-  }
+  /* 이전 베팅(베팅 전) ↔ ×2(베팅 후) 자동 전환 — 다른 바카라와 같은 규칙 */
 
-  /* 하단 금액 줄: 베팅 중에는 항상 '베팅금', 정산 직후에는 '당첨금' */
+  /* 하단 금액 줄: 베팅 중에는 항상 '총 베팅금', 정산 직후에는 '당첨금' */
   footState() {
     if (this.settled && (this.phase === 'result' || this.phase === 'settled'
         || Date.now() < (this.footHoldUntil || 0))) {
@@ -5890,7 +5955,36 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     }
     const t = this.totalBet();
     const fee = this.feeOf(t);
-    return { key: 'bet', label: '베팅금', total: t + fee, sub: t ? `피 50% ₩${fmt(fee)} 포함` : '' };
+    return { key: 'bet', label: '총 베팅금', total: t + fee, sub: t ? `피 50% ₩${fmt(fee)} 포함` : '' };
+  }
+
+  /* 하단 오른쪽 '# HH:MM:SS' — 손 번호는 통계 바에만 남긴다(사진과 같은 표기) */
+  paintRoundNo() {
+    const hand = this.shoeHand();
+    const stat = this.q('[data-hands]');
+    if (stat) {
+      stat.textContent = hand ? hand.label : '#—';
+      stat.title = hand ? `이번 슈 ${hand.hand}번째 게임` : '';
+    }
+    const foot = this.q('[data-roundno]');
+    if (!foot) return;
+    const t = new Date(this.serverNow());
+    const hh = String(t.getHours()).padStart(2, '0');
+    const mm = String(t.getMinutes()).padStart(2, '0');
+    const ss = String(t.getSeconds()).padStart(2, '0');
+    foot.textContent = `# ${hh}:${mm}:${ss}`;
+  }
+
+  /* 중앙 3장 칩 — 왼쪽은 한 단계 작은 칩, 오른쪽은 한 단계 큰 칩(사진과 같은 배치)
+     양옆은 고를 수 있는지와 무관한 장식 칩이라 칩 트레이 전체에서 고른다. */
+  paintChipFace() {
+    const face = this.q('[data-stackface]');
+    if (!face) return;
+    const list = this.chips;
+    const idx = Math.max(0, list.indexOf(this.chip));
+    const left = list[idx - 1] ?? list[idx + 1] ?? this.chip;   // 한 단계 작은 칩
+    const right = list[idx + 1] ?? list[idx - 1] ?? this.chip;  // 한 단계 큰 칩
+    face.innerHTML = `${this.chipEl(left, 'cchip--sh1')}${this.chipEl(right, 'cchip--sh2')}${this.chipEl(this.chip)}`;
   }
 
   paintSpot(el, amount) {
