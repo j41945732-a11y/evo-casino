@@ -7,15 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612287';
+import { api } from './api.js?v=202612288';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612287';
+} from './ui.js?v=202612288';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612287';
-import { sound } from './sound.js?v=202612287';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612287';
+} from './art.js?v=202612288';
+import { sound } from './sound.js?v=202612288';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612288';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612288';
 
 /* 베팅 마감 여유: 서버 closes_at 2초 전에 베팅을 잠그고 그 즉시 제출한다.
    (0.0초까지 기다리면 네트워크 지연·시계 오차로 round_closed 가 발생한다) */
@@ -5355,12 +5356,13 @@ function shotDock(inst) {
   const name = room.name || inst.game.name;
   const no = room.no || '01';
   const xxx = inst.slug === 'xxxtreme-baccarat';
+  const v17 = xxx || inst.slug === 'lightning-dragon-tiger';
   const chipwrapHTML = `
       <div class="xdk__chipwrap">
         <div class="xdk__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${inst.chipMenuHTML()}</div>
         <button type="button" class="xdk__stack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기"><span data-stackface></span></button>
       </div>`;
-  const row = xxx
+  const row = v17
     ? `
       <a class="xdk__btn xdk__home" href="#/lobby" aria-label="로비로 이동" title="로비로 이동">${DOCK_TRAY_ICON}</a>
       <span class="xx__deallabel" data-deallabel hidden aria-live="polite"></span>
@@ -5377,12 +5379,12 @@ function shotDock(inst) {
       <span class="xdk__lab" data-redouble-cap>2배로 하다</span>
       <button type="button" class="xdk__btn" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 베팅"><b data-redouble>×2</b></button>
       <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>`;
-  return `<div class="xdk${xxx ? ' xdk--v17' : ''}">
+  return `<div class="xdk${v17 ? ' xdk--v17' : ''}">
     <div class="xdk__row">${row}
     </div>
     <div class="xdk__foot">
       <div class="xdk__fl">
-        <span class="bct__footmain"><em data-footlabel>${xxx ? '총 베팅금' : '베팅금'}</em><b data-total>₩0</b><small data-betcount></small></span>
+        <span class="bct__footmain"><em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
         <span><em>잔고</em><b data-bal>₩0</b></span>
       </div>
       <div class="xdk__fr">
@@ -5709,8 +5711,9 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
 
   /* ---------------- 카드 ---------------- */
   feltCardHTML(card, suit, { horiz = false, tag = '' } = {}) {
-    const red = RED_SUIT.has(suit);
-    return `<span class="xxf${red ? ' red' : ''}${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}">${esc(rankLabel(card))}<i>${SUIT[suit] || '♠'}</i>${tag ? `<span class="xxf__tag">${tag}x</span>` : ''}</span>`;
+    /* 실사 카드 — 가로(3번째 카드)는 카드 자체를 90° 돌려 그린다 */
+    return `<span class="xxf${horiz ? ' horiz' : ''}${tag ? ' is-hit' : ''}">${realCard(card, suit, { cw: horiz ? 30 : 34 })}
+      ${tag ? `<span class="xxf__tag">${tag}x</span>` : ''}</span>`;
   }
 
   addFeltCard(side, card, suit, horiz, tag) {
@@ -6052,8 +6055,90 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
 }
 
 /* ============================================================
-   ⚡ 라이트닝 드래곤 타이거 (v15 실화면)
+   ⚡ 라이트닝 드래곤 타이거 (v18 · 플레이 영상 1:1 · 실사 카드)
+     베팅(용·호 스튜디오 · 원형 카운트다운 · 비율 링 · 20% 피 · 빅로드/중국점) →
+     마감(줌인 펠트 · 라이트닝 무늬 카드 1장 · 실사 카드 플립) →
+     결과 배너(용 빨강 / 호 금색 / 무 초록) · 2.5초 유지 → 풀샷 복귀
    ============================================================ */
+const LDT_ROWS = 4;
+
+/** 이 라운드 이긴 쪽 카드가 라이트닝 무늬인가 (그림장 금색 테두리) */
+function ldtLitWin(o) {
+  const w = o?.winner;
+  if (w !== 'dragon' && w !== 'tiger') return false;
+  const suit = Number(w === 'dragon' ? o.dragon_suit : o.tiger_suit);
+  return suit === Number(o.lightning_suit) && Number(o.lightning_multiplier) > 1;
+}
+
+/** 드래곤타이거 빅로드(4행) — 무는 직전 원 위 초록 빗금, 첫 라운드 무는 빗금만 */
+function ldtRoadLayout(rows) {
+  const grid = Array.from({ length: LDT_ROWS }, () => []);
+  let last = null; let col = -1; let row = -1;
+  const occ = (c, r) => !!(grid[r] && grid[r][c]);
+  for (const o of rows) {
+    const win = o?.winner;
+    if (win === 'tie') {
+      if (col >= 0 && row >= 0 && occ(col, row)) grid[row][col].ties += 1;
+      else if (col < 0) {
+        if (grid[0][0]) grid[0][0].ties += 1;
+        else grid[0][0] = { w: 'e', ties: 1, solo: true };
+      }
+      continue;
+    }
+    const w = win === 'dragon' ? 'd' : win === 'tiger' ? 't' : null;
+    if (!w) continue;
+    if (last !== null && w === last) {
+      if (row + 1 < LDT_ROWS && !occ(col, row + 1)) row += 1;
+      else { let c = col + 1; while (occ(c, LDT_ROWS - 1)) c += 1; col = c; row = LDT_ROWS - 1; }
+    } else if (last === null) {
+      col = 0; row = grid[0][0]?.solo ? 1 : 0;
+    } else {
+      let c = col + 1; while (occ(c, 0)) c += 1; col = c; row = 0;
+    }
+    grid[row][col] = { w, ties: 0, lit: ldtLitWin(o) };
+    last = w;
+  }
+  let nCols = 0;
+  for (let c = 0; c < 400; c += 1) { if (grid.some((r) => r[c])) nCols = c + 1; else break; }
+  const heights = [];
+  for (let c = 0; c < nCols; c += 1) heights.push(grid.reduce((n, r) => n + (r[c] ? 1 : 0), 0));
+  return { grid, nCols, heights, lastCol: col, lastRow: row, lastW: last };
+}
+
+/** 다음 칸 예측 — 누른 쪽(D/T)이 이기면 놓일 자리 */
+function ldtNextCell(lay, pick) {
+  const { grid, lastCol, lastRow, lastW } = lay;
+  if (lastW === null || lastW === undefined) return { c: 0, r: grid[0]?.[0]?.solo ? 1 : 0 };
+  if (lastW === pick) {
+    if (lastRow + 1 < LDT_ROWS && !grid[lastRow + 1]?.[lastCol]) return { c: lastCol, r: lastRow + 1 };
+    let c = lastCol + 1; while (grid[LDT_ROWS - 1]?.[c]) c += 1;
+    return { c, r: LDT_ROWS - 1 };
+  }
+  let c = lastCol + 1; while (grid[0]?.[c]) c += 1;
+  return { c, r: 0 };
+}
+
+/** 중국점 한 줄기 → 6행 격자 (같은 색은 아래로, 다른 색은 새 열) */
+const LDT_CROWS = 4;
+function ldtChinaLayout(marks) {
+  const rows = LDT_CROWS;
+  const grid = Array.from({ length: rows }, () => []);
+  let last = null; let col = -1; let row = -1;
+  for (const m of marks || []) {
+    const c = m.red ? 'r' : 'b';
+    if (last !== null && c === last) {
+      if (row + 1 < rows && !grid[row + 1][col]) row += 1;
+      else { let cc = col + 1; while (grid[rows - 1][cc]) cc += 1; col = cc; row = rows - 1; }
+    } else if (last === null) { col = 0; row = 0; }
+    else { let cc = col + 1; while (grid[0][cc]) cc += 1; col = cc; row = 0; }
+    grid[row][col] = c;
+    last = c;
+  }
+  let nCols = 0;
+  for (let c = 0; c < 300; c += 1) { if (grid.some((r) => r[c])) nCols = c + 1; else break; }
+  return { grid, nCols, lastCol: col };
+}
+
 class LightningDragonTigerTable extends DragonTigerTable {
   constructor(ctx, game) {
     super(ctx, game);
@@ -6063,69 +6148,87 @@ class LightningDragonTigerTable extends DragonTigerTable {
       ['무', '6.5:1 (최대 416:1)'],
       ['적절한 무', '20:1 (최대 1,280:1)'],
       ['라이트닝 피', '20%'],
-      ['라이트닝 수트', '2·3·5·8×'],
+      ['라이트닝 무늬', '2·3·5·8×'],
     ];
     this.cfg.rules = [
       'Evolution 라이트닝 드래곤 타이거 룰입니다. 8덱에서 용과 호에 카드 한 장씩 놓고 높은 쪽이 이깁니다(A 최저, K 최고).',
       '모든 베팅에 20% 라이트닝 피가 더해집니다. 예: 1,000 베팅 → 피 200 → 총 1,200 차감(반환·무에도 피는 돌려받지 않음).',
-      '베팅 마감 후 4개 무늬 중 하나가 라이트닝 수트로 선택되고 2·3·5·8배가 붙습니다. 이긴 카드가 그 무늬면 배당에 배수가 곱해집니다.',
+      '베팅 마감 후 4개 무늬 중 하나가 라이트닝 무늬로 공개되고 2·3·5·8배가 붙습니다. 이긴 카드가 그 무늬면 배당에 배수가 곱해집니다.',
       '같은 값이면 무 — 용·호 베팅은 절반이 반환되고 무 베팅은 6.5:1로 지급됩니다.',
-      '무늬까지 같으면 적절한 무 — 20:1로 지급되며, 두 카드 모두 라이트닝 수트면 두 배수가 곱해집니다(최대 1,280:1).',
+      '무늬까지 같으면 적절한 무 — 20:1로 지급되며, 두 카드 모두 라이트닝 무늬면 두 배수가 곱해집니다(최대 1,280:1).',
     ];
-    this.cfg.tip = '라이트닝 수트는 베팅 마감 후 공개됩니다. 무에서 용·호 베팅은 절반만 반환됩니다.';
+    this.cfg.tip = '라이트닝 무늬는 베팅 마감 후 공개됩니다. 무에서 용·호 베팅은 절반만 반환됩니다.';
     this.feePct = 20;
     this.feeRate = 0.2;
-    this.raceLock = false;
+    this.predict = null;
+    this.shownAt = 0;
+    this._fullTimer = null;
   }
 
+  root() { return this.q('.ldt'); }
+
+  /* ---------------- 마크업 ---------------- */
   shellHTML() {
     const zoneCard = (side) => `<span class="ldtz__card" data-cards="${side}"></span>`;
     return `
     <div class="ldt" data-ldt>
-      <div class="ldt__winbar" data-winbar hidden aria-live="polite"></div>
       <section class="ldt__stage" data-stage aria-label="라이트닝 드래곤 타이거 무대">
         <div class="ldt__betview" data-betview>
-          <div class="ldt__panel d" aria-hidden="true">🐉</div>
-          <div class="ldt__panel t" aria-hidden="true">🐯</div>
-          <div class="ldt__dealer" aria-hidden="true"><i class="h"></i><i class="b"></i></div>
-          <div class="ldt__rim" aria-hidden="true"></div>
+          <div class="ldt__studio" aria-hidden="true">
+            <div class="ldt__wall"></div>
+            <div class="ldt__arch"></div>
+            <div class="ldt__pillars"><i></i><i></i><i></i><i></i></div>
+            <div class="ldt__panel d"><b>🐉</b></div>
+            <div class="ldt__panel t"><b>🐯</b></div>
+            <div class="ldt__dealer"><i class="h"></i><i class="b"></i></div>
+            <div class="ldt__rim"><span class="d">DRAGON</span><span class="t">TIGER</span></div>
+            <i class="ldt__bolt l"></i><i class="ldt__bolt r"></i>
+          </div>
           <a class="ldt__back" href="#/lobby" aria-label="로비로 돌아가기">${icons.arrowLeft}</a>
-          <div class="ldt__timer" data-timer aria-label="다음 라운드까지 남은 시간">—</div>
+          <div class="ldt__timer" data-timer aria-label="다음 라운드까지 남은 시간"><b data-timernum>—</b></div>
         </div>
-        <div class="ldt__resview" data-resview hidden>
-          <div class="ldt__fc">
-            <b class="m" data-fm="dragon"></b>
-            <span class="n">DRAGON</span>
-            <span data-fcard="dragon"></span>
-          </div>
-          <div class="ldt__fc">
-            <b class="m" data-fm="tiger"></b>
-            <span class="n">TIGER</span>
-            <span data-fcard="tiger"></span>
+
+        <div class="ldt__zoom" data-zoomview hidden aria-hidden="true">
+          <div class="ldt__sleeves"><i></i><i></i></div>
+          <div class="ldt__felt">
+            <div class="ldt__fcol" data-fcol="dragon">
+              <b class="nm">DRAGON</b>
+              <span class="fm" data-fm="dragon"></span>
+              <div class="fc" data-fcard="dragon"></div>
+            </div>
+            <div class="ldt__fcol" data-fcol="tiger">
+              <b class="nm">TIGER</b>
+              <span class="fm" data-fm="tiger"></span>
+              <div class="fc" data-fcard="tiger"></div>
+            </div>
           </div>
         </div>
+
+        <div class="ldt__winbar" data-winbar hidden aria-live="polite"></div>
       </section>
 
       <section class="ldt__arena" data-arena aria-label="베팅 구역">
         <button type="button" class="ldtz ldtz--d" data-bet-type="dragon" data-bet-label="용" aria-label="용 1:1 베팅">
-          <span class="ldtz__pct" data-pct-d>0%</span>
+          <span class="ldtz__pct" data-pct-d style="--v:0"><b>0%</b></span>
           ${zoneCard('dragon')}
           <span class="ldtz__side"><span class="ldtz__odds">1:1</span><span class="ldtz__name">용</span></span>
+          <span class="ldtz__mine" data-mine-d></span>
           <span class="ldtz__mult" data-mult-d></span>
           <span class="betspot" data-betspot></span>
         </button>
         <button type="button" class="ldtz ldtz--t" data-bet-type="tiger" data-bet-label="호" aria-label="호 1:1 베팅">
-          <span class="ldtz__pct" data-pct-t>0%</span>
+          <span class="ldtz__pct" data-pct-t style="--v:0"><b>0%</b></span>
           ${zoneCard('tiger')}
           <span class="ldtz__side"><span class="ldtz__odds">1:1</span><span class="ldtz__name">호</span></span>
+          <span class="ldtz__mine" data-mine-t></span>
           <span class="ldtz__mult" data-mult-t></span>
           <span class="betspot" data-betspot></span>
         </button>
-        <div class="ldt__tie">
+        <div class="ldt__tie" data-tie>
           <button type="button" class="ldtz--tie" data-bet-type="tie" data-bet-label="무" aria-label="무 6.5:1 베팅">
             <b data-tie-odds>6.5:1</b><span>무</span><span class="betspot" data-betspot></span>
           </button>
-          <span class="ldt__tiepct" data-pct-tie>0%</span>
+          <span class="ldt__tiepct" data-pct-tie style="--v:0"><b>0%</b></span>
           <span class="ldt__tiedot" aria-hidden="true"></span>
           <button type="button" class="ldtz--stie" data-bet-type="suited_tie" data-bet-label="적절한 무" aria-label="적절한 무 20:1 베팅">
             <span>적절한 무</span><b data-stie-odds>20:1</b><span class="betspot" data-betspot></span>
@@ -6136,21 +6239,27 @@ class LightningDragonTigerTable extends DragonTigerTable {
       <div class="ldt__feebar" aria-label="라이트닝 피 20%">20%</div>
 
       <section class="ldt__road" aria-label="그림장">
-        <div class="dt-road-stats">
+        <div class="ldt__stats">
           <b class="h" data-hands>#—</b>
           <span class="d">D <b data-cnt-d>0</b></span>
           <span class="t">T <b data-cnt-t>0</b></span>
-          <span class="e">E <b data-cnt-e>0</b></span>
+          <span class="e">T <b data-cnt-e>0</b></span>
           <span class="ldt__rooms">
-            <span class="ldt__pill d">D?<i></i><i></i><i></i><s>/</s></span>
-            <span class="ldt__pill t">T?<i></i><i></i><i></i><s>/</s></span>
+            <button type="button" class="ldt__pill d" data-pred-d aria-pressed="false" aria-label="다음 칸 용 예측"><b>D?</b><i></i><i></i><i></i><s>/</s></button>
+            <button type="button" class="ldt__pill t" data-pred-t aria-pressed="false" aria-label="다음 칸 호 예측"><b>T?</b><i></i><i></i><i></i><s>/</s></button>
           </span>
         </div>
         <div class="ldt__grid" data-ldt-road></div>
+        <div class="ldt__china" aria-label="중국점">
+          <span class="row"><b>BEB</b><span class="lchina" data-china="beb"></span></span>
+          <span class="row"><b>SM</b><span class="lchina" data-china="sm"></span></span>
+          <span class="row"><b>CB</b><span class="lchina" data-china="pig"></span></span>
+        </div>
       </section>
 
-      <section class="ldt__suit" data-suit hidden aria-label="라이트닝 수트">
-        ${[0, 1, 2, 3].map((s) => `<span class="sc${L_RED[s] ? ' is-red' : ''}" data-suit-card="${s}"><b>—</b><em>${L_SUIT[s]}</em></span>`).join('')}
+      <section class="ldt__suit" data-suit hidden aria-label="라이트닝 무늬">
+        <span class="ldt__suitcard" data-suit-card></span>
+        <span class="ldt__suitcap" data-suit-cap></span>
       </section>
 
       ${shotDock(this)}
@@ -6162,10 +6271,23 @@ class LightningDragonTigerTable extends DragonTigerTable {
     host.innerHTML = this.shellHTML();
     this.bindShell();
     this.bindZones();
+    this.bindPredict();
     this.initBoard();
     this.renderTotal();
     this.paintFoot();
     this.startLive();
+  }
+
+  bindPredict() {
+    const pick = (key) => {
+      this.predict = this.predict === key ? null : key;
+      this.q('[data-pred-d]')?.setAttribute('aria-pressed', String(this.predict === 'd'));
+      this.q('[data-pred-t]')?.setAttribute('aria-pressed', String(this.predict === 't'));
+      sound.click();
+      this.renderRoad();
+    };
+    this.q('[data-pred-d]')?.addEventListener('click', () => pick('d'));
+    this.q('[data-pred-t]')?.addEventListener('click', () => pick('t'));
   }
 
   initBoard() {
@@ -6189,20 +6311,28 @@ class LightningDragonTigerTable extends DragonTigerTable {
     } catch { /* 기록을 못 읽어도 베팅은 가능 */ }
   }
 
-  cardEl(card, suit, cls = '') {
-    const red = RED_SUIT.has(suit);
-    return `<span class="xxc${red ? ' red' : ''}${cls ? ` ${cls}` : ''}">${esc(rankLabel(card))}<i>${SUIT[suit] || '♠'}</i></span>`;
+  /* ---------------- 카드 ---------------- */
+  placeCard(side, card, suitIndex, { horizontal = false } = {}) {
+    const suit = SUIT_OF[Number(suitIndex)] || 's';
+    const felt = this.q(`[data-fcard="${side}"]`);
+    if (felt) felt.innerHTML = realCard(card, suit, { cw: horizontal ? 34 : 46, horizontal });
+    const zone = this.q(`[data-cards="${side}"]`);
+    if (zone) zone.innerHTML = realCard(card, suit, { cw: 54, horizontal });
   }
 
   /* ---------------- 상태 초기화 ---------------- */
   clearStage() {
+    const root = this.root();
+    root?.classList.remove('is-result');
     this.q('[data-stage]')?.classList.remove('is-result');
     this.q('[data-betview]')?.removeAttribute('hidden');
-    this.q('[data-resview]')?.setAttribute('hidden', '');
+    const zoom = this.q('[data-zoomview]');
+    if (zoom) zoom.setAttribute('hidden', '');
     const wb = this.q('[data-winbar]');
     if (wb) { wb.hidden = true; wb.textContent = ''; wb.className = 'ldt__winbar'; }
     const arena = this.q('[data-arena]');
     arena?.classList.remove('is-result');
+    this.q('[data-tie]')?.classList.remove('is-result');
     this.$$('[data-cards]').forEach((el) => { el.innerHTML = ''; });
     ['dragon', 'tiger'].forEach((k) => {
       const f = this.q(`[data-fcard="${k}"]`);
@@ -6211,19 +6341,24 @@ class LightningDragonTigerTable extends DragonTigerTable {
       if (m) m.textContent = '';
       const zm = this.q(`[data-mult-${k === 'dragon' ? 'd' : 't'}]`);
       if (zm) zm.textContent = '';
-      this.q(`[data-pct-${k === 'dragon' ? 'd' : 't'}]`)?.classList.remove('is-hidden');
+      this.q(`[data-fcol="${k}"]`)?.classList.remove('is-win');
     });
     const to = this.q('[data-tie-odds]');
     if (to) to.textContent = '6.5:1';
     const so = this.q('[data-stie-odds]');
     if (so) so.textContent = '20:1';
-    this.$$('.ldtz, .ldtz--tie, .ldtz--stie').forEach((z) => z.classList.remove('is-win', 'is-lose'));
+    this.$$('.ldtz, .ldtz--tie, .ldtz--stie').forEach((z) => z.classList.remove('is-win', 'is-lose', 'is-lightning'));
+    this.$$('.ldt__fcol .nm').forEach((el) => el.classList.remove('is-lit'));
     const suit = this.q('[data-suit]');
     if (suit) {
       suit.hidden = true;
-      suit.classList.remove('is-live');
-      this.$$('[data-suit-card]').forEach((el) => { el.classList.remove('is-on', 'is-done'); el.querySelector('b').textContent = '—'; });
+      suit.classList.remove('is-live', 'is-hit');
+      const card = this.q('[data-suit-card]');
+      if (card) card.innerHTML = '';
+      const cap = this.q('[data-suit-cap]');
+      if (cap) cap.textContent = '';
     }
+    this.setDealLabel('');
     this.paintPct();
   }
 
@@ -6233,38 +6368,94 @@ class LightningDragonTigerTable extends DragonTigerTable {
     if (!host) return;
     const upTo = this.roadUpTo;
     const rows = (this.shared || []).filter((h) => upTo === null || upTo === undefined || h.no <= upTo);
-    const entries = rows.map((h) => this.cfg.roadEntry(h.outcome)).filter(Boolean);
-    host.innerHTML = dtRoadHTML(entries, 4);
-    const outs = rows.map((h) => h.outcome).filter(Boolean);
+    const outs = rows.map((h) => h.outcome).filter((o) => o && o.winner);
+    const lay = ldtRoadLayout(outs);
+    const pred = this.predict ? ldtNextCell(lay, this.predict) : null;
+    const minCols = 26;
+    const cols = Math.max(lay.nCols, minCols, pred ? pred.c + 1 : 0);
+    let html = '';
+    for (let r = 0; r < LDT_ROWS; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const cell = lay.grid[r]?.[c];
+        if (!cell) {
+          if (pred && pred.c === c && pred.r === r) {
+            html += `<span class="lrd is-pred is-pred-${this.predict}" data-predcell><i></i></span>`;
+          } else html += '<span class="lrd"></span>';
+          continue;
+        }
+        const cls = cell.w === 'd' ? 'is-d' : cell.w === 't' ? 'is-t' : 'is-e';
+        const lit = cell.lit ? ' is-lit' : '';
+        const solo = cell.solo ? ' is-solo' : '';
+        const circle = cell.solo ? '' : '<i></i>';
+        html += `<span class="lrd ${cls}${lit}${solo}${cell.ties ? ' has-tie' : ''}">${circle}<s class="lrd__tie"></s>${cell.ties >= 2 ? `<u>${cell.ties}</u>` : ''}</span>`;
+      }
+    }
+    host.innerHTML = `<div class="rdx" style="--rcols:${cols}">${html}</div>`;
+    /* 통계 */
     const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = String(v); };
-    set('[data-hands]', this.roundNo ? `#${String(this.roundNo).slice(-5)}` : '#—');
+    set('[data-hands]', this.roundNo ? `#${String(this.roundNo).slice(-4)}` : '#—');
     set('[data-cnt-d]', outs.filter((o) => o.winner === 'dragon').length);
     set('[data-cnt-t]', outs.filter((o) => o.winner === 'tiger').length);
     set('[data-cnt-e]', outs.filter((o) => o.winner === 'tie').length);
-    /* 예측 알약 — 최근 3수의 용·호 여부 */
-    const dPill = this.q('.ldt__pill.d');
-    const tPill = this.q('.ldt__pill.t');
+    /* 중국점 3종 — 각각 6행 격자(같은 색은 아래로, 색이 바뀌면 새 열) */
+    const marks = bacChinaMarks(lay.heights);
+    const put = (key, list) => {
+      const el = this.q(`[data-china="${key}"]`);
+      if (!el) return;
+      const g = ldtChinaLayout(list);
+      const cols = Math.max(g.nCols, 7, pred ? g.lastCol + 2 : 0);
+      let h = '';
+      for (let r = 0; r < LDT_CROWS; r += 1) {
+        for (let c = 0; c < cols; c += 1) {
+          const m = g.grid[r][c];
+          if (!m) {
+            if (pred && r === 0 && c === g.lastCol + 1) h += `<span class="lcc is-pred is-pred-${this.predict}" data-predcell><i></i></span>`;
+            else h += '<span class="lcc"></span>';
+          } else h += `<span class="lcc${m === 'r' ? ' is-r' : ''}"><i></i></span>`;
+        }
+      }
+      el.innerHTML = `<span class="lcgrid" style="--rcols:${cols}">${h}</span>`;
+    };
+    put('beb', marks.beb);
+    put('sm', marks.sm);
+    put('pig', marks.pig);
+    /* 최근 3수 흐름 — D? / T? 알약 점 */
     const last = outs.slice(-3);
-    const paint = (pill, key) => {
+    const paint = (sel, key) => {
+      const pill = this.q(sel);
       if (!pill) return;
       pill.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('is-on', last[i]?.winner === key));
     };
-    paint(dPill, 'dragon');
-    paint(tPill, 'tiger');
+    paint('[data-pred-d]', 'dragon');
+    paint('[data-pred-t]', 'tiger');
   }
 
-  /* ---------------- 비율 ---------------- */
+  /* ---------------- 비율 · 내 베팅 ---------------- */
   paintPct() {
     const d = this.bets.get('dragon|')?.amount || 0;
     const t = this.bets.get('tiger|')?.amount || 0;
     const tie = this.bets.get('tie|')?.amount || 0;
     const st = this.bets.get('suited_tie|')?.amount || 0;
     const total = d + t + tie + st;
-    const p = (v) => (total ? `${Math.round((v / total) * 100)}%` : '0%');
-    const set = (sel, v) => { const el = this.q(sel); if (el) el.textContent = v; };
-    set('[data-pct-d]', p(d));
-    set('[data-pct-t]', p(t));
-    set('[data-pct-tie]', p(tie + st));
+    const ratio = (v) => (total ? v / total : 0);
+    const set = (sel, v) => {
+      const el = this.q(sel);
+      if (!el) return;
+      el.style.setProperty('--v', String(Math.max(0, Math.min(1, v))));
+      const b = el.querySelector('b');
+      if (b) b.textContent = `${Math.round(v * 100)}%`;
+    };
+    set('[data-pct-d]', ratio(d));
+    set('[data-pct-t]', ratio(t));
+    set('[data-pct-tie]', ratio(tie + st));
+    const mine = (sel, v) => {
+      const el = this.q(sel);
+      if (!el) return;
+      el.textContent = v > 0 ? `내 베팅 ₩${fmt(v)}` : '';
+      el.classList.toggle('is-on', v > 0);
+    };
+    mine('[data-mine-d]', d);
+    mine('[data-mine-t]', t);
   }
 
   renderTotal() {
@@ -6273,7 +6464,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
     this.paintFoot();
   }
 
-  paintFoot() { paintDockFoot(this); }
+  paintFoot() { paintDockFoot(this); this.paintRoundNo(); }
 
   feeOf(base) { return Math.round(base * this.feeRate); }
 
@@ -6284,6 +6475,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
       const fee = this.feeOf(st.total);
       return { ...st, total: st.total + fee, sub: `피 20% ₩${fmt(fee)} 포함` };
     }
+    if (st.key === 'won' && (Number(st.net) || 0) <= 0) return { ...st, label: '정산' };
     return st;
   }
 
@@ -6325,7 +6517,7 @@ class LightningDragonTigerTable extends DragonTigerTable {
     super.rebet();
   }
 
-  /* ---------------- 타이머 ---------------- */
+  /* ---------------- 타이머 · 도크 ---------------- */
   tickLive() {
     super.tickLive();
     const el = this.q('[data-timer]');
@@ -6333,82 +6525,133 @@ class LightningDragonTigerTable extends DragonTigerTable {
     if (this.phase !== 'betting' || !this.deadline) { el.classList.add('is-off'); return; }
     el.classList.remove('is-off');
     const left = Math.max(0, (this.deadline - this.serverNow()) / 1000);
-    el.textContent = String(Math.ceil(left));
+    const num = el.querySelector('[data-timernum]');
+    if (num) num.textContent = String(Math.ceil(left));
+    const span = Math.max(1, ((this.deadline || 0) - (this.roundStarted || 0)) / 1000);
+    el.style.setProperty('--p', String(Math.max(0, Math.min(1, left / span))));
     el.classList.toggle('is-closing', left <= 5);
+    this.paintRoundNo();
+  }
+
+  paintRoundNo() {
+    const foot = this.q('[data-roundno]');
+    if (!foot) return;
+    const t = new Date(this.serverNow());
+    const p = (n) => String(n).padStart(2, '0');
+    foot.textContent = `# ${p(t.getHours())}:${p(t.getMinutes())}:${p(t.getSeconds())}`;
+  }
+
+  paintChipFace() {
+    const face = this.q('[data-stackface]');
+    if (!face) return;
+    const list = this.chips;
+    const idx = Math.max(0, list.indexOf(this.chip));
+    const left = list[idx - 1] ?? list[idx + 1] ?? this.chip;
+    const right = list[idx + 1] ?? list[idx - 1] ?? this.chip;
+    face.innerHTML = `${this.chipEl(left, 'cchip--sh1')}${this.chipEl(right, 'cchip--sh2')}${this.chipEl(this.chip)}`;
+  }
+
+  setDealLabel(text) {
+    const el = this.q('[data-deallabel]');
+    if (!el) return;
+    el.textContent = text || '';
+    el.hidden = !text;
   }
 
   /* ---------------- 결과 연출 ---------------- */
   async animateRound(res) {
     const r = res.result || {};
-    const suit = Number(r.lightning_suit);
+    const suitIdx = Number(r.lightning_suit);
     const mult = Number(r.lightning_multiplier) || 1;
-    const dm = Number(r.dragon_suit) === suit ? mult : 1;
-    const tm = Number(r.tiger_suit) === suit ? mult : 1;
+    const dm = Number(r.dragon_suit) === suitIdx ? mult : 1;
+    const tm = Number(r.tiger_suit) === suitIdx ? mult : 1;
+    const root = this.root();
+    this.clearStage();
+    root?.classList.add('is-deal');
+    this.setDealLabel('베팅 마감 · 카드 오픈 중');
+    sound.lock();
+    await this.wait(280);
+    if (this.destroyed) return;
 
-    /* 1) 라이트닝 수트 공개 */
-    const suitBox = this.q('[data-suit]');
-    if (suitBox) {
-      suitBox.hidden = false;
-      suitBox.classList.add('is-live');
-      this.$$('[data-suit-card]').forEach((el) => {
-        const s = Number(el.dataset.suitCard);
-        el.classList.toggle('is-on', s === suit);
-        el.classList.toggle('is-done', s !== suit);
-        el.querySelector('b').textContent = s === suit ? `${mult}×` : '—';
-      });
+    /* 1) 라이트닝 무늬 카드 — 뒷면으로 등장 후 공개 */
+    const box = this.q('[data-suit]');
+    if (box) {
+      box.hidden = false;
+      box.classList.add('is-live');
+      const suitKey = SUIT_OF[suitIdx] || 's';
+      const card = this.q('[data-suit-card]');
+      if (card) card.innerHTML = lightningCardHTML(mult, suitKey, { cw: 58, down: true });
     }
+    await this.wait(600);
+    if (this.destroyed) return;
+    const card = this.q('[data-suit-card]');
+    if (card) card.innerHTML = lightningCardHTML(mult, SUIT_OF[suitIdx] || 's', { cw: 58 });
     sound.reveal();
-    await this.wait(900);
+    const cap = this.q('[data-suit-cap]');
+    if (cap) cap.textContent = '라이트닝 무늬';
+    await this.wait(520);
     if (this.destroyed) return;
 
-    /* 2) 카드 두 장 */
-    this.q('[data-stage]')?.classList.add('is-result');
-    this.q('[data-resview]')?.removeAttribute('hidden');
-    const dSuit = SUIT_OF[Number(r.dragon_suit)] || 's';
-    const tSuit = SUIT_OF[Number(r.tiger_suit)] || 's';
-    const put = (side, card, s) => {
-      const html = this.cardEl(card, s);
-      const z = this.q(`[data-cards="${side}"]`);
-      if (z) z.innerHTML = html;
-      const f = this.q(`[data-fcard="${side}"]`);
-      if (f) f.innerHTML = html;
-    };
-    put('dragon', r.dragon_card, dSuit);
-    sound.card();
-    await this.wait(430);
-    put('tiger', r.tiger_card, tSuit);
-    sound.card();
-    await this.wait(380);
+    /* 2) 딜러 손 · 펠트 줌인 */
+    root?.classList.add('is-zoom');
+    this.q('[data-zoomview]')?.removeAttribute('hidden');
+    this.setDealLabel('카드 오픈 · 라이트닝 무늬 공개');
+    await this.wait(360);
     if (this.destroyed) return;
 
-    /* 3) 승자 · 배수 */
+    /* 3) 용 → 호 카드 플립 */
+    this.placeCard('dragon', r.dragon_card, Number(r.dragon_suit));
+    sound.card();
+    await this.wait(520);
+    if (this.destroyed) return;
+    this.placeCard('tiger', r.tiger_card, Number(r.tiger_suit));
+    sound.card();
+    await this.wait(460);
+    if (this.destroyed) return;
+
+    /* 4) 결과 배너 · 적중 강조 */
     const w = r.winner;
-    const arena = this.q('[data-arena]');
-    arena?.classList.add('is-result');
-    const label = { dragon: '용', tiger: '호', tie: '무' }[w] || '결과';
+    this.q('[data-betview]')?.setAttribute('hidden', '');
+    this.q('[data-stage]')?.classList.add('is-result');
+    root?.classList.add('is-result');
     const wb = this.q('[data-winbar]');
     if (wb) {
       wb.hidden = false;
-      wb.textContent = w === 'tie' && r.suited_tie ? '적절한 무' : label;
+      wb.textContent = w === 'tie' ? (r.suited_tie ? '적절한 무' : '무') : w === 'dragon' ? '용' : '호';
       wb.classList.add(w === 'tiger' ? 'is-tiger' : w === 'tie' ? 'is-tie' : 'is-dragon');
     }
-    if (dm > 1) this.q('[data-mult-d]').textContent = `${dm}x`;
-    if (tm > 1) this.q('[data-mult-t]').textContent = `${tm}x`;
-    /* 무·적절한 무 지급 배수 — 이긴 카드의 라이트닝 배수를 곱해 표시 */
-    const tieM = w === 'tie' ? dm * tm : (w === 'tiger' ? tm : dm);
+    this.q('[data-arena]')?.classList.add('is-result');
+    this.q('[data-tie]')?.classList.add('is-result');
+    this.q('[data-fcol="dragon"]')?.classList.toggle('is-win', w === 'dragon');
+    this.q('[data-fcol="tiger"]')?.classList.toggle('is-win', w === 'tiger');
+    if (dm > 1) { const el = this.q('[data-fm="dragon"]'); if (el) el.textContent = `${dm}×`; }
+    if (tm > 1) { const el = this.q('[data-fm="tiger"]'); if (el) el.textContent = `${tm}×`; }
+    if (dm > 1) { const el = this.q('[data-mult-d]'); if (el) el.textContent = `${dm}×`; }
+    if (tm > 1) { const el = this.q('[data-mult-t]'); if (el) el.textContent = `${tm}×`; }
+    /* 무늬가 맞은 카드·TIGER/DRAGON 라벨 금색 테두리 점등 */
+    if (dm > 1) {
+      this.q('[data-fcard="dragon"] .rc')?.classList.add('is-lightning');
+      this.q('[data-cards="dragon"] .rc')?.classList.add('is-lightning');
+      this.q('[data-bet-type="dragon"]')?.classList.add('is-lightning');
+      this.q('[data-fcol="dragon"] .nm')?.classList.add('is-lit');
+    }
+    if (tm > 1) {
+      this.q('[data-fcard="tiger"] .rc')?.classList.add('is-lightning');
+      this.q('[data-cards="tiger"] .rc')?.classList.add('is-lightning');
+      this.q('[data-bet-type="tiger"]')?.classList.add('is-lightning');
+      this.q('[data-fcol="tiger"] .nm')?.classList.add('is-lit');
+    }
+    if (dm > 1 || tm > 1) {
+      this.q('[data-suit]')?.classList.add('is-hit');
+    }
+    /* 무 · 적절한 무 지급 배수 (이긴 카드 배수 곱) */
+    const tieM = dm * tm;
     const fmtM = (v) => (Number.isInteger(v) ? `${v}x` : `${v.toFixed(2)}x`);
     const to = this.q('[data-tie-odds]');
-    if (to) to.textContent = fmtM(6.5 * tieM);
+    if (to && tieM > 1) to.textContent = fmtM(6.5 * tieM);
     const so = this.q('[data-stie-odds]');
-    if (so) so.textContent = fmtM(20 * tieM);
-    /* 적중 카드 강조 */
-    this.q(`[data-cards="dragon"] .xxc`)?.classList.toggle('is-lightning', dm > 1);
-    this.q(`[data-fcard="dragon"] .xxc`)?.classList.toggle('is-lightning', dm > 1);
-    this.q(`[data-cards="tiger"] .xxc`)?.classList.toggle('is-lightning', tm > 1);
-    this.q(`[data-fcard="tiger"] .xxc`)?.classList.toggle('is-lightning', tm > 1);
-    if (w === 'dragon' && dm > 1) this.q('[data-fm="dragon"]').textContent = `${dm}x`;
-    if (w === 'tiger' && tm > 1) this.q('[data-fm="tiger"]').textContent = `${tm}x`;
-    /* 구역 표시 */
+    if (so && tieM > 1) so.textContent = fmtM(20 * tieM);
+    /* 구역 승·패 */
     const bets = r.bets || [];
     this.$$('[data-bet-type]').forEach((el) => {
       const type = el.dataset.betType;
@@ -6418,15 +6661,47 @@ class LightningDragonTigerTable extends DragonTigerTable {
       el.classList.toggle('is-win', !!win);
       el.classList.toggle('is-lose', !win && !!z);
     });
+    this.setDealLabel(w === 'tie' ? '무 · 다음 라운드 준비' : `${w === 'dragon' ? '용' : '호'} 승 · 다음 라운드 준비`);
     if (w === 'tie' || r.suited_tie) sound.win();
-    await this.wait(320);
+    else sound.card();
+
+    /* 결과는 최소 2.5초 보여 준 뒤 풀샷으로 복귀 */
+    this.shownAt = Date.now();
+    clearTimeout(this._fullTimer);
+    this._fullTimer = setTimeout(() => this.returnToFullShot(), 2900);
   }
 
-  showResult(res) { /* 결과는 무대·아레나·도크에 직접 표시한다 */ }
+  /* 정산 뒤 풀샷 스튜디오 복귀 — 그림장은 이미 갱신돼 있고 다음 라운드가 바로 열린다 */
+  returnToFullShot() {
+    if (this.destroyed) return;
+    const root = this.root();
+    if (!root) return;
+    root.classList.remove('is-deal', 'is-zoom', 'is-lit');
+    this.clearStage();
+    this.renderRoad();
+    if (this.deferred) {
+      const d = this.deferred;
+      this.deferred = null;
+      this.applyLive(d, false);
+    }
+  }
+
+  /* 정산 연출이 라운드 경계를 넘어도 결과를 2.5초 유지한 뒤 다음 라운드를 연다 */
+  applyLive(st, initial) {
+    if (!initial && this.shownAt && this.phase === 'result'
+        && Date.now() - this.shownAt < 2500) {
+      this.deferred = st;
+      return;
+    }
+    super.applyLive(st, initial);
+  }
+
+  showResult() { /* 결과는 무대·아레나·도크에 직접 표시한다 */ }
   showSpectatorResult() {}
   clearResult() {}
 
   destroy() {
+    clearTimeout(this._fullTimer);
     super.destroy();
   }
 }
