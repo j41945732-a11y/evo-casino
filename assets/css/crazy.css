@@ -255,6 +255,7 @@
   max-width: 268px;
   aspect-ratio: 1;
   transform: translateX(-50%);
+  transform-origin: 50% 0;
   z-index: 4;
   transition: transform .62s cubic-bezier(.3, .9, .2, 1), opacity .4s;
   filter: drop-shadow(0 18px 26px rgba(0, 0, 0, .6));
@@ -708,13 +709,13 @@
 .ctv.is-closed .ctv__studio::after { background: linear-gradient(180deg, rgba(4, 2, 8, .55) 0%, transparent 26%), linear-gradient(0deg, rgba(4, 18, 12, .9) 0%, transparent 24%), rgba(180, 140, 40, .1); }
 /* ③ 톱 슬롯 줌인 */
 .ctv.is-slot .ctv__studio::before { filter: saturate(.8) brightness(.7); }
-.ctv.is-slot .ctv__wheelwrap { transform: translateX(-50%) scale(1.34) translateY(26%); opacity: .55; }
+.ctv.is-slot .ctv__wheelwrap { transform: translateX(-50%) translateY(14%) scale(1.2); opacity: .5; }
 .ctv.is-slot .ctv__dealer { transform: translateY(18%) scale(.94); opacity: .5; }
 .ctv.is-slot .ctv__ts { transform: translateX(-50%) translateY(28px) scale(1.92); }
 .ctv.is-slot .ctv__ts::before { opacity: 1; }
 .ctv.is-slot .ctv__sign { opacity: .25; }
 /* ④ 휠 줌인 */
-.ctv.is-zoom .ctv__wheelwrap { transform: translateX(-50%) scale(1.6) translateY(-1%); z-index: 8; }
+.ctv.is-zoom .ctv__wheelwrap { transform: translateX(-50%) translateY(-2%) scale(1.46); z-index: 8; }
 .ctv.is-zoom .ctv__dealer, .ctv.is-zoom .ctv__sign { opacity: .18; }
 .ctv.is-zoom .ctv__ts { transform: translateX(-50%) translateY(-140%) scale(.9); opacity: 0; }
 .ctv.is-zoom .ctv__toks { opacity: 0; }
