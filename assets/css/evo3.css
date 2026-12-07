@@ -638,7 +638,7 @@
 }
 .rct__back svg { width: 15px; height: 15px; }
 .rct__winner {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 5;
+  position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 5;
   padding: 5px 12px; border-radius: 6px; background: rgba(0,0,0,.78); border: 2px solid #facc15;
   font: 900 13px/1 var(--font-sans); color: #fde047; white-space: nowrap;
   opacity: 0; transition: opacity .2s;
