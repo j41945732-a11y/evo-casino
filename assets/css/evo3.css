@@ -541,7 +541,8 @@
 .xx.is-result .xxz.is-win {
   box-shadow: inset 0 0 0 2px #fbbf24, inset 0 0 30px rgba(251,191,36,.35), 0 0 20px rgba(251,191,36,.28) !important;
 }
-.xx.is-result .xxz.is-lose { filter: brightness(.86) saturate(.88); }
+.xx.is-result .xxz.is-lose { box-shadow: inset 0 0 0 999px rgba(0,0,0,.20); }
+.xx.is-result .xxz.is-lose .xxz__lab { opacity: .82; }
 .xx.is-result .xxz.is-push { filter: brightness(.85); }
 
 /* 페어 행 */
@@ -577,7 +578,8 @@
 .xx.is-result .xxp__payout.is-on { display: block; }
 .xxp.is-mult { box-shadow: 0 0 0 1.5px rgba(251,191,36,.85) inset, 0 0 14px rgba(251,191,36,.28); }
 .xxp.is-win { box-shadow: 0 0 0 2px #fde047 inset, 0 0 16px rgba(251,191,36,.35); }
-.xxp.is-lose { filter: saturate(.8) brightness(.85); }
+.xxp.is-lose { opacity: .92; }
+.xxp.is-lose::before { content: ""; position: absolute; inset: 0; border-radius: 7px; background: rgba(0,0,0,.22); pointer-events: none; }
 
 /* ---------- 딜링 중 도크 ---------- */
 .xx.is-deal .xdk__lab,
