@@ -5987,6 +5987,17 @@ class XXXtremeBaccaratTable extends LightningBaccaratTable {
     face.innerHTML = `${this.chipEl(left, 'cchip--sh1')}${this.chipEl(right, 'cchip--sh2')}${this.chipEl(this.chip)}`;
   }
 
+  /* 정산 연출이 라운드 경계를 넘겨도(카드 6장 + 라이트닝 8장) 결과 — 승자 테두리·구역 금색·당첨금 —
+     을 최소 2.5초 보여 준 뒤 다음 라운드를 연다. 그 뒤에는 다음 폴링이 바로 반영한다. */
+  applyLive(st, initial) {
+    if (!initial && this.phase === 'result' && this.shownAt
+        && Date.now() - this.shownAt < 2500) {
+      this.deferred = st;
+      return;
+    }
+    super.applyLive(st, initial);
+  }
+
   paintSpot(el, amount) {
     const spot = el?.querySelector('[data-betspot]');
     if (!spot) return;
