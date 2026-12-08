@@ -1195,7 +1195,7 @@
   border-bottom: 4px solid #fff; overflow: hidden;
   display: flex; flex-direction: column; justify-content: center;
 }
-.rct__start { position: absolute; left: 34px; top: 0; bottom: 0; width: 3px; background: #b91c1c; opacity: .7; z-index: 3; }
+.rct__start { position: absolute; left: 24px; top: 0; bottom: 0; width: 3px; background: #b91c1c; opacity: .7; z-index: 3; box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }
 /* 와이드 트랙 — 화면보다 넓게 그리고 카메라(translateX)로 따라간다 */
 .rct__lanes { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 2px; will-change: transform; }
 .rct__lane { position: relative; height: 38px; flex: 0 0 38px; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 26px, transparent 26px 130px); }

@@ -8791,8 +8791,8 @@ class RaceTrackTable extends TableBase {
         <div class="rct__frame">
           <div class="rct__sky"></div>
           <div class="rct__dirt">
-            <div class="rct__start" aria-hidden="true"></div>
             <div class="rct__lanes" data-lanes>
+              <span class="rct__start" aria-hidden="true"></span>
               ${lanes.map((l) => `<div class="rct__lane" data-rt-lane="${l}"><span class="rct__runner" data-rt-runner="${l}">${pixelHorse(l)}</span></div>`).join('')}
               <span class="rct__mark" style="left:25%" aria-hidden="true"></span>
               <span class="rct__mark" style="left:50%" aria-hidden="true"></span>
