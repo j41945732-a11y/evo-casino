@@ -233,6 +233,8 @@
 .lv--crash .cr2__top { gap: 6px; }
 .lv--crash .cr2__hist { flex: 1 1 auto; max-width: none; min-width: 0; overflow: hidden; justify-content: flex-end; }
 .lv--crash .cr2__hpill { flex: none; }
+/* 베팅 스팟은 넓은 베팅 존에서도 가운데 아래에 */
+.lv--crash .cr2__zone .betspot { left: 50%; right: auto; transform: translateX(-50%); }
 
 /* 4) 결과 배너 — 무대·카드·버튼을 덮지 않는 얇은 인라인 한 줄 */
 .lv--crash .lv__result, .lv--hilo .lv__result {
