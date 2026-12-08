@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612360';
+import { api } from './api.js?v=202612370';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612360';
+} from './ui.js?v=202612370';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612360';
-import { sound } from './sound.js?v=202612360';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612360';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612360';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612360';
+} from './art.js?v=202612370';
+import { sound } from './sound.js?v=202612370';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612370';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612370';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612370';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -143,7 +143,8 @@ const chipKey = (v) => (v >= 500000 ? 'c500k'
       : v >= 10000 ? 'c10k'
         : v >= 5000 ? 'c5k'
           : v >= 1000 ? 'c1k'
-            : v >= 500 ? 'c500' : 'c100');
+            : v >= 500 ? 'c500'
+              : v >= 400 ? 'c400' : 'c100');
 
 /** 금액 → 표시용 칩 조합 (큰 칩부터 max개) */
 function chipStack(amount, max = 3) {
@@ -513,10 +514,16 @@ class TableBase {
     this.min = serverMin;
     this.max = Math.max(serverMin, Math.min(serverMax, Number(this.room.max) || serverMax));
     this.pace = this.room.pace === 'fast' ? 0.55 : 1;
-    const base = [100, 500, 1000, 5000, 10000, 50000, 100000, 500000];
-    this.chips = base.filter((c) => c >= this.min && c <= this.max);
-    if (!this.chips.length) this.chips = [Math.min(this.max, Math.max(1, this.min))];
-    this.chip = this.chips[0];
+    /* 칩 선택줄 — 기본 액면 + 이 테이블 최소 금액 칩을 반드시 포함(중복 제거 · 오름차순) */
+    const base = [100, 400, 500, 1000, 5000, 10000, 50000, 100000, 500000];
+    const minChip = Math.max(1, Math.min(this.max, Math.round(serverMin)));
+    const roomMinChip = Math.max(1, Math.min(this.max, Math.round(Number(this.room.min) || serverMin)));
+    const list = [...new Set([...base, minChip, roomMinChip])]
+      .filter((c) => c >= this.min && c <= this.max)
+      .sort((a, b) => a - b);
+    this.chips = list.length ? list : [Math.min(this.max, Math.max(1, this.min))];
+    /* 기본 선택 = 이 방에서 실제로 받는 최소 금액과 같은 칩 */
+    this.chip = this.chips.includes(minChip) ? minChip : this.chips[0];
     this.bets = new Map();        // key -> {type, value, label, amount}
     this.order = [];              // [{key, amount}]
     this.lastBets = null;         // 직전에 서버로 보낸 베팅(재베팅용)
@@ -600,7 +607,7 @@ class TableBase {
      ============================================================ */
   chipMenuHTML() {
     return this.chips.map((c) => `<button type="button" class="chipopt" data-chip="${c}" aria-pressed="${c === this.chip}" aria-label="${fmt(c)} 칩">
-      <span class="cchip cchip--${chipKey(c)}"><b>${shortChips(c).toLowerCase()}</b></span></button>`).join('');
+      <span class="cchip cchip--${chipKey(c)}"><b>${shortChips(c)}</b></span></button>`).join('');
   }
 
   controlHTML() {
@@ -1422,7 +1429,7 @@ class TableBase {
   /* 노치 카지노 칩 한 개 — 바카라와 같은 스타일(전 게임 공통) */
   chipEl(amount, cls = '', size = null) {
     const mix = !CHIP_TOPS.includes(amount);
-    const lab = shortChips(amount).toLowerCase();
+    const lab = shortChips(amount);
     const fs = lab.length > 4 ? 0.21 : lab.length > 3 ? 0.25 : 0.3;
     const st = ` style="--fs:${fs}${size ? `;--cs:${size}px` : ''}"`;
     return `<span class="cchip cchip--${mix ? 'mix' : chipKey(amount)}${cls ? ` ${cls}` : ''}"${st}><b>${lab}</b></span>`;
@@ -6472,19 +6479,25 @@ class SlotsTable extends TableBase {
     this.phase = 'playing';
     this.clearResult();
     this.setStatus('SPINNING', '릴이 회전합니다');
+    sound.lock();
     const key = randKey('evo-slots');
+    /* 서버 응답을 기다리지 않고 릴을 먼저 돌린다 — 응답·회전이 동시에 진행되어 정산이 빨라진다 */
+    this.startReelSpin();
+    const t0 = performance.now();
     try {
       const res = await api.play({ slug: 'slots', bet: total, choice: {}, key });
       this.syncBalance(res.balance);
-      await this.animateSlots(res);
+      await this.landReels(res, t0);
       this.showResult(res);
       this.pushRecent(res);
       this.phase = 'result';
-      await this.wait(3200);
+      this.setStatus(res.net > 0 ? 'WIN' : 'NO WIN', '');
+      await this.wait(1500);
       this.clearBets(false);
       this.clearStage();
       this.enterBetting();
     } catch (err) {
+      this.stopReelSpin();
       if (err.isAuth) return this.ctx.onAuthError();
       toast(err.message, { type: 'err' });
       this.phase = 'betting';
@@ -6492,32 +6505,62 @@ class SlotsTable extends TableBase {
     }
   }
 
-  async animateSlots(res) {
+  /* 릴 회전 시작 — 결과를 기다리는 동안 바로 돌기 시작한다 */
+  startReelSpin() {
+    const strips = this.$$('[data-strip]');
+    const pattern = Array.from({ length: 6 }, () => SLOT_SYMS[Math.floor(Math.random() * SLOT_SYMS.length)]);
+    const cells = [...pattern, ...pattern].map((s) => `<div class="reel2__cell">${symbolSVG(s)}</div>`).join('');
+    strips.forEach((strip, i) => {
+      strip.style.transition = 'none';
+      strip.style.transform = 'translateY(0)';
+      strip.innerHTML = cells;
+      strip.style.animationDelay = `-${(i * 0.11).toFixed(2)}s`;
+      strip.classList.add('is-spin');
+    });
+  }
+
+  stopReelSpin() {
+    this.$$('[data-strip]').forEach((strip) => {
+      strip.classList.remove('is-spin');
+      strip.style.animationDelay = '';
+      strip.style.transition = 'none';
+      strip.style.transform = 'translateY(0)';
+    });
+  }
+
+  /* 결과 도착 → 빠르게 릴을 멈추고 심볼을 세운다(최소 회전 360ms 보장) */
+  async landReels(res, t0 = 0) {
     const r = res.result || {};
     const reels = r.reels || ['cherry', 'cherry', 'cherry'];
     const strips = this.$$('[data-strip]');
     const cells = this.$$('[data-reel]');
-    const cellH = () => this.q('.reel2__cell')?.offsetHeight || 104;
-    const stopTicks = this.tickLoop(90);
-    await this.wait(60);
-    strips.forEach((strip, i) => {
-      const filler = Array.from({ length: 8 }, () => SLOT_SYMS[Math.floor(Math.random() * SLOT_SYMS.length)]);
-      strip.style.transition = 'none';
-      strip.style.transform = 'translateY(0)';
-      strip.innerHTML = [...filler, reels[i]].map((sym) => `<div class="reel2__cell">${symbolSVG(sym)}</div>`).join('');
-      void strip.offsetHeight;
-      const dur = 900 + i * 260;
-      strip.style.transition = `transform ${dur}ms cubic-bezier(.12,.72,.24,1)`;
-      strip.style.transform = `translateY(-${filler.length * cellH()}px)`;
-    });
-    await this.wait(900 + 2 * 260 + 120);
-    stopTicks();
+    const left = Math.max(0, 360 - (performance.now() - t0));
+    if (left) await this.wait(left);
+    await Promise.all(strips.map((strip, i) => new Promise((done) => {
+      setTimeout(() => {
+        if (this.destroyed) { done(); return; }
+        strip.classList.remove('is-spin');
+        strip.style.animationDelay = '';
+        strip.style.transition = 'none';
+        strip.style.transform = 'translateY(0)';
+        strip.innerHTML = `<div class="reel2__cell">${symbolSVG(reels[i])}</div>`;
+        try {
+          strip.animate?.([
+            { transform: 'translateY(-26%)', opacity: .55 },
+            { transform: 'translateY(4%)', opacity: 1, offset: .62 },
+            { transform: 'translateY(0)', opacity: 1 },
+          ], { duration: 200, easing: 'cubic-bezier(.2,.8,.3,1.2)' });
+        } catch { /* WAAPI 미지원 환경 */ }
+        done();
+      }, i * 90);
+    })));
     if ((r.multiplier || 0) > 0) cells.forEach((c) => c.classList.add('is-win'));
-    strips.forEach((strip, i) => {
-      strip.style.transition = 'none';
-      strip.style.transform = 'translateY(0)';
-      strip.innerHTML = `<div class="reel2__cell">${symbolSVG(reels[i])}</div>`;
-    });
+    sound.reveal?.();
+  }
+
+  async animateSlots(res) {
+    this.startReelSpin();
+    await this.landReels(res, performance.now());
   }
 
   resultText(res) {
@@ -8752,6 +8795,10 @@ class RaceTrackTable extends TableBase {
             <div class="rct__start" aria-hidden="true"></div>
             <div class="rct__lanes" data-lanes>
               ${lanes.map((l) => `<div class="rct__lane" data-rt-lane="${l}"><span class="rct__runner" data-rt-runner="${l}">${pixelHorse(l)}</span></div>`).join('')}
+              <span class="rct__mark" style="left:25%" aria-hidden="true"></span>
+              <span class="rct__mark" style="left:50%" aria-hidden="true"></span>
+              <span class="rct__mark" style="left:75%" aria-hidden="true"></span>
+              <span class="rct__finish" data-finish aria-hidden="true"><i></i></span>
             </div>
           </div>
           <div class="rct__infield">
@@ -8780,7 +8827,19 @@ class RaceTrackTable extends TableBase {
     this.startLive();
   }
 
-  initRace() { this.renderRecent(); }
+  initRace() { this.layoutTrack(); this.renderRecent(); }
+
+  /* 와이드 트랙 폭 계산 — 경주 전에도 트랙 길이와 결승선이 보이게 한다 */
+  layoutTrack() {
+    const wrap = this.q('[data-lanes]');
+    const dirt = this.q('.rct__dirt');
+    if (!wrap || !dirt) return;
+    const viewW = Math.max(200, (dirt.clientWidth || 320) - 20);
+    const trackW = Math.max(760, Math.round(viewW * 2.4));
+    wrap.style.width = `${trackW}px`;
+    this.viewW = viewW;
+    this.trackW = trackW;
+  }
 
   applyLive(st, initial) {
     super.applyLive(st, initial);
@@ -8838,6 +8897,9 @@ class RaceTrackTable extends TableBase {
       el.style.transform = 'translateX(0)';
       el.classList.remove('is-go');
     });
+    const lanes = this.q('[data-lanes]');
+    if (lanes) lanes.style.transform = 'translateX(0)';
+    this.layoutTrack();
     this.$$('.rct__lane').forEach((el) => el.classList.remove('is-winner'));
     this.$$('.rct__card').forEach((el) => el.classList.remove('is-win', 'is-lose', 'is-picked'));
     const bar = this.q('[data-racebar]');
@@ -8848,6 +8910,8 @@ class RaceTrackTable extends TableBase {
   }
 
   /* ---------------- 경주 연출 ---------------- */
+  /* 트랙은 화면보다 2.4배 넓은 와이드 트랙 — 카메라가 선두마를 따라가며(스크롤)
+     말들은 트랙 끝의 흰/검 체크 결승선을 향해 달린다. */
   async runRace(res) {
     const r = res.result || {};
     const horses = (r.horses && r.horses.length) ? r.horses : this.lineup;
@@ -8855,14 +8919,18 @@ class RaceTrackTable extends TableBase {
     if (!horses?.length || this.racing) return;
     this.racing = true;
     const wrap = this.q('[data-lanes]');
-    const width = Math.max(200, wrap?.clientWidth || 300);
-    const travel = Math.max(60, width - 74);
-    const dur = Math.min(6800, Number(r.race_ms) || 6000);
-    const order = horses.map((h) => Number(h.lane));
+    const dirt = this.q('.rct__dirt');
+    if (!this.trackW) this.layoutTrack();
+    const viewW = this.viewW || Math.max(200, (dirt?.clientWidth || 320) - 20);
+    const trackW = this.trackW || Math.max(760, Math.round(viewW * 2.4));
+    if (wrap) wrap.style.width = `${trackW}px`;
+    const travel = Math.max(160, trackW - 86);      // 결승선 위로 앞발이 들어가게
+    const camMax = Math.max(0, trackW - viewW);
+    const dur = Math.min(7600, Number(r.race_ms) || 6200);
     const finish = horses.map((h) => {
       if (Number(h.lane) === winner) return 1;
       const p = Math.max(0.01, Math.min(1, (Number(h.prob_bp) || 100) / 10000));
-      return Math.min(0.972, 0.6 + (1 - p) * 0.34 + Math.random() * 0.03);
+      return Math.min(0.963, 0.58 + (1 - p) * 0.34 + Math.random() * 0.03);
     });
     this.q('[data-tv]')?.classList.add('is-live');
     const bar = this.q('[data-racebar]');
@@ -8872,12 +8940,14 @@ class RaceTrackTable extends TableBase {
       const frame = (t) => {
         const p = Math.min(1, (t - t0) / dur);
         if (bar) bar.style.width = `${Math.round(p * 100)}%`;
+        const xs = [];
         horses.forEach((h, i) => {
           const el = this.q(`[data-rt-runner="${h.lane}"]`);
-          if (!el) return;
+          if (!el) { xs.push(0); return; }
           const e = 1 - Math.pow(1 - p, 1.7);
           const wobble = Math.sin(p * 20 + i * 1.9) * 0.008 * (1 - p);
           const x = Math.max(0, Math.min(1, e * finish[i] + wobble));
+          xs.push(x);
           el.style.transform = `translateX(${(x * travel).toFixed(1)}px)`;
           if (p > 0.03 && !el.classList.contains('is-go')) el.classList.add('is-go');
           /* 달리는 소리 — 말마다 조금씩 다르게 */
@@ -8887,6 +8957,12 @@ class RaceTrackTable extends TableBase {
             if (Math.random() < 0.06) sound.tick();
           }
         });
+        /* 카메라: 선두마를 화면 55% 지점에 계속 두고 트랙을 스크롤 */
+        if (wrap) {
+          const lead = xs.length ? Math.max(...xs) : 0;
+          const cam = Math.min(camMax, Math.max(0, lead * travel - viewW * 0.55));
+          wrap.style.transform = `translateX(${(-cam).toFixed(1)}px)`;
+        }
         if (p < 1) requestAnimationFrame(frame); else done();
       };
       requestAnimationFrame(frame);
@@ -8960,6 +9036,820 @@ class RaceTrackTable extends TableBase {
 
 
 /* ============================================================
+   그래프 게임 (crash)
+   ============================================================ */
+const CRASH_RATE = 0.00042;      // 서버와 같은 성장률(1ms 당) — m(t) = exp(rate·t)
+const CRASH_MAX = 500;
+const crashM = (ms) => Math.min(CRASH_MAX, Math.exp(CRASH_RATE * Math.max(0, ms)));
+
+class CrashTable extends TableBase {
+  constructor(ctx, game) {
+    super(ctx, game, {
+      auto: false,
+      actionLabel: 'BET · 라운드 시작',
+      pays: [
+        ['캐시아웃', '베팅 × 배율'],
+        ['즉시 종료(1.00×)', '3%'],
+        ['최대 배율', `${CRASH_MAX}.00×`],
+        ['환수율(RTP)', '97.00%'],
+      ],
+      rules: [
+        '베팅을 걸고 라운드를 시작하면 배율이 1.00× 부터 실시간으로 오르는 그래프가 그려집니다.',
+        '자동 캐시아웃 배율을 정해 두거나, 오르는 중에 캐시아웃을 누르면 서버가 그 시점 배율로 베팅 × 배율을 지급합니다.',
+        '배율은 3% 확률로 1.00×에서 즉시 터지고, 그 외에는 P(배율 ≥ x) = 0.97 / x 분포로 최대 500×까지 오릅니다.',
+        '캐시아웃하지 못하고 그래프가 터지면 그 라운드는 패배(0 지급)로 마감됩니다.',
+      ],
+      tip: '배율·충돌 시점은 서버가 만들고 검증합니다. 화면의 배율은 서버 라운드 시간 기준입니다.',
+      stage: () => this.stageHTML(),
+      init: (s) => s.initCrash(),
+      clearStage: (s) => s.clearCrash(),
+      action: (s) => s.startCrash(),
+      resultText: (res) => this.crashResultText(res),
+    });
+    this.crash = null;        // 진행 중 라운드
+    this.crashPts = [];
+    this.cashing = false;
+    this.crashHist = [];
+  }
+
+  stageHTML() {
+    return `
+    <div class="cr2" data-crash>
+      <div class="cr2__top">
+        <span class="cr2__brand">CRASH · GRAPH</span>
+        <div class="cr2__hist" data-cr-hist aria-label="최근 크래시 배율"><span class="cr2__hint">최근 기록…</span></div>
+      </div>
+      <div class="cr2__plot">
+        <canvas class="cr2__cv" data-cr-cv aria-label="배율 그래프"></canvas>
+        <div class="cr2__read">
+          <b data-cr-mult>1.00<em>×</em></b>
+          <span data-cr-state>베팅 후 라운드를 시작하세요</span>
+        </div>
+        <div class="cr2__over" data-cr-over hidden></div>
+      </div>
+      <div class="cr2__bot">
+        <button type="button" class="cr2__zone" data-bet-type="bet" data-bet-label="그래프 베팅" aria-label="그래프 베팅">
+          <span class="cr2__zlab">BET</span><span class="betspot" data-betspot></span>
+        </button>
+        <label class="cr2__auto">
+          <input type="checkbox" data-cr-autoon aria-label="자동 캐시아웃 사용">
+          <span>자동</span>
+          <input type="number" data-cr-autox value="2.00" min="1.01" max="500" step="0.01" inputmode="decimal" aria-label="자동 캐시아웃 배율">
+          <b>×</b>
+        </label>
+        <button type="button" class="cr2__cash" data-cr-cash disabled>
+          <span>캐시아웃</span><b data-cr-cashx>—</b>
+        </button>
+      </div>
+    </div>`;
+  }
+
+  /* ---------------- 초기화 ---------------- */
+  initCrash() {
+    this.q('[data-cr-cash]')?.addEventListener('click', () => this.cashoutCrash());
+    this.q('[data-cr-autox]')?.addEventListener('change', () => this.paintCashBtn());
+    this._onResize = () => this.drawCrash();
+    window.addEventListener('resize', this._onResize);
+    this.loadCrashHistory();
+    this.resetCrashIdle();
+    this.resumeCrash();
+  }
+
+  async loadCrashHistory() {
+    try {
+      const { history } = await api.history(30, 'crash');
+      this.crashHist = (history || [])
+        .map((h) => Number(h.result_summary?.crash_x))
+        .filter((x) => Number.isFinite(x) && x > 0)
+        .slice(0, 12);
+    } catch { this.crashHist = []; }
+    this.paintCrashHistory();
+  }
+
+  paintCrashHistory() {
+    const host = this.q('[data-cr-hist]');
+    if (!host) return;
+    if (!this.crashHist.length) { host.innerHTML = '<span class="cr2__hint">최근 기록 없음</span>'; return; }
+    host.innerHTML = this.crashHist.slice(0, 10).reverse().map((x) => {
+      const c = x >= 10 ? 'is-hot' : x >= 2 ? 'is-mid' : 'is-low';
+      return `<span class="cr2__hpill ${c}">${x.toFixed(2)}×</span>`;
+    }).join('');
+  }
+
+  resetCrashIdle() {
+    this.crashPts = [{ t: 0, m: 1 }];
+    this.paintMult(1);
+    const st = this.q('[data-cr-state]');
+    if (st) st.textContent = '베팅 후 라운드를 시작하세요';
+    const over = this.q('[data-cr-over]');
+    if (over) { over.hidden = true; over.textContent = ''; over.className = 'cr2__over'; }
+    this.q('[data-crash]')?.classList.remove('is-run', 'is-win', 'is-lost', 'is-over');
+    this.drawCrash();
+    this.paintCashBtn();
+  }
+
+  /* ---------------- 진행 중 라운드 복원 ---------------- */
+  async resumeCrash() {
+    try {
+      const out = await api.crashActive();
+      if (this.destroyed || !out?.round) return;
+      const r = out.round;
+      if (this.phase !== 'betting') return;
+      this.phase = 'playing';
+      this.clearBets(false);
+      const me = await api.me().catch(() => null);
+      if (me?.wallet) this.syncBalance(me.wallet.balance);
+      this.beginCrashRound({ session_id: r.session_id, bet: r.bet, started_at: r.started_at, server_now: r.server_now, rate: r.rate });
+    } catch { /* 복원 실패는 조용히 */ }
+  }
+
+  /* ---------------- 라운드 ---------------- */
+  async startCrash() {
+    if (this.phase !== 'betting' || this.crash) return;
+    const total = this.totalBet();
+    if (!total) { toast('베팅 금액을 올려 주세요.', { type: 'err' }); return; }
+    if (total < this.min) { toast(`최소 베팅은 ${fmt(this.min)} 칩입니다.`, { type: 'err' }); return; }
+    if (total > this.ctx.balance()) { toast('보유 칩이 부족합니다.', { type: 'err' }); return; }
+    this.captureBets();
+    this.phase = 'playing';
+    this.clearResult();
+    const btn = this.q('[data-action]');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api.crashStart(total, randKey('evo-crash'));
+      if (this.destroyed) return;
+      this.syncBalance(res.balance);
+      this.beginCrashRound(res);
+    } catch (err) {
+      if (this.destroyed) return;
+      if (err.isAuth) return this.ctx.onAuthError();
+      if (err.code === 'round_active' && err.body?.session_id) {
+        api.me().then((m) => this.syncBalance(m?.wallet?.balance)).catch(() => {});
+        this.beginCrashRound(err.body);
+        return;
+      }
+      toast(err.message, { type: 'err' });
+      this.phase = 'betting';
+      this.enterBetting();
+    }
+  }
+
+  beginCrashRound(res) {
+    const startedMs = new Date(res.started_at).getTime();
+    const offset = new Date(res.server_now || new Date()).getTime() - Date.now();
+    this.crash = {
+      sid: res.session_id, bet: Number(res.bet) || 0, startedMs,
+      rate: Number(res.rate) || CRASH_RATE, offset,
+    };
+    this.cashing = false;
+    this.crashPts = [{ t: Math.max(0, Date.now() + offset - startedMs), m: 1 }];
+    this.phase = 'playing';
+    this.setStatus('PLAYING', '그래프가 오르고 있습니다');
+    this.q('[data-crash]')?.classList.add('is-run');
+    const over = this.q('[data-cr-over]');
+    if (over) { over.hidden = true; over.className = 'cr2__over'; }
+    const st = this.q('[data-cr-state]');
+    if (st) st.textContent = '캐시아웃을 누르면 그 배율로 지급됩니다';
+    this.paintCashBtn();
+    this.startCrashTicker();
+    this.pollCrash();
+  }
+
+  elapsedMs() {
+    if (!this.crash) return 0;
+    return Math.max(0, Date.now() + this.crash.offset - this.crash.startedMs);
+  }
+
+  currentMult() {
+    return this.crash && this.crash.finalX ? this.crash.finalX : crashM(this.elapsedMs());
+  }
+
+  startCrashTicker() {
+    clearInterval(this.crashTick);
+    this.crashTick = setInterval(() => {
+      if (this.destroyed || !this.crash || this.crash.finalX) return;
+      const t = this.elapsedMs();
+      const m = crashM(t);
+      this.crashPts.push({ t, m });
+      if (this.crashPts.length > 1200) this.crashPts.splice(0, 200);
+      this.paintMult(m);
+      this.drawCrash();
+      this.paintCashBtn();
+      /* 자동 캐시아웃 */
+      const auto = this.q('[data-cr-autoon]');
+      const x = Number(this.q('[data-cr-autox]')?.value);
+      if (auto?.checked && Number.isFinite(x) && x >= 1.01 && m >= x && !this.cashing) this.cashoutCrash();
+    }, 50);
+  }
+
+  stopCrashTicker() {
+    clearInterval(this.crashTick);
+    clearTimeout(this.crashPoll);
+  }
+
+  async pollCrash() {
+    if (!this.crash) return;
+    this.crashPoll = setTimeout(() => this.pollCrash(), 320);
+    if (this.crash.finalX) return;
+    try {
+      const out = await api.crashActive();
+      if (this.destroyed || !this.crash || this.crash.finalX) return;
+      if (!out?.round) await this.crashLost();
+    } catch { /* 다음 폴링에서 재시도 */ }
+  }
+
+  paintMult(m) {
+    const el = this.q('[data-cr-mult]');
+    if (el) el.innerHTML = `${m.toFixed(2)}<em>×</em>`;
+  }
+
+  paintCashBtn() {
+    const btn = this.q('[data-cr-cash]');
+    const val = this.q('[data-cr-cashx]');
+    if (!btn) return;
+    const live = !!this.crash && !this.crash.finalX;
+    btn.disabled = !live || this.cashing || this.phase !== 'playing';
+    btn.classList.toggle('is-live', live);
+    if (val) val.textContent = live ? `${this.currentMult().toFixed(2)}×` : '—';
+  }
+
+  /* 캐시아웃 */
+  async cashoutCrash() {
+    const c = this.crash;
+    if (!c || c.finalX || this.cashing) return;
+    this.cashing = true;
+    const claim = Math.max(1, Math.floor(this.currentMult() * 100) / 100);
+    const btn = this.q('[data-cr-cash]');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api.crashCashout(c.sid, claim);
+      c.finalX = Number(res.cashout_x) || claim;
+      this.stopCrashTicker();
+      this.syncBalance(res.balance);
+      this.showCrashOver(c.finalX, true, res.payout);
+      this.paintFinalPoint(c.finalX);
+      this.paintMult(c.finalX);
+      this.paintCashBtn();
+      this.crashHist = [Number(res.crash_x) || c.finalX, ...this.crashHist].slice(0, 12);
+      this.paintCrashHistory();
+      this.settleCrash({ bet: res.bet, payout: res.payout, net: res.net, balance: res.balance, result: res.result });
+    } catch (err) {
+      if (this.destroyed) return;
+      if (err.isAuth) return this.ctx.onAuthError();
+      if (err.code === 'crashed' || err.code === 'round_finished') {
+        const x = Number(err.body?.crash_x ?? err.body?.result?.crash_x ?? this.currentMult());
+        c.finalX = x;
+        this.stopCrashTicker();
+        this.showCrashOver(x, false);
+        this.paintFinalPoint(x);
+        this.paintMult(x);
+        this.paintCashBtn();
+        if (Number.isFinite(Number(err.body?.balance))) this.syncBalance(Number(err.body.balance));
+        this.crashHist = [x, ...this.crashHist].slice(0, 12);
+        this.paintCrashHistory();
+        this.settleCrash({
+          bet: c.bet, payout: 0, net: -c.bet, balance: this.ctx.balance(),
+          result: err.body?.result || { game: 'crash', crash_x: x, won: false },
+        });
+        return;
+      }
+      toast(err.message, { type: 'err' });
+      this.cashing = false;
+      this.paintCashBtn();
+    }
+  }
+
+  /* 터짐 — 폴링이 알려 주면 마감 */
+  async crashLost() {
+    const c = this.crash;
+    if (!c || c.finalX) return;
+    this.cashing = true;
+    c.finalX = this.currentMult();
+    this.stopCrashTicker();
+    let fin = null;
+    try { fin = await api.crashFinish(c.sid); } catch { /* 기록은 다음 폴링에서 */ }
+    const x = Number(fin?.result?.crash_x ?? c.finalX);
+    c.finalX = x;
+    this.showCrashOver(x, false);
+    this.paintFinalPoint(x);
+    this.paintMult(x);
+    this.paintCashBtn();
+    if (Number.isFinite(Number(fin?.balance))) this.syncBalance(Number(fin.balance));
+    this.crashHist = [x, ...this.crashHist].slice(0, 12);
+    this.paintCrashHistory();
+    this.settleCrash({
+      bet: c.bet, payout: 0, net: -c.bet, balance: this.ctx.balance(),
+      result: fin?.result || { game: 'crash', crash_x: x, won: false },
+    });
+  }
+
+  paintFinalPoint(x) {
+    this.crashPts.push({ t: this.elapsedMs(), m: x });
+    this.drawCrash(true);
+  }
+
+  showCrashOver(x, won, payout = 0) {
+    const el = this.q('[data-cr-over]');
+    const box = this.q('[data-crash]');
+    if (!el) return;
+    el.hidden = false;
+    el.className = `cr2__over ${won ? 'is-win' : 'is-lost'}`;
+    el.innerHTML = won
+      ? `<b>캐시아웃 ${x.toFixed(2)}×</b><span>+₩${fmt(payout)} 지급</span>`
+      : `<b>CRASHED</b><span>${x.toFixed(2)}× 에서 터졌습니다</span>`;
+    box?.classList.add('is-over');
+    box?.classList.remove('is-run');
+    box?.classList.add(won ? 'is-win' : 'is-lost');
+  }
+
+  async settleCrash(res) {
+    this.showResult(res);
+    this.pushRecent(res);
+    this.phase = 'result';
+    this.setStatus(Number(res.net) > 0 ? 'WIN' : 'NO WIN', '');
+    await this.wait(2300);
+    if (this.destroyed) return;
+    this.crash = null;
+    this.cashing = false;
+    this.clearBets(false);
+    this.clearStage();
+    this.enterBetting();
+  }
+
+  clearCrash() {
+    this.stopCrashTicker();
+    this.crash = null;
+    this.cashing = false;
+    this.resetCrashIdle();
+  }
+
+  /* ---------------- 그래프 ---------------- */
+  resizeCrashCanvas() {
+    const cv = this.q('[data-cr-cv]');
+    if (!cv) return null;
+    const box = cv.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(140, Math.round(box.width));
+    const h = Math.max(100, Math.round(box.height));
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const g = cv.getContext('2d');
+    if (!g) return null;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { g, w, h };
+  }
+
+  drawCrash(final = false) {
+    const ctx = this.resizeCrashCanvas();
+    if (!ctx) return;
+    const { g, w, h } = ctx;
+    const pts = this.crashPts.length ? this.crashPts : [{ t: 0, m: 1 }];
+    const last = pts[pts.length - 1];
+    const cur = Math.max(1, last.m);
+    const curT = Math.max(0, last.t);
+    const span = Math.max(1600, curT * 1.12);
+    const top = Math.max(2, Math.min(CRASH_MAX, Math.max(cur * 1.45, 2)));
+    const padL = 36, padR = 12, padT = 12, padB = 18;
+    const X = (t) => padL + (w - padL - padR) * Math.min(1, t / span);
+    const Y = (m) => h - padB - (h - padT - padB) * (Math.log(Math.max(1, m)) / Math.log(top));
+
+    g.clearRect(0, 0, w, h);
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#0B1622');
+    bg.addColorStop(1, '#060A11');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+
+    /* 가로 그리드 + 배율 눈금 */
+    g.font = '600 9px system-ui, -apple-system, sans-serif';
+    g.textAlign = 'left';
+    [1, 1.5, 2, 3, 5, 10, 20, 50, 100, 200, 500].filter((m) => m <= top * 1.02).forEach((m) => {
+      const y = Y(m);
+      g.strokeStyle = m === 1 ? 'rgba(148,163,184,.34)' : 'rgba(148,163,184,.14)';
+      g.lineWidth = 1;
+      g.beginPath(); g.moveTo(padL, y); g.lineTo(w - padR, y); g.stroke();
+      g.fillStyle = 'rgba(148,163,184,.85)';
+      g.fillText(`${m}×`, 3, y + 3);
+    });
+
+    /* 곡선 */
+    const box = this.q('[data-crash]');
+    const lost = !!box?.classList.contains('is-lost');
+    const won = !!box?.classList.contains('is-win');
+    const stroke = won ? '#34D399' : lost ? '#F43F5E' : '#22D3EE';
+    const fillTop = won ? 'rgba(52,211,153,.34)' : lost ? 'rgba(244,63,94,.32)' : 'rgba(34,211,238,.30)';
+    const path = () => {
+      g.beginPath();
+      g.moveTo(X(pts[0].t), Y(pts[0].m));
+      for (let i = 1; i < pts.length; i += 1) g.lineTo(X(pts[i].t), Y(pts[i].m));
+    };
+
+    /* 면 채우기 */
+    const grad = g.createLinearGradient(0, padT, 0, h - padB);
+    grad.addColorStop(0, fillTop);
+    grad.addColorStop(1, 'rgba(34,211,238,0)');
+    path();
+    g.lineTo(X(curT), h - padB);
+    g.lineTo(X(pts[0].t), h - padB);
+    g.closePath();
+    g.fillStyle = grad;
+    g.fill();
+
+    path();
+    g.strokeStyle = stroke;
+    g.lineWidth = 2.6;
+    g.lineJoin = 'round';
+    g.shadowColor = stroke;
+    g.shadowBlur = 12;
+    g.stroke();
+    g.shadowBlur = 0;
+
+    /* 현재 점 */
+    const px = X(curT), py = Y(cur);
+    g.beginPath();
+    g.arc(px, py, final ? 5.5 : 4.2, 0, Math.PI * 2);
+    g.fillStyle = '#FFFFFF';
+    g.shadowColor = stroke; g.shadowBlur = 14;
+    g.fill();
+    g.shadowBlur = 0;
+  }
+
+  crashResultText(res) {
+    const r = res.result || {};
+    const x = Number(r.cashout_x || r.crash_x || 0);
+    if (r.won) return `캐시아웃 ${x.toFixed(2)}× · 지급 ₩${fmt(res.payout)}`;
+    return `${Number(r.crash_x || x).toFixed(2)}× 에서 터짐`;
+  }
+
+  destroy() {
+    this.stopCrashTicker();
+    if (this._onResize) window.removeEventListener('resize', this._onResize);
+    super.destroy();
+  }
+}
+
+/* ============================================================
+   하이로우 (hilo)
+   ============================================================ */
+const HILO_RANK = (c) => (c === 13 ? 1 : c + 1);       // 1..13 카드값 → 52장 랭크(2..A)
+const HILO_SUIT = (c) => ['s', 'h', 'd', 'c'][(Number(c) || 0) % 4];
+const hiloModeOf = (card, pick) => (pick === 'hi'
+  ? (card === 13 ? 'same' : card === 1 ? 'higher' : 'higher_or_same')
+  : (card === 1 ? 'same' : card === 13 ? 'lower' : 'lower_or_same'));
+const hiloP = (card, mode) => ({
+  same: 1 / 13, higher: (13 - card) / 13, lower: (card - 1) / 13,
+  higher_or_same: (14 - card) / 13, lower_or_same: card / 13,
+}[mode] || 1);
+const HILO_LABEL = {
+  same: '같음', higher: '높음', lower: '낮음',
+  higher_or_same: '높음 또는 같음', lower_or_same: '낮음 또는 같음',
+};
+
+class HiLoTable extends TableBase {
+  constructor(ctx, game) {
+    super(ctx, game, {
+      auto: false,
+      actionLabel: 'PLAY · 베팅 시작',
+      pays: [['높음/같음 · 낮음/같음', '0.97 ÷ 확률'], ['같음(2 또는 A)', '약 12.61×'], ['연승', '배당 누적'], ['환수율(RTP)', '97.00%']],
+      rules: [
+        '카드 서열은 2(낮음) < 3 < … < 10 < J < Q < K < A(높음) 이고, 매 카드 새 52장 덱 기준 확률로 뽑습니다.',
+        '베팅 전에는 기준 카드를 새로고침(건너뛰기)할 수 있습니다. PLAY 로 베팅하면 그 카드로 라운드가 시작됩니다.',
+        '높음 또는 같음 / 낮음 또는 같음 중 하나를 고르고, 다음 카드가 그 범위에 들면 누적 배당이 늘어납니다.',
+        '기준 카드가 2이면 같음/높음, A이면 낮음/같음으로 버튼이 바뀝니다. 틀리면 그 라운드는 종료(패배)됩니다.',
+        '언제든 상금 받기로 누적 상금(베팅 × 누적 배당)을 확정할 수 있습니다.',
+      ],
+      tip: '배당·카드·정산은 모두 서버가 계산합니다. 각 단계 배당은 0.97 ÷ 확률입니다.',
+      stage: () => this.stageHTML(),
+      init: (s) => s.initHiLo(),
+      clearStage: (s) => s.clearHiLo(),
+      action: (s) => s.startHiLo(),
+      resultText: (res) => this.hiloResultText(res),
+    });
+    this.peek = null;      // {id, card}
+    this.hilo = null;      // 진행 중 라운드
+    this.hiloSteps = [];
+    this.hiloBusy = false;
+  }
+
+  stageHTML() {
+    return `
+    <div class="hl2" data-hilo>
+      <div class="hl2__top">
+        <span class="hl2__brand">HI-LO · FIRST PERSON</span>
+        <div class="hl2__rail" data-hl-rail aria-label="카드 기록"></div>
+      </div>
+      <div class="hl2__main">
+        <div class="hl2__left">
+          <div class="hl2__card" data-hl-card></div>
+          <button type="button" class="hl2__skip" data-hl-skip>기준 카드 새로고침</button>
+          <button type="button" class="hl2__zone" data-bet-type="bet" data-bet-label="하이로우 베팅" aria-label="하이로우 베팅">
+            <span>BET</span><span class="betspot" data-betspot></span>
+          </button>
+        </div>
+        <div class="hl2__right">
+          <div class="hl2__prize">
+            <span>누적 상금</span>
+            <b data-hl-prize>₩0</b>
+            <em data-hl-mult>×1.00</em>
+          </div>
+          <div class="hl2__opts">
+            <button type="button" class="hl2__opt hl2__opt--hi" data-hl-pick="hi" disabled>
+              <span data-hl-hilab>높음 또는 같음</span>
+              <b data-hl-hiodd>—</b>
+              <em data-hl-hip>—</em>
+            </button>
+            <button type="button" class="hl2__opt hl2__opt--lo" data-hl-pick="lo" disabled>
+              <span data-hl-lolab>낮음 또는 같음</span>
+              <b data-hl-loodd>—</b>
+              <em data-hl-lop>—</em>
+            </button>
+          </div>
+          <button type="button" class="hl2__cash" data-hl-cash disabled>
+            <span>상금 받기</span><b data-hl-cashv>—</b>
+          </button>
+          <p class="hl2__msg" data-hl-msg>기준 카드를 확인하고 베팅한 뒤 PLAY 를 누르세요</p>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ---------------- 초기화 ---------------- */
+  initHiLo() {
+    this.$$('[data-hl-pick]').forEach((b) => b.addEventListener('click', () => this.pickHiLo(b.dataset.hlPick)));
+    this.q('[data-hl-cash]')?.addEventListener('click', () => this.cashoutHiLo());
+    this.q('[data-hl-skip]')?.addEventListener('click', () => this.refreshPeek());
+    this.renderHiloOpts(null);
+    this.refreshPeek();
+    this.resumeHiLo();
+  }
+
+  async refreshPeek() {
+    if (this.hilo) return;
+    const btn = this.q('[data-hl-skip]');
+    if (btn) btn.disabled = true;
+    try {
+      const pk = await api.hiloPeek();
+      if (this.destroyed) return;
+      this.peek = { id: pk.peek_id, card: Number(pk.card) };
+      this.renderHiloCard(this.peek.card, true);
+      this.renderHiloOpts(this.peek.card);
+      this.paintHiloPrize();
+      sound.card();
+    } catch (err) {
+      if (err.isAuth) return this.ctx.onAuthError();
+      toast(err.message, { type: 'err' });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async resumeHiLo() {
+    try {
+      const out = await api.hiloActive();
+      if (this.destroyed || !out?.round) return;
+      const r = out.round;
+      if (this.phase !== 'betting') return;
+      this.phase = 'playing';
+      this.clearBets(false);
+      const me = await api.me().catch(() => null);
+      if (me?.wallet) this.syncBalance(me.wallet.balance);
+      this.applyHiLoRound({ session_id: r.session_id, bet: r.bet, card: r.card, mult: r.mult, prize: r.prize, steps: r.steps });
+    } catch { /* 복원 실패는 무시 */ }
+  }
+
+  renderHiloCard(card, flip = false) {
+    const host = this.q('[data-hl-card]');
+    if (!host) return;
+    if (!card) { host.innerHTML = '<span class="hl2__cardback"></span>'; return; }
+    host.innerHTML = realCard(HILO_RANK(card), HILO_SUIT(card), { cw: 82, flip: false, rankScale: 1.2 });
+    if (flip) {
+      host.classList.remove('is-deal');
+      void host.offsetWidth;
+      host.classList.add('is-deal');
+    }
+  }
+
+  renderHiloRail() {
+    const host = this.q('[data-hl-rail]');
+    if (!host) return;
+    const cards = this.hiloSteps.map((s) => Number(s.to));
+    if (!cards.length) { host.innerHTML = '<span class="hl2__hint">첫 카드를 기다리는 중</span>'; return; }
+    host.innerHTML = cards.slice(-8).map((c) => `<span class="hl2__mcard">${rankLabel(HILO_RANK(c))}</span>`).join('');
+  }
+
+  renderHiloOpts(card) {
+    const hiLab = this.q('[data-hl-hilab]');
+    const loLab = this.q('[data-hl-lolab]');
+    const hiOdd = this.q('[data-hl-hiodd]');
+    const loOdd = this.q('[data-hl-loodd]');
+    const hiP = this.q('[data-hl-hip]');
+    const loP = this.q('[data-hl-lop]');
+    const hiBtn = this.q('[data-hl-pick="hi"]');
+    const loBtn = this.q('[data-hl-pick="lo"]');
+    if (!hiLab) return;
+    if (!card) {
+      hiLab.textContent = '높음 또는 같음'; loLab.textContent = '낮음 또는 같음';
+      hiOdd.textContent = '—'; loOdd.textContent = '—';
+      hiP.textContent = '확률 —'; loP.textContent = '확률 —';
+      hiBtn.disabled = true; loBtn.disabled = true;
+      return;
+    }
+    const hiMode = hiloModeOf(card, 'hi');
+    const loMode = hiloModeOf(card, 'lo');
+    const fmtOdds = (m) => `×${(0.97 / m).toFixed(2)}`;
+    hiLab.textContent = HILO_LABEL[hiMode];
+    loLab.textContent = HILO_LABEL[loMode];
+    hiOdd.textContent = fmtOdds(hiloP(card, hiMode));
+    loOdd.textContent = fmtOdds(hiloP(card, loMode));
+    hiP.textContent = `확률 ${(hiloP(card, hiMode) * 100).toFixed(1)}%`;
+    loP.textContent = `확률 ${(hiloP(card, loMode) * 100).toFixed(1)}%`;
+    const live = !!this.hilo && !this.hiloBusy;
+    hiBtn.disabled = !live;
+    loBtn.disabled = !live;
+  }
+
+  paintHiloPrize() {
+    const prize = this.q('[data-hl-prize]');
+    const mult = this.q('[data-hl-mult]');
+    const cash = this.q('[data-hl-cash]');
+    const cashv = this.q('[data-hl-cashv]');
+    const val = this.hilo ? Math.floor(Number(this.hilo.bet) * Number(this.hilo.mult)) : 0;
+    if (prize) prize.textContent = `₩${fmt(val)}`;
+    if (mult) mult.textContent = `×${this.hilo ? Number(this.hilo.mult).toFixed(2) : '1.00'}`;
+    const canCash = !!this.hilo && this.hiloSteps.length > 0 && !this.hiloBusy;
+    if (cash) cash.disabled = !canCash;
+    if (cashv) cashv.textContent = canCash ? `₩${fmt(val)}` : '—';
+  }
+
+  setHiloMsg(text) {
+    const el = this.q('[data-hl-msg]');
+    if (el) el.textContent = text;
+  }
+
+  /* ---------------- 라운드 ---------------- */
+  async startHiLo() {
+    if (this.phase !== 'betting' || this.hilo) return;
+    const total = this.totalBet();
+    if (!total) { toast('베팅 금액을 올려 주세요.', { type: 'err' }); return; }
+    if (total < this.min) { toast(`최소 베팅은 ${fmt(this.min)} 칩입니다.`, { type: 'err' }); return; }
+    if (total > this.ctx.balance()) { toast('보유 칩이 부족합니다.', { type: 'err' }); return; }
+    if (!this.peek) { await this.refreshPeek(); }
+    this.captureBets();
+    this.phase = 'playing';
+    this.clearResult();
+    const btn = this.q('[data-action]');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api.hiloStart(total, randKey('evo-hilo'), this.peek?.id);
+      if (this.destroyed) return;
+      this.syncBalance(res.balance);
+      this.peek = null;
+      this.applyHiLoRound(res);
+    } catch (err) {
+      if (this.destroyed) return;
+      if (err.isAuth) return this.ctx.onAuthError();
+      if (err.code === 'round_active' && err.body?.session_id) {
+        api.me().then((m) => this.syncBalance(m?.wallet?.balance)).catch(() => {});
+        this.applyHiLoRound({ ...err.body, session_id: err.body.session_id });
+        return;
+      }
+      toast(err.message, { type: 'err' });
+      this.phase = 'betting';
+      this.enterBetting();
+      this.renderHiloOpts(this.peek?.card ?? null);
+    }
+  }
+
+  applyHiLoRound(res) {
+    this.hilo = { sid: res.session_id, bet: Number(res.bet) || 0, card: Number(res.card), mult: Number(res.mult) || 1 };
+    this.hiloSteps = Array.isArray(res.steps) ? res.steps : [];
+    this.hiloBusy = false;
+    this.phase = 'playing';
+    this.setStatus('PLAYING', '다음 카드를 고르세요');
+    const skip = this.q('[data-hl-skip]');
+    if (skip) skip.disabled = true;
+    this.renderHiloCard(this.hilo.card, true);
+    this.renderHiloRail();
+    this.renderHiloOpts(this.hilo.card);
+    this.paintHiloPrize();
+    this.setHiloMsg(`현재 ${rankLabel(HILO_RANK(this.hilo.card))} · 높음/낮음을 고르세요`);
+  }
+
+  async pickHiLo(pick) {
+    if (!this.hilo || this.hiloBusy) return;
+    this.hiloBusy = true;
+    this.renderHiloOpts(this.hilo.card);
+    this.paintHiloPrize();
+    try {
+      const out = await api.hiloPick(this.hilo.sid, pick);
+      if (this.destroyed) return;
+      this.syncBalance(out.balance);
+      if (!out.win) {
+        this.hilo.card = Number(out.card);
+        this.hilo.mult = 0;
+        this.hiloBusy = true;
+        this.hiloSteps = Array.isArray(out.steps) ? out.steps : this.hiloSteps;
+        this.renderHiloCard(Number(out.card), true);
+        this.renderHiloRail();
+        this.renderHiloOpts(Number(out.card));
+        this.paintHiloPrize();
+        this.setHiloMsg(`${rankLabel(HILO_RANK(Number(out.card)))} — 빗나갔습니다. 라운드 종료.`);
+        sound.card();
+        this.settleHiLo({ bet: out.bet, payout: 0, net: out.net, balance: out.balance, result: out.result }, false);
+        return;
+      }
+      this.hilo.card = Number(out.card);
+      this.hilo.mult = Number(out.mult) || 1;
+      this.hiloSteps = Array.isArray(out.steps) ? out.steps : this.hiloSteps;
+      this.hiloBusy = false;
+      this.renderHiloCard(this.hilo.card, true);
+      this.renderHiloRail();
+      this.renderHiloOpts(this.hilo.card);
+      this.paintHiloPrize();
+      this.setHiloMsg(`적중! ${rankLabel(HILO_RANK(this.hilo.card))} · ×${this.hilo.mult.toFixed(2)} — 계속하거나 상금을 받으세요`);
+      sound.card();
+      sound.win(1, 1);
+    } catch (err) {
+      if (this.destroyed) return;
+      if (err.isAuth) return this.ctx.onAuthError();
+      if (err.code === 'round_finished') {
+        this.settleHiLo({ bet: this.hilo.bet, payout: 0, net: -this.hilo.bet, balance: this.ctx.balance(), result: err.body?.result }, false);
+        return;
+      }
+      toast(err.message, { type: 'err' });
+      this.hiloBusy = false;
+      this.renderHiloOpts(this.hilo.card);
+      this.paintHiloPrize();
+    }
+  }
+
+  async cashoutHiLo() {
+    if (!this.hilo || this.hiloBusy || !this.hiloSteps.length) return;
+    this.hiloBusy = true;
+    this.paintHiloPrize();
+    this.renderHiloOpts(this.hilo.card);
+    try {
+      const out = await api.hiloCashout(this.hilo.sid);
+      if (this.destroyed) return;
+      this.syncBalance(out.balance);
+      this.hilo.mult = Number(out.mult) || this.hilo.mult;
+      this.paintHiloPrize();
+      this.setHiloMsg(`상금 ₩${fmt(out.payout)} 확정 (×${Number(out.mult).toFixed(2)})`);
+      this.hiloBusy = true;
+      this.settleHiLo({ bet: out.bet, payout: out.payout, net: out.net, balance: out.balance, result: out.result }, true);
+    } catch (err) {
+      if (this.destroyed) return;
+      if (err.isAuth) return this.ctx.onAuthError();
+      toast(err.message, { type: 'err' });
+      this.hiloBusy = false;
+      this.paintHiloPrize();
+      this.renderHiloOpts(this.hilo.card);
+    }
+  }
+
+  async settleHiLo(res, won) {
+    this.showResult(res);
+    this.pushRecent(res);
+    this.phase = 'result';
+    this.setStatus(won ? 'WIN' : 'NO WIN', '');
+    this.hiloBusy = true;
+    this.renderHiloOpts(null);
+    await this.wait(2100);
+    if (this.destroyed) return;
+    this.hilo = null;
+    this.hiloSteps = [];
+    this.hiloBusy = false;
+    this.clearBets(false);
+    this.clearStage();
+    this.enterBetting();
+    this.refreshPeek();
+  }
+
+  clearHiLo() {
+    this.hilo = null;
+    this.hiloSteps = [];
+    this.hiloBusy = false;
+    this.hiloSteps = [];
+    this.renderHiloRail();
+    this.renderHiloOpts(this.peek?.card ?? null);
+    this.paintHiloPrize();
+    const skip = this.q('[data-hl-skip]');
+    if (skip) skip.disabled = false;
+    if (this.peek?.card) this.renderHiloCard(this.peek.card, false);
+  }
+
+  hiloResultText(res) {
+    const r = res.result || {};
+    const steps = Array.isArray(r.steps) ? r.steps : [];
+    const last = steps[steps.length - 1];
+    if (r.won) return `${rankLabel(HILO_RANK(Number(r.card) || 1))} · ×${Number(r.mult || 0).toFixed(2)} · 지급 ₩${fmt(res.payout)}`;
+    return `${last ? `${rankLabel(HILO_RANK(Number(last.from)))} → ${rankLabel(HILO_RANK(Number(last.to)))}` : '카드'} · 빗나감`;
+  }
+}
+
+/* ============================================================
    게임 등록
    ============================================================ */
 const CLASSES = {
@@ -8976,6 +9866,8 @@ const CLASSES = {
   blackjack: BlackjackTable,
   slots: SlotsTable,
   'coin-flip': CoinFlipTable,
+  crash: CrashTable,
+  hilo: HiLoTable,
 };
 
 export function mountGame(host, ctx) {
@@ -8992,11 +9884,13 @@ export function mountGame(host, ctx) {
 }
 
 export const GAME_ORDER = ['baccarat', 'lightning-baccarat', 'xxxtreme-baccarat', 'roulette', 'lightning-roulette',
-  'blackjack', 'sicbo', 'dragon-tiger', 'lightning-dragon-tiger', 'slots', 'crazy-time', 'race-track', 'coin-flip'];
+  'blackjack', 'sicbo', 'dragon-tiger', 'lightning-dragon-tiger', 'slots', 'crazy-time', 'race-track', 'coin-flip',
+  'crash', 'hilo'];
 export const GAME_TAG = {
   baccarat: 'LIVE', roulette: 'TABLE', blackjack: 'TABLE', sicbo: 'DICE',
   'dragon-tiger': 'LIVE', slots: 'SLOT', 'crazy-time': 'GAME SHOW', 'coin-flip': 'ARCADE',
   'lightning-roulette': 'LIGHTNING', 'lightning-baccarat': 'LIGHTNING',
   'xxxtreme-baccarat': 'LIGHTNING', 'lightning-dragon-tiger': 'LIGHTNING', 'race-track': 'RACE',
+  crash: 'ARCADE', hilo: 'TABLE',
 };
 export const GAME_CATEGORY = { table: '테이블 게임', slot: '슬롯', live: '라이브 스타일 게임', arcade: '게임쇼 · 아케이드' };

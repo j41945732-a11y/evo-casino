@@ -119,6 +119,19 @@ export const api = {
   /* 크레이지 타임 보너스 */
   bonusGet: () => request('crazy-time/bonus'),
   bonusPlay: (id, pick = {}) => request('crazy-time/bonus/play', { method: 'POST', body: { bonus_id: id, pick } }),
+  /* 그래프 게임 (crash) — 서버가 충돌 배율을 숨기고 라운드를 만든다 */
+  crashStart: (bet, key) => request('crash/start', { method: 'POST', body: { bet, idempotency_key: key } }),
+  crashCashout: (sessionId, x) => request('crash/cashout', { method: 'POST', body: { session_id: sessionId, cashout_at: x } }),
+  crashFinish: (sessionId) => request('crash/finish', { method: 'POST', body: { session_id: sessionId } }),
+  crashActive: () => request('crash/active'),
+  /* 하이로우 (hilo) */
+  hiloPeek: () => request('hilo/peek', { method: 'POST', body: {} }),
+  hiloStart: (bet, key, peekId) => request('hilo/start', {
+    method: 'POST', body: { bet, idempotency_key: key, ...(peekId ? { peek_id: peekId } : {}) },
+  }),
+  hiloPick: (sessionId, pick) => request('hilo/pick', { method: 'POST', body: { session_id: sessionId, pick } }),
+  hiloCashout: (sessionId) => request('hilo/cashout', { method: 'POST', body: { session_id: sessionId } }),
+  hiloActive: () => request('hilo/active'),
   history: (limit = 30, game = '') => request('history', { query: { limit, game } }),
   historyDetail: (id) => request(`history/${encodeURIComponent(id)}`),
   transactions: (limit = 30) => request('transactions', { query: { limit } }),

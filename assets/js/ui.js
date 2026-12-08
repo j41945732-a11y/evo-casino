@@ -246,6 +246,20 @@ export function describeResult(slug, r) {
       const h = hs.find((x) => Number(x.lane) === Number(r.winner_lane));
       return `${h ? h.name : r.winner_name || '—'} 우승${h ? ` · ${(h.mult_x100 / 100).toFixed(2)}×` : ''}`;
     }
+    case 'crash': {
+      const x = Number(r.won ? r.cashout_x : r.crash_x);
+      const wh = Number.isFinite(x) ? `${x.toFixed(2)}×` : '—';
+      return r.won ? `캐시아웃 ${wh}` : `${wh} 에서 터짐`;
+    }
+    case 'hilo': {
+      const steps = Array.isArray(r.steps) ? r.steps : [];
+      const hl = (c) => ({ 1: 'A', 11: 'J', 12: 'Q', 13: 'K' }[c] || String(c));
+      const cardOf = (v) => (Number(v) === 13 ? 1 : Number(v) + 1);
+      const seq = steps.length
+        ? steps.map((s) => hl(cardOf(s.to))).slice(-4).join(' → ')
+        : hl(cardOf(r.card));
+      return r.won ? `${seq} · ×${Number(r.mult || 0).toFixed(2)}` : `${seq} · 빗나감`;
+    }
     default: return '—';
   }
 }

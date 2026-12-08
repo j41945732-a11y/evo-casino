@@ -1195,9 +1195,22 @@
   border-bottom: 4px solid #fff; overflow: hidden;
   display: flex; flex-direction: column; justify-content: center;
 }
-.rct__start { position: absolute; left: 34px; top: 0; bottom: 0; width: 3px; background: #b91c1c; opacity: .7; z-index: 1; }
-.rct__lanes { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 2px; }
-.rct__lane { position: relative; height: 38px; flex: 0 0 38px; }
+.rct__start { position: absolute; left: 34px; top: 0; bottom: 0; width: 3px; background: #b91c1c; opacity: .7; z-index: 3; }
+/* 와이드 트랙 — 화면보다 넓게 그리고 카메라(translateX)로 따라간다 */
+.rct__lanes { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 2px; will-change: transform; }
+.rct__lane { position: relative; height: 38px; flex: 0 0 38px; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 26px, transparent 26px 130px); }
+/* 거리 표시(25 · 50 · 75%) */
+.rct__mark { position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; border-left: 2px dashed rgba(255,255,255,.55); opacity: .8; }
+/* 흰색·검은색 체크무늬 결승선 */
+.rct__finish {
+  position: absolute; top: -5px; bottom: -5px; right: 8px; width: 22px; z-index: 4;
+  background-image: repeating-conic-gradient(#FFFFFF 0% 25%, #111111 0% 50%);
+  background-size: 11px 11px; background-position: 0 0;
+  border-top: 2px solid #FFFFFF; border-bottom: 2px solid #FFFFFF;
+  box-shadow: 0 0 14px rgba(255,255,255,.55), 0 0 3px rgba(0,0,0,.7);
+}
+.rct__finish i { position: absolute; inset: -7px -4px; border-radius: 2px; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+.rct__lane.is-winner .rct__finish { filter: drop-shadow(0 0 6px rgba(250,204,21,.8)); }
 .rct__runner {
   position: absolute; left: 6px; top: 1px; width: 64px; height: 36px;
   will-change: transform; transform: translateX(0);

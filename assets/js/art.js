@@ -390,6 +390,55 @@ function artBody(slug, id, opts = {}) {
       <text x="200" y="240" text-anchor="middle" font-family="Georgia,serif" font-size="9" letter-spacing="6" fill="#EAF6FF" opacity=".4">HEADS OR TAILS</text>
       <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
 
+    /* ================= 그래프 게임 (crash) ================= */
+    case 'crash': {
+      const line = [];
+      for (let i = 0; i <= 26; i += 1) {
+        const t = i / 26;
+        const m = Math.exp(1.9 * t * t + 0.9 * t);
+        line.push(`${(52 + t * 300).toFixed(1)},${(212 - (m - 1) / 6.2 * 150).toFixed(1)}`);
+      }
+      return `${defs(id, { felt: false })}
+        <rect width="400" height="250" fill="#050A11"/>
+        <defs>
+          <linearGradient id="crArea${id}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#22D3EE" stop-opacity=".55"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="crBg${id}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#0B1B2A"/><stop offset="1" stop-color="#050A11"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="250" fill="url(#crBg${id})"/>
+        ${[1, 2, 3, 4, 5].map((i) => `<line x1="52" y1="${212 - i * 30}" x2="352" y2="${212 - i * 30}" stroke="#94A3B8" stroke-opacity=".13" stroke-width="1"/>`).join('')}
+        <path d="M52,212 L${line.join(' ')} L352,212 Z" fill="url(#crArea${id})"/>
+        <polyline points="${line.join(' ')}" fill="none" stroke="#22D3EE" stroke-width="3.6" stroke-linejoin="round" filter="url(#glow${id})"/>
+        <circle cx="352" cy="62" r="7" fill="#FFFFFF" filter="url(#glow${id})"/>
+        <text x="56" y="46" font-family="var(--font-num, monospace)" font-size="30" font-weight="800" fill="#F0FDFF">2.94<text font-size="18" fill="#67E8F9">×</text></text>
+        <text x="58" y="62" font-family="monospace" font-size="9" letter-spacing="3" fill="#67E8F9" opacity=".8">CRASH · CASH OUT</text>
+        <rect x="292" y="196" width="66" height="24" rx="6" fill="#0F2A22" stroke="#34D399" stroke-opacity=".7"/>
+        <text x="325" y="212" text-anchor="middle" font-family="monospace" font-size="11" font-weight="700" fill="#6EE7B7">CASH OUT</text>
+        <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
+    }
+
+    /* ================= 하이로우 (hilo) ================= */
+    case 'hilo': return `${defs(id)}
+      <rect width="400" height="250" fill="#07080C"/>
+      <rect width="400" height="250" fill="url(#spot${id})"/>
+      <path d="M24,250 C24,150 92,88 200,88 C308,88 376,150 376,250 Z" fill="url(#felt${id})"/>
+      <path d="M38,250 C38,158 100,98 200,98 C300,98 362,158 362,250" fill="none" stroke="url(#goldH${id})" stroke-opacity=".45" stroke-width="1.3"/>
+      <text x="200" y="122" text-anchor="middle" font-family="Georgia,serif" font-size="10" letter-spacing="4" fill="#F6E3A3" opacity=".6">HI - LO</text>
+      ${miniCard(160, 168, -10, 7, 'h', id, 1.15)}
+      ${miniCard(244, 164, 9, 13, 's', id, 1.15)}
+      <g transform="translate(200 96)">
+        <path d="M-20 10 L0 -8 L20 10" fill="none" stroke="#34D399" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M-20 26 L0 8 L20 26" fill="none" stroke="#F43F5E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+      </g>
+      <g transform="translate(200 226)">
+        <rect x="-74" y="-14" width="148" height="28" rx="14" fill="#0B0D12" stroke="url(#goldH${id})" stroke-width="1.2"/>
+        <text y="5" text-anchor="middle" font-family="monospace" font-size="11" letter-spacing="2" fill="#F6E3A3">×1.94 PRIZE</text>
+      </g>
+      <rect width="400" height="250" fill="url(#vig${id})" pointer-events="none"/>`;
+
     default: return `<rect width="400" height="250" fill="#101319"/>`;
   }
 }

@@ -75,6 +75,16 @@ export const ROOMS = {
       hero: '앞면 아니면 뒷면 · 1,000 ~ 1,000,000',
     }),
   ],
+  crash: [
+    R('crash', 'table-1', '01', '그래프 게임', 'CRASH · RTP 97%', 500, 1000000, '#22D3EE', {
+      hero: '배율이 오르는 그래프 · 캐시아웃 · 최대 500×',
+    }),
+  ],
+  hilo: [
+    R('hilo', 'table-1', '01', '하이로우', 'HI-LO · RTP 97%', 1000, 1000000, '#F97316', {
+      hero: '다음 카드 높음/낮음 · 누적 배당 · 상금 받기',
+    }),
+  ],
 };
 
 export const ROOM_CATEGORIES = [
@@ -132,5 +142,6 @@ export function categoryOf(slug) {
   if (slug === 'lightning-roulette') return 'roulette';
   if (slug === 'lightning-dragon-tiger') return 'dragon-tiger';
   if (slug === 'race-track') return 'show';
+  if (slug === 'crash' || slug === 'hilo') return 'show';
   return 'show';
 }

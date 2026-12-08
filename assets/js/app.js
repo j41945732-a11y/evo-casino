@@ -1,17 +1,17 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612360';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612370';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612360';
-import { gameArt, authArt } from './art.js?v=202612360';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612360';
+} from './ui.js?v=202612370';
+import { gameArt, authArt } from './art.js?v=202612370';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612370';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612360';
-import { sound } from './sound.js?v=202612360';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612360';
+} from './rooms.js?v=202612370';
+import { sound } from './sound.js?v=202612370';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612370';
 
 const app = document.getElementById('app');
 
@@ -58,6 +58,8 @@ const GAME_DESC = {
   'xxxtreme-baccarat': '라이트닝 카드 4~8장 · 최대 10배 · 50% 피',
   'lightning-dragon-tiger': '라이트닝 수트 2~8배 · 20% 피',
   'race-track': '50마리 중 6마리 · 말별 가변 배당 단승',
+  crash: '배율이 오르는 그래프 · 캐시아웃 · 최대 500× · RTP 97%',
+  hilo: '다음 카드 높음/낮음 · 누적 배당 · 상금 받기 · RTP 97%',
 };
 const GAME_KEYWORDS = {
   baccarat: '바카라 baccarat 카드 player banker 뱅커 타이 tie 펠트',
@@ -73,6 +75,8 @@ const GAME_KEYWORDS = {
   'xxxtreme-baccarat': 'XXX트림 라이트닝 바카라 xxxtreme 10배 50% 피',
   'lightning-dragon-tiger': '라이트닝 드래곤 타이거 수트 수티드 타이 배수',
   'race-track': '레이스 트랙 race track 경마 말 경주 단승',
+  crash: '그래프 게임 그래프 crash 배율 캐시아웃 최대 500배',
+  hilo: '하이로우 hilo 높음 낮음 같음 카드 배당 연승 캐시아웃',
 };
 
 let pageCleanup = null;
@@ -708,6 +712,8 @@ const LOBBY_CATS = [
   { key: 'crazy-time', title: '크레이지 타임', icon: 'sparkles' },
   { key: 'coin-flip', title: '코인 플립', icon: 'chip' },
   { key: 'race-track', title: '🏇 레이스 트랙', icon: 'trophy' },
+  { key: 'crash', title: '그래프 게임', icon: 'trend' },
+  { key: 'hilo', title: '하이로우', icon: 'cards' },
 ];
 /* 카테고리 → 게임 slug (배당방 포함). 없는 키는 자기 자신 한 게임 */
 const CAT_GAMES = {
@@ -724,6 +730,7 @@ const GAME_EN = {
   'lightning-roulette': 'LIGHTNING ROULETTE', 'lightning-baccarat': 'LIGHTNING BACCARAT',
   'xxxtreme-baccarat': 'XXXTREME LIGHTNING BACCARAT', 'lightning-dragon-tiger': 'LIGHTNING DRAGON TIGER',
   'race-track': 'RACE TRACK',
+  crash: 'CRASH · GRAPH', hilo: 'HI-LO',
 };
 const PICK_GAMES = ['crazy-time', 'baccarat', 'roulette', 'coin-flip'];
 const POPULAR_GAMES = ['baccarat', 'blackjack', 'roulette', 'slots'];

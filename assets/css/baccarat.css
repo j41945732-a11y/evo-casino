@@ -727,7 +727,10 @@ body.is-evo-table .page { padding: 0; }
 .chipopt { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; line-height: 0; }
 .chipopt .cchip { --cs: 34px; transition: transform .14s; }
 .chipopt:hover .cchip { transform: translateY(-3px); }
-.chipopt[aria-pressed="true"] .cchip { box-shadow: 0 0 0 2.5px #F6E3A3, 0 4px 10px rgba(0, 0, 0, .6); }
+.chipopt[aria-pressed="true"] .cchip {
+  box-shadow: 0 0 0 2.5px #F6E3A3, inset 0 2px 2px rgba(255, 255, 255, .34),
+    inset 0 -3px 4px rgba(0, 0, 0, .34), 0 4px 10px rgba(0, 0, 0, .6);
+}
 
 /* ============================================================
    5. 하단 상태 바
@@ -796,41 +799,61 @@ body.is-evo-table .page { padding: 0; }
   --ppl-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 12a4.2 4.2 0 1 0 0-8.4A4.2 4.2 0 0 0 12 12Zm0 2c-4.6 0-8.4 2.5-8.4 5.5V21h16.8v-1.5c0-3-3.8-5.5-8.4-5.5Z'/%3E%3C/svg%3E");
 }
 
+/* 에볼루션 스타일 칩 — 바깥 8방향 엣지 스팟 · 점선 링 · 입체 테두리 · 중앙 배지 */
 .cchip {
   --cs: 26px; --cc: #C8242A; --cbg: #FFFFFF; --cl: #C8242A;
+  --cspot: #FFFFFF; --cdash: rgba(255, 255, 255, .92);
   position: relative; width: var(--cs); height: var(--cs);
   border-radius: 50%; flex: none; display: inline-grid; place-items: center;
-  background: var(--cc);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(0, 0, 0, .25);
   box-sizing: border-box;
+  background:
+    radial-gradient(circle closest-side, transparent 0 42%, rgba(0, 0, 0, .24) 43.5% 47%, transparent 48.5%),
+    radial-gradient(circle closest-side, var(--cbg) 0 42.5%, transparent 43.5%),
+    radial-gradient(circle at 50% -12%, rgba(255, 255, 255, .34), transparent 52%),
+    radial-gradient(circle at 50% 118%, rgba(0, 0, 0, .38), transparent 60%),
+    var(--cc);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, .3),
+    inset 0 2px 2px rgba(255, 255, 255, .34),
+    inset 0 -3px 4px rgba(0, 0, 0, .34),
+    0 3px 8px rgba(0, 0, 0, .48);
 }
+/* 바깥 8방향 엣지 스팟 (대비색) */
 .cchip::before {
-  content: ""; position: absolute; inset: 9%; border-radius: 50%;
-  background: var(--cbg);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(from -7deg,
+    var(--cspot) 0 13deg, transparent 13deg 45deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 74%, #000 76% 100%);
+  mask: radial-gradient(circle closest-side, transparent 0 74%, #000 76% 100%);
+  opacity: .96;
 }
+/* 안쪽 점선 링 */
 .cchip::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background:
-    repeating-conic-gradient(from 0deg,
-      rgba(255, 255, 255, .95) 0 5deg, transparent 5deg 45deg);
-  -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%);
-  mask: radial-gradient(circle, transparent 62%, #000 64%);
-  opacity: .9;
+  background: repeating-conic-gradient(from 0deg,
+    var(--cdash) 0 5deg, transparent 5deg 13deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 49%, #000 51% 63%, transparent 65%);
+  mask: radial-gradient(circle closest-side, transparent 0 49%, #000 51% 63%, transparent 65%);
+  opacity: .8;
 }
 .cchip b {
   position: relative; z-index: 2;
   font-family: var(--font-num, system-ui); font-weight: 800;
   font-size: calc(var(--cs) * var(--fs, .3)); color: var(--cl);
   letter-spacing: -.02em; line-height: 1;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
 }
-.cchip--c1k { --cc: #2F7BE8; --cbg: #EAF2FF; --cl: #14418F; }
-.cchip--c5k { --cc: #E24A3C; --cbg: #FFF0EE; --cl: #A02015; }
-.cchip--c10k { --cc: #B8262B; --cbg: #FFFFFF; --cl: #B8262B; }
-.cchip--c50k { --cc: #7B3FBF; --cbg: #F6EEFF; --cl: #5A2790; }
-.cchip--c100k { --cc: #23262E; --cbg: #F3E3B0; --cl: #2A2109; }
-.cchip--c500k { --cc: #C79A2C; --cbg: #FFF6D8; --cl: #7A5606; }
-.cchip--mix { --cc: #8FD3F4; --cbg: #0E2233; --cl: #D6F1FF; }
+/* 금액별 에볼루션 배색 (엣지 스팟·점선 링은 대비색) */
+.cchip--c100 { --cc: #C8202B; --cbg: #FFF8F6; --cl: #A1121B; --cspot: #FFFFFF; --cdash: rgba(255, 226, 222, .95); }
+.cchip--c400 { --cc: #0E9488; --cbg: #F0FDFA; --cl: #0B6B62; --cspot: #FFFFFF; --cdash: rgba(209, 250, 244, .95); }
+.cchip--c500 { --cc: #6D3AD6; --cbg: #F7F3FF; --cl: #5124A8; --cspot: #FFFFFF; --cdash: rgba(233, 220, 255, .95); }
+.cchip--c1k { --cc: #2563EB; --cbg: #EFF6FF; --cl: #1744B8; --cspot: #FFFFFF; --cdash: rgba(219, 234, 254, .95); }
+.cchip--c5k { --cc: #B31527; --cbg: #FFF1F2; --cl: #8C0B1B; --cspot: #FFE8E6; --cdash: rgba(255, 226, 226, .95); }
+.cchip--c10k { --cc: #12803D; --cbg: #F1FDF5; --cl: #0C5E2C; --cspot: #FFFFFF; --cdash: rgba(214, 251, 226, .95); }
+.cchip--c50k { --cc: #E0620A; --cbg: #FFF8EE; --cl: #A84705; --cspot: #FFFFFF; --cdash: rgba(255, 234, 208, .95); }
+.cchip--c100k { --cc: #1B1F27; --cbg: #F4E3AE; --cl: #2A2109; --cspot: #F4E3AE; --cdash: rgba(244, 227, 174, .95); }
+.cchip--c500k { --cc: #B58A19; --cbg: #FFF8DC; --cl: #6B4B04; --cspot: #FFF8DC; --cdash: rgba(255, 248, 220, .95); }
+.cchip--mix { --cc: #0C7D8C; --cbg: #E6FBFF; --cl: #064C57; --cspot: #E6FBFF; --cdash: rgba(230, 251, 255, .95); }
 .cchip--sh1, .cchip--sh2 { position: absolute; }
 
 .pcard-move { display: block; width: 100%; height: 100%; }

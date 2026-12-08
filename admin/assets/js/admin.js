@@ -2,12 +2,12 @@
    - 게임 기록 삭제 / 활동 기록 삭제 / 홈 버튼 / 다크·골드 대시보드 UI
    - 참가자 사이트와 완전히 분리된 관리자 전용 SPA */
 
-import { adminApi, adminSession, AdminApiError } from './admin-api.js?v=202612360';
+import { adminApi, adminSession, AdminApiError } from './admin-api.js?v=202612370';
 import {
   fmt, dt, timeAgo, esc, toast, openModal, confirmModal, statusBadge, icons, emptyState,
   describeResult, outcomeKind, TX_LABEL, randKey,
-} from '../../../assets/js/ui.js?v=202612360';
-import { historyDetailHTML, bindHistoryDetail } from '../../../assets/js/history-detail.js?v=202612360';
+} from '../../../assets/js/ui.js?v=202612370';
+import { historyDetailHTML, bindHistoryDetail } from '../../../assets/js/history-detail.js?v=202612370';
 
 const app = document.getElementById('app');
 const S = {
