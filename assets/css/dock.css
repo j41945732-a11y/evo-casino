@@ -82,3 +82,59 @@
 
 /* 9) 블랙잭은 표 안의 DEAL 버튼이 시작 버튼 — 도크에 같은 버튼을 겹쳐 두지 않는다 */
 .bjv > .gdock .gact { display: none; }
+
+/* ============================================================
+   v35 — 도크 색만 게임별 원래 테마로 되돌린다 (배치·여백·버튼 크기는 v34 그대로)
+   기준값은 c014f42 직전(1c80a0c)에서 각 게임 셸의 도크·하단 줄·버튼에 실제로 쓰이던 색이다.
+     · 자주(#3A1234 → #1D0722 / 아래 줄 #22062A → #180420, 버튼 보라 라디얼)
+       = 하이로우 · 그래프(crash) · 바카라 · 블랙잭 · 슈퍼 식보 · 룰렛 · 라이트닝 룰렛 · 슬롯 · 코인플립
+       → 이 게임들은 v34 이전에도 지금과 같은 자주색이었으므로 기본 .gdock 값 그대로 둔다.
+     · 초록(rgba(9,84,55) → rgba(5,62,40) / 아래 줄 #06281C → #031A12) = 크레이지 타임
+     · 남색빛 검정(#1b1623 → #110f17, 버튼 반투명 흰색) = 라이트닝 바카라 · XXXtreme · 드래곤 타이거 · 라이트닝 드래곤 타이거 · 레이스 트랙
+   ============================================================ */
+
+/* 10) 크레이지 타임 — 초록 도크 (예전 .ctv__dock / .ctv__foot / .ctv__dock .cbtn 색) */
+.ctv > .gdock {
+  background: linear-gradient(180deg, rgba(9, 84, 55, .98) 0%, rgba(5, 62, 40, .98) 100%);
+  border-color: rgba(255, 255, 255, .08);
+}
+.ctv > .gdock .gfoot {
+  background: linear-gradient(180deg, #06281C 0%, #031A12 100%);
+  border-top-color: rgba(255, 255, 255, .05);
+}
+.ctv > .gdock .cbtn,
+.ctv > .gdock .cbtn--x2 {
+  background: rgba(3, 24, 15, .55);
+  border-color: rgba(255, 255, 255, .18);
+}
+.ctv > .gdock .cbtn:hover { background: rgba(255, 255, 255, .12); filter: none; }
+.ctv > .gdock .clabel { color: rgba(255, 255, 255, .72); }
+
+/* 11) 라이트닝 계열 · 드래곤 타이거 · 레이스 트랙 — 남색빛 검정 도크 (예전 .xdk 색) */
+.xx > .gdock,
+.ldt > .gdock,
+.rct > .gdock {
+  background: linear-gradient(180deg, #1b1623 0%, #110f17 100%);
+  border-color: rgba(255, 255, 255, .08);
+}
+.xx > .gdock .gfoot,
+.ldt > .gdock .gfoot,
+.rct > .gdock .gfoot {
+  background: transparent;
+  border-top-color: rgba(255, 255, 255, .06);
+}
+.xx > .gdock .cbtn,
+.xx > .gdock .cbtn--x2,
+.ldt > .gdock .cbtn,
+.ldt > .gdock .cbtn--x2,
+.rct > .gdock .cbtn,
+.rct > .gdock .cbtn--x2 {
+  background: rgba(255, 255, 255, .05);
+  border-color: rgba(255, 255, 255, .22);
+}
+.xx > .gdock .cbtn:hover,
+.ldt > .gdock .cbtn:hover,
+.rct > .gdock .cbtn:hover { background: rgba(255, 255, 255, .12); filter: none; }
+.xx > .gdock .clabel,
+.ldt > .gdock .clabel,
+.rct > .gdock .clabel { color: #cbd5e1; }
