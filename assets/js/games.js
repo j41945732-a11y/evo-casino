@@ -7,16 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612330';
+import { api } from './api.js?v=202612340';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612330';
+} from './ui.js?v=202612340';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612330';
-import { sound } from './sound.js?v=202612330';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612330';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612330';
+} from './art.js?v=202612340';
+import { sound } from './sound.js?v=202612340';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612340';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612340';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -508,9 +508,9 @@ class TableBase {
     this.roomAccent = this.room.accent || '';
     const serverMin = Number(game.min_bet) || 100;
     const serverMax = Number(game.max_bet) || 1000000;
-    this.min = Math.max(serverMin, Number(this.room.min) || serverMin);
-    this.max = Math.min(serverMax, Number(this.room.max) || serverMax);
-    if (this.max <= this.min) this.max = serverMax;
+    /* 최소·최대는 항상 서버(game 설정)가 기준 — 관리자 설정 변경이 그대로 적용된다 */
+    this.min = serverMin;
+    this.max = Math.max(serverMin, Math.min(serverMax, Number(this.room.max) || serverMax));
     this.pace = this.room.pace === 'fast' ? 0.55 : 1;
     const base = [100, 500, 1000, 5000, 10000, 50000, 100000, 500000];
     this.chips = base.filter((c) => c >= this.min && c <= this.max);
@@ -519,6 +519,8 @@ class TableBase {
     this.bets = new Map();        // key -> {type, value, label, amount}
     this.order = [];              // [{key, amount}]
     this.lastBets = null;         // 직전에 서버로 보낸 베팅(재베팅용)
+    this.rebetLoaded = false;     // 서버에서 직전 라운드 베팅을 불러왔는지
+    this.rebetServerTotal = 0;
     this.phase = 'idle';          // betting | locked | closed | playing | result | settled
     this.roundId = 0;
     this.timer = null;
@@ -566,6 +568,7 @@ class TableBase {
       this.road.render();
     }
     this.cfg.init?.(this);
+    this.loadServerRebet();
     this.renderTotal();
     this.renderRecent();
     this.renderTrend();
@@ -685,7 +688,12 @@ class TableBase {
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', onKey);
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
-    el.querySelectorAll('[data-tsheet-close]').forEach((b) => b.addEventListener('click', close));
+    /* X · 백드롭 닫기 — 시트 안쪽 화면(메뉴/목록/세부)을 다시 그려도 항상 동작하도록 위임한다.
+       (기존에는 메뉴 화면의 X 가 그려진 뒤 핸들러가 붙지 않아 눌러도 닫히지 않았다) */
+    el.addEventListener('click', (e) => {
+      const hit = e.target.closest?.('[data-tsheet-close]');
+      if (hit) { e.preventDefault(); close(); }
+    });
 
     const openList = async () => {
       paint('list', { loading: true });
@@ -1272,6 +1280,30 @@ class TableBase {
   }
 
   /* ---------- 재베팅 · 2× ---------- */
+  /* 마지막 라운드 베팅을 서버(DB)에서 불러온다.
+     방을 나갔다 다시 들어오거나 새로고침·재로그인해도 '이전' 버튼이 살아 있게 한다. */
+  async loadServerRebet() {
+    const user = this.ctx?.user?.() || null;
+    if (!user?.id) return;
+    try {
+      const out = await api.rebet(this.slug);
+      if (this.destroyed || !out?.has || out.kind === 'seats') return;
+      const list = (out.bets || [])
+        .map((b) => ({
+          type: b.bet_type || b.type || '',
+          value: b.value || '',
+          label: b.label || '',
+          amount: Number(b.amount) || 0,
+        }))
+        .filter((b) => b.type && b.amount > 0);
+      if (!list.length) return;
+      this.lastBets = list;
+      this.rebetServerTotal = Number(out.total) || list.reduce((s, b) => s + b.amount, 0);
+      this.rebetLoaded = true;
+      this.paintRedouble?.();
+    } catch { /* 복원 실패는 조용히 무시 — 이전 버튼만 비활성 */ }
+  }
+
   captureBets() {
     this.lastBets = [...this.bets.entries()].map(([, b]) => ({
       type: b.type, value: b.value, label: b.label, amount: b.amount,
@@ -1312,8 +1344,9 @@ class TableBase {
     if (this.phase !== 'betting') { toast('베팅 시간에만 이전 베팅을 불러올 수 있습니다.', { type: 'info', timeout: 1800 }); return; }
     if (this.totalBet() > 0) { toast('이미 베팅이 있습니다. 초기화한 뒤 이전 베팅을 불러오세요.', { type: 'info', timeout: 1800 }); return; }
     const list = this.lastBets;
-    if (!list || !list.length) { toast('불러올 직전 라운드 베팅이 없습니다.', { type: 'info', timeout: 1800 }); return; }
+    if (!list || !list.length) { toast('불러올 직전 라운드 베팅이 없습니다.', { type: 'info', timeout: 1800 }); this.paintRedouble(); return; }
     const total = list.reduce((s, b) => s + b.amount, 0);
+    if (total < this.min) { toast(`직전 베팅(${fmt(total)})이 이 테이블 최소 ${fmt(this.min)} 칩보다 작습니다. 직접 베팅해 주세요.`, { type: 'err' }); return; }
     if (total > this.max) { toast(`직전 베팅(${fmt(total)})이 이 테이블 최대 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
     if (total > this.ctx.balance()) { toast(`보유 칩이 부족합니다. 필요 ${fmt(total)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
     this.applyBetList(list, 'rebet');
@@ -1602,8 +1635,14 @@ class TableBase {
     if (lbl) lbl.textContent = doubling ? '×2' : '이전';
     if (cap) cap.textContent = doubling ? '2배로 하다' : '이전 베팅';
     if (btn) {
+      const canRebet = Array.isArray(this.lastBets) && this.lastBets.length > 0;
+      const off = this.phase !== 'betting' && this.phase !== 'bet';
       btn.classList.toggle('is-rebet', !doubling);
-      btn.setAttribute('aria-label', doubling ? '현재 베팅을 두 배로' : '직전 라운드 베팅을 그대로 불러오기');
+      btn.disabled = off || (!doubling && !canRebet);
+      btn.setAttribute('aria-disabled', String(btn.disabled));
+      btn.setAttribute('aria-label', doubling ? '현재 베팅을 두 배로'
+        : canRebet ? '직전 라운드 베팅을 그대로 불러오기' : '불러올 이전 라운드 베팅이 없습니다');
+      btn.title = doubling ? '현재 베팅 2배' : canRebet ? '이전 라운드와 같은 베팅' : '이전 라운드 베팅 없음';
     }
   }
 
@@ -5424,6 +5463,7 @@ class BlackjackTable extends TableBase {
     this._onResize = () => this.layoutSeats();
     window.addEventListener('resize', this._onResize);
     this.restore();
+    this.loadServerRebet();
     this.loadPersonalHistory();
   }
 
@@ -5528,7 +5568,16 @@ class BlackjackTable extends TableBase {
     const betting = this.phase === 'bet';
     ['[data-undo]', '[data-rebet-x2]', '[data-chipstack]'].forEach((sel) => {
       const el = this.q(sel);
-      if (el) el.disabled = !betting;
+      if (!el) return;
+      if (sel === '[data-rebet-x2]') {
+        const canRebet = Array.isArray(this.lastSlots) && this.lastSlots.length > 0;
+        el.disabled = !betting || (this.totalBet() === 0 && !canRebet);
+        el.setAttribute('aria-disabled', String(el.disabled));
+        el.title = this.totalBet() > 0 ? '현재 자리 베팅 2배'
+          : canRebet ? '이전 라운드와 같은 자리 베팅' : '이전 라운드 베팅 없음';
+        return;
+      }
+      el.disabled = !betting;
     });
     this.q('[data-dock]')?.classList.toggle('is-locked', !betting);
   }
@@ -5610,12 +5659,33 @@ class BlackjackTable extends TableBase {
     toast(`베팅을 두 배(${fmt(need)})로 늘렸습니다.`, { type: 'ok', timeout: 1500 });
   }
 
+  /* 마지막 라운드 베팅(자리별) 복원 — 서버 저장값 사용 */
+  async loadServerRebet() {
+    const user = this.ctx?.user?.() || null;
+    if (!user?.id) return;
+    try {
+      const out = await api.rebet('blackjack');
+      if (this.destroyed || !out?.has) return;
+      const slots = (out.kind === 'seats' ? out.bets : []).map((s) => ({
+        seat: Number(s.seat) || 1,
+        main: Number(s.bet ?? s.main) || 0,
+        perfect_pair: Number(s.side_bets?.perfect_pair ?? s.perfect_pair) || 0,
+        twenty_one_three: Number(s.side_bets?.twenty_one_three ?? s.twenty_one_three) || 0,
+      })).filter((s) => s.main > 0);
+      if (!slots.length) return;
+      this.lastSlots = slots;
+      this.rebetLoaded = true;
+      this.paintDock();
+    } catch { /* 복원 실패는 무시 */ }
+  }
+
   rebet(notify = false) {
     if (this.phase !== 'bet') { toast('베팅 시간에만 이전 베팅을 불러올 수 있습니다.', { type: 'info', timeout: 1600 }); return; }
     if (this.totalBet() > 0) { toast('이미 베팅이 있습니다. 초기화한 뒤 이전 베팅을 불러오세요.', { type: 'info', timeout: 1800 }); return; }
     const list = this.lastSlots;
-    if (!list || !list.length) { toast('불러올 직전 라운드 베팅이 없습니다.', { type: 'info', timeout: 1600 }); return; }
+    if (!list || !list.length) { toast('불러올 직전 라운드 베팅이 없습니다.', { type: 'info', timeout: 1600 }); this.paintDock(); return; }
     const total = list.reduce((n, x) => n + this.slotTotal(x), 0);
+    if (total < this.min) { toast(`직전 베팅(${fmt(total)})이 최소 ${fmt(this.min)} 칩보다 작습니다. 직접 베팅해 주세요.`, { type: 'err' }); return; }
     if (total > this.max) { toast(`직전 베팅(${fmt(total)})이 최대 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
     if (total > this.ctx.balance()) { toast(`보유 칩이 부족합니다. 필요 ${fmt(total)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
     this.slots = new Map(list.map((x) => [x.seat, { ...x }]));

@@ -100,6 +100,8 @@ export const api = {
   }),
   /* 서버 공유 라이브 라운드 (모든 접속자가 같은 라운드·같은 결과) */
   live: (slug, history = 60) => request('live', { query: { game: slug, history } }),
+  /* 마지막 라운드 베팅(서버 저장) — 방 재입장·새로고침·재로그인 후 '이전' 복원 */
+  rebet: (slug) => request('rebet', { query: { game: slug } }),
   /* 블랙잭 수동 HIT / STAND / DOUBLE / SPLIT (+ 사이드 베팅) */
   /* 1~5자리 멀티 시트 시작 — seats: [{seat, bet, side_bets}] */
   bjStartSeats: (seats, key) => request('blackjack/start', {

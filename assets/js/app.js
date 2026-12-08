@@ -1,16 +1,16 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612330';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612340';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612330';
-import { gameArt, authArt } from './art.js?v=202612330';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612330';
+} from './ui.js?v=202612340';
+import { gameArt, authArt } from './art.js?v=202612340';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612340';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612330';
-import { sound } from './sound.js?v=202612330';
+} from './rooms.js?v=202612340';
+import { sound } from './sound.js?v=202612340';
 
 const app = document.getElementById('app');
 
@@ -27,6 +27,7 @@ const state = {
   historyGame: '',
   favs: (() => { const v = store.get('evo.casino.player.favs.v1', []); return Array.isArray(v) ? v : []; })(),
   heroIndex: 0,
+  gamesAt: 0,
 };
 
 /* ---------------- 공용 ---------------- */
@@ -170,7 +171,7 @@ function searchRow(e) {
   const sub = e.room ? `${g.name} · TABLE ${e.room.no}` : catLabel(g.category);
   return `<a class="search__row" href="${esc(e.href)}" data-search-go>
     <span class="search__thumb">${gameArt(g.slug)}</span>
-    <span class="search__nm"><b>${esc(title)}</b><span>${esc(sub)} · ${fmt((e.room?.min ?? g.min_bet))} ~ ${fmt((e.room?.max ?? g.max_bet))}</span></span>
+    <span class="search__nm"><b>${esc(title)}</b><span>${esc(sub)} · ${fmt(g.min_bet)} ~ ${fmt((e.room?.max ?? g.max_bet))}</span></span>
     <span class="search__go">입장 →</span>
   </a>`;
 }
@@ -366,6 +367,7 @@ function bindShell() {
   const setDrawer = (open) => {
     if (!drawer) return;
     drawer.hidden = !open;
+    drawer.classList.toggle('is-open', open);
     menuBtn?.setAttribute('aria-expanded', String(open));
     document.body.classList.toggle('is-locked', open);
   };
@@ -376,12 +378,42 @@ function bindShell() {
       if (screen?.openSheet) { screen.openSheet(); return; }
       setDrawer(drawer.hidden);
     });
-    drawer.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => setDrawer(false)));
+    /* X · 백드롭 · 메뉴 링크 — 위임 처리(동적 갱신에도 항상 닫힌다) */
+    drawer.addEventListener('click', (e) => {
+      if (e.target.closest?.('[data-drawer-close]')) { e.preventDefault(); setDrawer(false); }
+    });
     drawer.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => {
       setDrawer(false);
       if (a.getAttribute('href') === '#/lobby') goHome();
     }));
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !drawer.hidden) setDrawer(false); });
+    /* 다른 페이지·라우트로 이동하면 열린 메뉴는 자동으로 닫는다 */
+    if (!window.__evoDrawerRouteBound) {
+      window.__evoDrawerRouteBound = true;
+      window.addEventListener('hashchange', () => {
+        const d = document.querySelector('[data-drawer]');
+        if (d && !d.hidden) {
+          d.hidden = true;
+          d.classList.remove('is-open');
+          document.body.classList.remove('is-locked');
+          document.querySelector('[data-menu-open]')?.setAttribute('aria-expanded', 'false');
+        }
+        document.querySelectorAll('[data-tsheet]').forEach((n) => n.remove());
+        document.body.classList.remove('is-locked');
+      });
+    }
+    if (!window.__evoDrawerEscBound) {
+      window.__evoDrawerEscBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const d = document.querySelector('[data-drawer]');
+        if (d && !d.hidden) {
+          d.hidden = true;
+          d.classList.remove('is-open');
+          document.body.classList.remove('is-locked');
+          document.querySelector('[data-menu-open]')?.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
   }
 
   app.querySelectorAll('[data-logout],[data-logout2]').forEach((b) => b.addEventListener('click', logout));
@@ -449,7 +481,12 @@ async function route() {
     case '#/account': renderAccount(); break;
     case '#/notices': renderNotices(); break;
     case '#/lobby':
-    default: renderLobby(); break;
+    default:
+      renderLobby();
+      refreshGames().then((changed) => {
+        if (changed && (location.hash === '#/lobby' || location.hash === '')) renderLobby();
+      });
+      break;
   }
 }
 
@@ -463,7 +500,23 @@ async function ensurePublic() {
     const [cfg, games] = await Promise.all([api.config(), api.games()]);
     state.config = cfg.settings || {};
     state.games = (games.games || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    state.gamesAt = Date.now();
   }
+}
+
+/* 관리자 게임 설정(최소·최대 베팅·활성)이 바뀌면 로비·게임 카드에 그대로 반영한다.
+   탭이 살아 있는 동안에도 1분마다 새로 받아오고, 값이 달라졌을 때만 다시 그린다. */
+async function refreshGames(maxAge = 60000) {
+  if (Date.now() - (state.gamesAt || 0) < maxAge) return false;
+  try {
+    const games = await api.games();
+    const next = (games.games || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+    const sig = (list) => JSON.stringify(list.map((g) => [g.slug, g.min_bet, g.max_bet, g.is_active, g.name]));
+    const changed = sig(next) !== sig(state.games);
+    state.games = next;
+    state.gamesAt = Date.now();
+    return changed;
+  } catch { return false; }
 }
 
 async function loadAnnouncements() {
@@ -730,10 +783,13 @@ function syncFavs() {
   }
 }
 
-const minMaxOf = (e) => ({
-  min: Number(e.room?.min ?? e.game.min_bet) || 0,
-  max: Number(e.room?.max ?? e.game.max_bet) || 0,
-});
+const minMaxOf = (e) => {
+  const serverMin = Number(e.game.min_bet) || 0;
+  const serverMax = Number(e.game.max_bet) || 0;
+  const roomMax = Number(e.room?.max) || serverMax;
+  const max = serverMax > 0 ? Math.min(serverMax, roomMax || serverMax) : roomMax;
+  return { min: serverMin, max: Math.max(serverMin, max) };
+};
 const entryLabel = (e) => e.room?.name || e.game.name;
 const roomLabel = (e) => (e?.room ? `TABLE ${e.room.no}` : 'TABLE 01');
 const sectionTitle = (g) => SECTION_TITLE[g.slug] || `${g.name} 인기 테이블`;
