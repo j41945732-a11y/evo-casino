@@ -306,7 +306,7 @@
 .member-hint svg{width:14px; height:14px; color:var(--adm-gold); flex:none}
 .member-hint b{color:var(--text-2); font-weight:750}
 
-.mem-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(272px,1fr)); gap:11px}
+.mem-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(292px,1fr)); gap:11px}
 .mem-card{
   position:relative; display:flex; flex-direction:column; gap:10px; padding:14px 15px 12px;
   border:1px solid var(--adm-line); border-radius:13px; cursor:pointer; min-width:0;
@@ -331,8 +331,8 @@
 .mem-card__money{display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:7px; min-width:0}
 .mem-card__money > div{min-width:0; background:rgba(255,255,255,.028); border:1px solid var(--adm-line); border-radius:8px; padding:7px 9px}
 .mem-card__money span{display:block; font-size:9px; letter-spacing:.05em; color:var(--adm-dim-2); font-weight:800; white-space:nowrap}
-.mem-card__money b{display:block; font-family:var(--font-num); font-size:13px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.mem-card__money b.gold{color:var(--adm-gold-2); font-size:14.5px}
+.mem-card__money b{display:block; font-family:var(--font-num); font-size:12px; margin-top:3px; white-space:nowrap; overflow:visible; letter-spacing:-.02em}
+.mem-card__money b.gold{color:var(--adm-gold-2); font-size:13.5px}
 .mem-card__roll{display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:16px}
 .mem-card__roll > span{font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--adm-dim-2); font-weight:800}
 .mem-card__roll .rollmini{min-width:120px}
@@ -370,3 +370,25 @@
   .mem-card__money b{font-size:12px}
   .mem-card__money b.gold{font-size:13px}
 }
+
+/* 검색어 지우기 X (v28) */
+.searchbox .xclear{
+  position:absolute; right:6px; top:50%; transform:translateY(-50%);
+  width:30px; height:30px; display:grid; place-items:center; border-radius:8px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.05); color:var(--adm-dim);
+  cursor:pointer; touch-action:manipulation;
+}
+.searchbox .xclear svg{width:14px; height:14px}
+.searchbox .xclear:hover{color:#fff; border-color:rgba(208,169,75,.5)}
+.searchbox:has(.xclear:not([hidden])) input{padding-right:42px}
+
+/* 칩 지급/회수 · 빠른 금액 (v28) */
+.admin .amount-quick{display:flex; flex-wrap:wrap; gap:7px; margin-top:8px}
+.admin .amount-quick .btn{flex:1 1 calc(25% - 7px); min-width:86px; height:38px; padding:0 10px; font-size:12px}
+.admin .amount-quick .btn.is-off,
+.admin .amount-quick .btn:disabled{opacity:.42; cursor:not-allowed}
+.admin .amount-quick .btn svg{width:13px; height:13px; margin-right:3px; vertical-align:-2px}
+
+/* 회원 상세 — 롤링 진행 막대가 칸 안에 들어오도록 */
+.mem-summary .rollmini{width:100%; min-width:0; margin-top:5px}
+.mem-summary .rollmini i{width:100%; margin-top:3px}

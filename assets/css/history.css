@@ -1,0 +1,110 @@
+/* ============================================================
+   EVO CASINO · 게임 기록 상세 (참가자 · 관리자 공용)
+   검은 바탕 + 회색 카드, 표 형태 상세 — 모바일 폭에서도 가로 스크롤 없음
+   ============================================================ */
+.hd{display:flex; flex-direction:column; gap:12px; color:var(--text,#EDEFF3)}
+.hd-member{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid rgba(255,255,255,.08);
+  border-radius:12px; background:rgba(255,255,255,.03)}
+.hd-member .a{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:900;color:#0B0C10;flex:none}
+.hd-member b{display:block;font-size:13.5px}
+.hd-member span{display:block;font-size:11px;color:#8B93A1;font-family:var(--font-num,ui-monospace,monospace)}
+
+.hd-card{border:1px solid rgba(255,255,255,.075); border-radius:14px; background:#1B1D22; padding:14px 16px}
+.hd-card__top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
+.hd-game{font-size:15.5px; font-weight:800; letter-spacing:-.01em; line-height:1.35}
+.hd-game em{font-style:normal; font-size:10px; letter-spacing:.08em; color:#8B93A1; font-weight:800; margin-left:4px}
+.hd-copy{
+  flex:none; width:34px; height:34px; display:grid; place-items:center; border-radius:9px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:#B9C0CC; cursor:pointer;
+}
+.hd-copy svg{width:16px; height:16px}
+.hd-copy:hover{color:#fff; border-color:rgba(208,169,75,.5)}
+.hd-copy.is-copied{color:#7CF3C8; border-color:rgba(124,243,200,.5)}
+.hd-when{font-size:12px; color:#8B93A1; margin-top:3px}
+.hd-kv{display:flex; align-items:baseline; justify-content:space-between; gap:14px; padding:7px 0; font-size:13px;
+  border-top:1px solid rgba(255,255,255,.055)}
+.hd-kv:first-of-type{margin-top:10px}
+.hd-kv > span{color:#8B93A1; font-size:12px; flex:none}
+.hd-kv > b{font-weight:650; text-align:right; word-break:break-all}
+.hd-id{font-family:var(--font-num,ui-monospace,monospace); font-size:11.5px; color:#B9C0CC}
+.hd-card--money{padding-top:6px; padding-bottom:6px}
+.hd-kv--money{padding:10px 0; font-size:14px}
+.hd-kv--money > span{font-size:12.5px; color:#A9B0BC}
+.hd-kv--money > b{font-size:15.5px; font-weight:700}
+.hd-desc{padding:8px 0 10px; border-top:1px solid rgba(255,255,255,.055); font-size:12.5px; color:#A9B0BC}
+.hd-net.is-win{color:#7CF3C8}
+.hd-net.is-lose{color:#FCA5A5}
+.hd-net.is-push{color:#E4E7EC}
+.hd-net.is-jack{color:#F6E3A3}
+.hd-badge{
+  font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:.04em; padding:2px 8px; border-radius:99px;
+  border:1px solid rgba(255,255,255,.16); color:#C9CFD8; margin-left:8px; vertical-align:1px;
+}
+.hd-badge.is-win{color:#7CF3C8; border-color:rgba(124,243,200,.42); background:rgba(124,243,200,.08)}
+.hd-badge.is-lose{color:#FCA5A5; border-color:rgba(248,113,113,.42); background:rgba(248,113,113,.08)}
+.hd-badge.is-push{color:#D7DCE4; border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.05)}
+.hd-badge.is-jack{color:#F6E3A3; border-color:rgba(208,169,75,.45); background:rgba(208,169,75,.12)}
+
+.hd-block{border:1px solid rgba(255,255,255,.075); border-radius:14px; background:#16181D; padding:13px 14px}
+.hd-k{font-size:11px; letter-spacing:.06em; color:#8B93A1; font-weight:800; text-transform:uppercase; flex:none}
+.hd-dealer{display:flex; align-items:center; gap:12px; padding-bottom:11px; border-bottom:1px solid rgba(255,255,255,.06)}
+.hd-myseats{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.06); flex-wrap:wrap}
+.hd-seatdots{display:flex; gap:6px}
+.hd-seatdot{
+  width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
+  font-size:10.5px; font-weight:800; color:#7C8493; border:1px solid rgba(255,255,255,.14);
+}
+.hd-seatdot.is-mine{background:#E8C766; color:#14161B; border-color:#E8C766; box-shadow:0 0 0 3px rgba(232,199,102,.16)}
+.hd-tblwrap{overflow-x:auto; margin-top:10px; -webkit-overflow-scrolling:touch}
+.hd-tbl{width:100%; border-collapse:collapse; font-size:12px; min-width:440px}
+.hd-tbl th{
+  text-align:left; font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:#8B93A1;
+  font-weight:800; padding:8px 8px; border:1px solid rgba(255,255,255,.09); background:rgba(255,255,255,.03); white-space:nowrap;
+}
+.hd-tbl td{padding:8px 8px; border:1px solid rgba(255,255,255,.07); vertical-align:middle}
+.hd-tbl td.hd-seat{white-space:nowrap; color:#C9CFD8; font-weight:650}
+.hd-tbl .t-right{text-align:right}
+.hd-tbl .t-center{text-align:center}
+.hd-tbl .num{font-family:var(--font-num,ui-monospace,monospace); white-space:nowrap}
+.hd-tbl .muted{color:#7C8493}
+.hd-tbl tr.hd-side td{background:rgba(255,255,255,.015)}
+.hd-tbl tr.hd-sum td{font-weight:800; border-top:1px solid rgba(255,255,255,.18); background:rgba(208,169,75,.06)}
+.hd-out{font-style:normal; font-size:10px; font-weight:800; padding:1px 5px; border-radius:4px; margin-left:4px;
+  color:#A9B0BC; border:1px solid rgba(255,255,255,.16)}
+.hd-out--win,.hd-out--dealer_bust,.hd-out--blackjack{color:#7CF3C8; border-color:rgba(124,243,200,.36)}
+.hd-out--lose,.hd-out--bust{color:#FCA5A5; border-color:rgba(248,113,113,.36)}
+.hd-tier{font-style:normal; font-size:9.5px; color:#F6E3A3; border:1px solid rgba(208,169,75,.4); border-radius:4px; padding:0 4px}
+.hd-cards{display:inline-flex; gap:4px; vertical-align:middle}
+.hd-cards .rc{--cw:30px}
+.hd-total{font-family:var(--font-num,ui-monospace,monospace); font-size:13px; margin-left:6px; color:#F6E3A3}
+.hd-nocard{color:#7C8493}
+.hd-hands{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.hd-hand{display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; border:1px solid transparent}
+.hd-hand.is-win{border-color:rgba(124,243,200,.32); background:rgba(124,243,200,.05)}
+.hd-hand--res b{color:#F6E3A3; font-size:13px}
+.hd-foot{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}
+.hd-foot > div{border:1px solid rgba(255,255,255,.075); border-radius:11px; background:#16181D; padding:10px 11px; min-width:0}
+.hd-foot span{display:block; font-size:9.5px; letter-spacing:.06em; color:#7C8493; font-weight:800; text-transform:uppercase}
+.hd-foot b{display:block; font-size:13.5px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.hd-foot b.is-win{color:#7CF3C8}
+.hd-foot b.is-lose{color:#FCA5A5}
+.hd-foot b.is-push{color:#E4E7EC}
+
+@media(max-width:520px){
+  .hd-card{padding:12px 13px; border-radius:12px}
+  .hd-game{font-size:14.5px}
+  .hd-block{padding:11px 12px}
+  .hd-foot{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hd-kv--money > b{font-size:14.5px}
+  .hd-tbl{min-width:420px; font-size:11.5px}
+  .hd-tbl th, .hd-tbl td{padding:7px 6px}
+  .hd-myseats{gap:7px}
+}
+
+/* 트럼프 카드 — 참가자 기록 상세 · 관리자 기록 상세 어디서든 같은 크기로 보이게 */
+.hd-cards .rc{
+  position:relative; display:block; flex:none; width:var(--cw,30px); height:calc(var(--cw,30px) * 1.4);
+  border-radius:6px; overflow:hidden; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.35);
+}
+.hd-cards .rc__3d,.hd-cards .rc__side{display:block; width:100%; height:100%; position:relative}
+.hd-cards .rc__svg,.hd-cards .rc__svg svg{display:block; width:100%; height:100%}

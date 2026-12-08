@@ -7,6 +7,7 @@ import {
   fmt, dt, timeAgo, esc, toast, openModal, confirmModal, statusBadge, icons, emptyState,
   describeResult, outcomeKind, TX_LABEL, randKey,
 } from '../../../assets/js/ui.js?v=202612340';
+import { historyDetailHTML, bindHistoryDetail } from '../../../assets/js/history-detail.js?v=202612340';
 
 const app = document.getElementById('app');
 const S = {
@@ -397,7 +398,8 @@ function statCard(label, value, sub, tone = '', ico = null) {
 async function viewMembers() {
   view().innerHTML = `
     <div class="toolbar">
-      <div class="searchbox">${icons.search}<input class="input" data-q placeholder="아이디 또는 닉네임 검색" value="${esc(S.memberQuery)}"></div>
+      <div class="searchbox">${icons.search}<input class="input" data-q placeholder="아이디 또는 닉네임 검색" value="${esc(S.memberQuery)}">
+        <button type="button" class="xclear" data-qclear aria-label="검색어 지우기" title="검색어 지우기" hidden>${icons.x}</button></div>
       <select class="select" data-status style="width:150px">
         <option value="">전체 상태</option>
         <option value="active">활성</option>
@@ -413,9 +415,16 @@ async function viewMembers() {
     <div class="pager" data-pager hidden></div>`;
 
   const q = view().querySelector('[data-q]');
+  const qc = view().querySelector('[data-qclear]');
+  const syncClear = () => { if (qc) qc.hidden = !q.value; };
+  syncClear();
+  q.addEventListener('input', (e) => { S.memberQuery = e.target.value; syncClear(); });
+  qc?.addEventListener('click', () => {
+    q.value = ''; S.memberQuery = ''; S.memberPage = 1; syncClear();
+    loadMembers(); q.focus();
+  });
   const st = view().querySelector('[data-status]');
   st.value = S.memberStatus;
-  q.addEventListener('input', (e) => { S.memberQuery = e.target.value; });
   view().querySelector('[data-search]').addEventListener('click', () => { S.memberPage = 1; loadMembers(); });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { S.memberPage = 1; loadMembers(); } });
   st.addEventListener('change', () => { S.memberStatus = st.value; S.memberPage = 1; loadMembers(); });
@@ -527,7 +536,8 @@ function memberCard(u) {
 async function viewChips() {
   view().innerHTML = `
     <div class="toolbar">
-      <div class="searchbox">${icons.search}<input class="input" data-q placeholder="아이디 또는 닉네임 검색" value="${esc(S.chipQuery)}"></div>
+      <div class="searchbox">${icons.search}<input class="input" data-q placeholder="아이디 또는 닉네임 검색" value="${esc(S.chipQuery)}">
+        <button type="button" class="xclear" data-qclear aria-label="검색어 지우기" title="검색어 지우기" hidden>${icons.x}</button></div>
       <button class="btn btn--gold" data-search>검색</button>
       <span class="spacer"></span>
       <span class="hint">회원을 고르면 지급/회수 창이 열립니다 · 지급 시 롤링 %를 함께 설정합니다</span>
@@ -535,7 +545,11 @@ async function viewChips() {
     <div class="tbl-wrap" data-table>${loading(5)}</div>`;
 
   const q = view().querySelector('[data-q]');
-  q.addEventListener('input', (e) => { S.chipQuery = e.target.value; });
+  const qc = view().querySelector('[data-qclear]');
+  const syncClear = () => { if (qc) qc.hidden = !q.value; };
+  syncClear();
+  q.addEventListener('input', (e) => { S.chipQuery = e.target.value; syncClear(); });
+  qc?.addEventListener('click', () => { q.value = ''; S.chipQuery = ''; syncClear(); loadChips(); q.focus(); });
   q.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadChips(); });
   view().querySelector('[data-search]').addEventListener('click', loadChips);
   loadChips();
@@ -757,7 +771,8 @@ function openChips(user, detail, mode) {
   const w = detail.wallet || {};
   const bal = Number(S.balanceCache.get(user.id) ?? w.balance ?? 0);
   const max = isGrant ? 100000000 : Math.max(0, bal);
-  const preset = isGrant ? [10000, 50000, 100000, 500000] : [10000, 50000, 100000].filter((v) => v <= bal);
+  /* 자주 쓰는 금액 — 지급·회수 양쪽에 같은 버튼을 둔다(회수는 잔액 초과분을 비활성) */
+  const preset = [1000, 5000, 10000, 50000, 100000, 500000, 1000000];
   const m = openModal({
     title: isGrant ? '가상 칩 지급' : '가상 칩 회수',
     body: `
@@ -771,7 +786,12 @@ function openChips(user, detail, mode) {
           <span class="hint">${isGrant ? '한 번에 최대 100,000,000 칩' : `보유 잔액(${fmt(bal)})까지 회수할 수 있습니다`}</span>
         </div>
         <div class="amount-quick">
-          ${preset.map((v) => `<button class="btn btn--ghost btn--sm" data-amt="${v}">${fmt(v)}</button>`).join('')}
+          ${preset.map((v) => {
+            const over = !isGrant && v > bal;
+            return `<button class="btn btn--ghost btn--sm${over ? ' is-off' : ''}" data-amt="${v}"
+              ${over ? 'disabled title="보유 잔액보다 큼"' : ''}>${fmt(v)}</button>`;
+          }).join('')}
+          <button class="btn btn--ghost btn--sm" data-amt-clear title="금액 입력 지우기">${icons.x} 초기화</button>
         </div>
         ${isGrant ? `<div class="field">
           <label for="ch-roll">롤링 %</label>
@@ -797,9 +817,16 @@ function openChips(user, detail, mode) {
     if (raw === '') return 300;
     return Number(raw.replace(/[^\d]/g, ''));
   };
-  m.el.querySelectorAll('[data-amt]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.amt; }));
+  m.el.querySelectorAll('[data-amt]').forEach((b) => b.addEventListener('click', () => {
+    if (b.disabled) return;
+    input.value = b.dataset.amt;
+    input.focus();
+  }));
+  m.el.querySelector('[data-amt-clear]')?.addEventListener('click', () => { input.value = ''; err.textContent = ''; input.focus(); });
   m.el.querySelector('[data-cancel]').addEventListener('click', m.close);
-  m.el.querySelector('[data-ok]').addEventListener('click', async () => {
+  let submitting = false;
+  m.el.querySelector('[data-ok]').addEventListener('click', async (ev) => {
+    if (submitting) return;
     const amount = Number(String(input.value).replace(/[^\d]/g, ''));
     if (!amount) { err.textContent = '수량을 입력해 주세요.'; return; }
     if (isGrant && amount > max) { err.textContent = '1회 지급 한도를 넘었습니다.'; return; }
@@ -811,7 +838,9 @@ function openChips(user, detail, mode) {
     const ok = await confirmModal({
       title: isGrant ? '칩 지급 확인' : '칩 회수 확인',
       message: `<b>${esc(user.nickname || user.username)}</b> 회원의 칩을 <b>${fmt(amount)}</b> ${isGrant ? '지급' : '회수'}합니다.`,
-      detail: `<div class="row-between"><span class="muted">현재 잔액</span><b class="num">${fmt(bal)}</b></div>
+      detail: `<div class="row-between"><span class="muted">회원 아이디</span><b class="num">@${esc(user.username)}</b></div>
+        <div class="row-between" style="margin-top:6px"><span class="muted">${isGrant ? '지급' : '회수'} 금액</span><b class="num gold">${fmt(amount)}</b></div>
+        <div class="row-between" style="margin-top:6px"><span class="muted">현재 잔액</span><b class="num">${fmt(bal)}</b></div>
         <div class="row-between" style="margin-top:6px"><span class="muted">처리 후 잔액</span><b class="num gold">${fmt(isGrant ? bal + amount : bal - amount)}</b></div>
         ${isGrant ? `<div class="row-between" style="margin-top:6px"><span class="muted">롤링 ${pct}% · 필요 배팅</span><b class="num">${fmt(Math.floor(amount * pct / 100))}</b></div>` : ''}
         ${reason.value ? `<div class="hint" style="margin-top:8px">사유: ${esc(reason.value)}</div>` : ''}`,
@@ -819,7 +848,8 @@ function openChips(user, detail, mode) {
       tone: isGrant ? 'gold' : 'danger',
     });
     if (!ok) return;
-    const btn = m.el.querySelector('[data-ok]');
+    submitting = true;
+    const btn = ev.currentTarget || m.el.querySelector('[data-ok]');
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 처리 중';
     try {
       const res = await adminApi.chips({
@@ -836,6 +866,7 @@ function openChips(user, detail, mode) {
       if (S.route === '#/members' || S.route === '#/chips') loadMembersIfNeeded();
       if (S.route === '#/dashboard') viewDashboard();
     } catch (e) {
+      submitting = false;
       err.textContent = e.message;
       btn.disabled = false; btn.textContent = isGrant ? '지급 실행' : '회수 실행';
       if (e instanceof AdminApiError && e.isAuth) onAuthLost();
@@ -1071,7 +1102,7 @@ async function loadHistory(page) {
     view().querySelector('[data-sums]').innerHTML = `총 ${fmt(res.total)}건 · 베팅 ${fmt(res.sums?.bet)} · 지급 ${fmt(res.sums?.payout)}`;
     host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
       <thead><tr><th style="width:28px"><input type="checkbox" data-check-all aria-label="전체 선택"></th><th>시간</th><th>회원</th><th>게임</th><th>결과</th><th class="t-right">베팅</th><th class="t-right">지급</th><th class="t-right">순손익</th><th class="t-right">잔액</th><th class="t-right">삭제</th></tr></thead>
-      <tbody>${rows.map((h) => `<tr>
+      <tbody>${rows.map((h) => `<tr class="clickable" data-hist-row="${esc(h.id)}" title="기록 상세 보기">
         <td><input type="checkbox" data-check="${esc(h.id)}" aria-label="선택"></td>
         <td data-label="시간" class="muted nowrap">${dt(h.played_at)}</td>
         <td data-label="회원"><div class="who"><div><b>${esc(h.nickname || '—')}</b><span>@${esc(h.username)}</span></div></div></td>
@@ -1115,6 +1146,11 @@ async function loadHistory(page) {
     }));
     host.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', () =>
       deleteHistoryOfUser(b.dataset.delUser, b.dataset.name || b.dataset.uname, b.dataset.uname)));
+    host.querySelectorAll('[data-hist-row]').forEach((tr) => tr.addEventListener('click', (e) => {
+      if (e.target.closest('input, button, a')) return;
+      const rec = rows.find((r) => r.id === tr.dataset.histRow);
+      if (rec) openHistoryModal(rec);
+    }));
 
     updateHistSel();
     pager.hidden = res.total <= 50;
@@ -1126,6 +1162,18 @@ async function loadHistory(page) {
   } catch (e) {
     host.innerHTML = emptyState({ title: '기록을 불러오지 못했습니다', desc: e.message, icon: 'history' });
   }
+}
+
+/* 게임 기록 상세 — 참가자 사이트와 같은 렌더러(history-detail.js)를 쓴다 */
+function openHistoryModal(rec) {
+  const m = openModal({
+    title: '게임 기록 상세',
+    size: '760px',
+    body: historyDetailHTML(rec, { admin: true }),
+    footer: '<button class="btn btn--ghost" data-close-hd>닫기</button>',
+  });
+  bindHistoryDetail(m.modal);
+  m.el.querySelector('[data-close-hd]')?.addEventListener('click', m.close);
 }
 
 /* ================= 관리자 활동 기록 ================= */

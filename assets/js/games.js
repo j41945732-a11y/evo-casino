@@ -17,6 +17,7 @@ import {
 import { sound } from './sound.js?v=202612340';
 import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612340';
 import { roomCrowd, roomsFor } from './rooms.js?v=202612340';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612340';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -758,6 +759,7 @@ class TableBase {
       }
 
       if (name === 'detail') {
+        bindHistoryDetail(views);
         views.querySelector('[data-hist-copy]')?.addEventListener('click', async () => {
           const row = (this._histRows || [])[this._histIdx];
           if (!row) return;
@@ -878,125 +880,16 @@ class TableBase {
         <button type="button" class="tsheet__x" data-tsheet-close aria-label="닫기">${icons.x}</button>
       </div>`;
     if (!r) return `${head}<div class="tsheet__hbody"><div class="tsheet__loading">기록이 없습니다.</div></div>`;
-    const s = r.result_summary || {};
-    const d = new Date(r.played_at);
-    const bet = Number(r.bet_amount) || 0;
-    const payout = Number(r.payout_amount) || 0;
-    const net = Number(r.net_delta) || 0;
-    const signed = (n) => `${n > 0 ? '+' : n < 0 ? '-' : ''}₩${fmt(Math.abs(Math.round(n)))}`;
-    const mode = this.historyModeOf(r);
-    const hands = this.historyHands(r);
-    const bets = Array.isArray(s.bets) ? s.bets.filter((b) => b && Number(b.bet) > 0) : [];
-    const sumBet = bets.reduce((a, b) => a + (Number(b.bet) || 0), 0) || bet;
-    const sumPay = bets.reduce((a, b) => a + (Number(b.payout) || 0), 0) || payout;
-    const handsHTML = hands.length ? hands.map((h) => `
-      <div class="thd__hand${h.win ? ' is-win' : ''}">
-        <span class="thd__hlabel">${esc(h.label)}</span>
-        <span class="thd__hcards">${h.cards.map((c) => realCard(c.rank, c.suit, { cw: c.hor ? 34 : 30, horizontal: !!c.hor, flip: false, rankScale: 1.1 })).join('')}</span>
-        <b class="thd__hscore">${esc(h.score)}</b>
-      </div>`).join('') : '';
-    const betRows = bets.length ? bets.map((b) => `
-      <div class="thd__brow">
-        <span>${esc(this.historyBetLabel(b))}</span>
-        <b>₩${fmt(Number(b.bet) || 0)}</b>
-        <b>₩${fmt(Number(b.payout) || 0)}</b>
-      </div>`).join('') : `
-      <div class="thd__brow"><span>${esc(this.historyBetLabel({ bet_type: s.winner || '' }))}</span><b>₩${fmt(bet)}</b><b>₩${fmt(payout)}</b></div>`;
-    const showTable = bets.length > 0;
     return `${head}
       <div class="tsheet__dbody">
-        <section class="thd__card">
-          <div class="thd__top">
-            <b class="thd__name">${esc(r.game_name || r.slug || '')}</b>
-            <button type="button" class="thd__copy" data-hist-copy aria-label="게임 ID 복사">${icons.copy}</button>
-          </div>
-          <span class="thd__when">${historyFullDate(d)}</span>
-          <div class="thd__kv"><span>게임</span><b>${esc(GAME_EN_NAME[r.slug] || r.slug || '')}</b></div>
-          <div class="thd__kv"><span>게임 ID</span><b class="thd__id">${esc(r.id || '—')}</b></div>
-        </section>
-        <section class="thd__card">
-          <div class="thd__kv thd__kv--money"><span>총 베팅금</span><b>₩${fmt(bet)}</b></div>
-          <div class="thd__kv thd__kv--money"><span>총 상금</span><b>₩${fmt(payout)}</b></div>
-          <div class="thd__kv thd__kv--money"><span>결과</span><b class="thd__net">${signed(net)}</b></div>
-        </section>
-        ${mode ? `<section class="thd__card thd__card--mode"><div class="thd__kv"><span>모드</span><b class="thd__mode">${esc(mode)}</b></div></section>` : ''}
-        ${handsHTML}
-        ${showTable ? `
-        <div class="thd__tbl">
-          <div class="thd__trow thd__trow--hd"><span>베팅 유형</span><b>베팅</b><b>승</b></div>
-          ${betRows}
-          <div class="thd__trow thd__trow--sum"><span>합계</span><b>₩${fmt(bet)}</b><b>₩${fmt(payout)}</b></div>
-        </div>` : ''}
-      </div>
-      <div class="thd__foot">
-        <button type="button" class="thd__navbtn" data-hist-prev aria-label="이전 기록"${idx <= 0 ? ' disabled' : ''}>${icons.arrowLeft}</button>
-        <span class="thd__footdate">${historyFullDate(d)}</span>
-        <button type="button" class="thd__navbtn" data-hist-next aria-label="다음 기록"${idx >= rows.length - 1 ? ' disabled' : ''}>${icons.arrowRight}</button>
+        ${historyDetailHTML(r)}
+        <div class="thd__foot">
+          <button type="button" class="thd__navbtn" data-hist-prev aria-label="이전 기록"${idx <= 0 ? ' disabled' : ''}>${icons.arrowLeft}</button>
+          <span class="thd__footdate">${esc(dtShort(r.played_at))}</span>
+          <button type="button" class="thd__navbtn" data-hist-next aria-label="다음 기록"${idx >= rows.length - 1 ? ' disabled' : ''}>${icons.arrowRight}</button>
+        </div>
       </div>`;
   }
-
-  /* 기록 표시 도우미 */
-  historyModeOf(r) {
-    const s = r?.result_summary || {};
-    if (Number(s.fee_pct) > 0) return `라이트닝 피 ${s.fee_pct}%`;
-    if (r?.slug === 'baccarat') {
-      /* 뱅커 베팅이 이긴 판이면 지급 배율로 모드를 알 수 있다: 2.00×=노 커미션 · 1.95×=커미션 5% */
-      const b = (s.bets || []).find((x) => x && x.bet_type === 'banker' && Number(x.bet) > 0);
-      if (b && Number(b.payout) > 0) return Number(b.payout) === Number(b.bet) * 2 ? '노 커미션' : '커미션 5%';
-      return '';
-    }
-    return '';
-  }
-
-  /* 기록의 실제 카드 — 바카라(플레이어/뱅커) · 드래곤 타이거(용/호). 3번째 카드는 가로 */
-  historyHands(r) {
-    const s = r?.result_summary || {};
-    const suitOf = (i) => SUIT_OF[Number(i)] || 's';
-    const mk = (cards, suits) => (Array.isArray(cards) ? cards : []).map((c, i) => ({ rank: c, suit: suitOf((suits || [])[i]), hor: i === 2 }));
-    if (Array.isArray(s.player_cards) || Array.isArray(s.banker_cards)) {
-      const w = s.winner;
-      const out = [];
-      out.push({
-        label: w === 'player' ? '플레이어 승리' : '플레이어',
-        cards: mk(s.player_cards, s.player_suits),
-        score: String(s.player_total ?? ''),
-        win: w === 'player',
-      });
-      out.push({
-        label: w === 'banker' ? '뱅커 승리' : '뱅커',
-        cards: mk(s.banker_cards, s.banker_suits),
-        score: String(s.banker_total ?? ''),
-        win: w === 'banker',
-      });
-      return out.filter((h) => h.cards.length);
-    }
-    if (s.dragon_card !== undefined || s.tiger_card !== undefined) {
-      const w = s.winner;
-      return [
-        { label: w === 'dragon' ? '용 승리' : '용', cards: [{ rank: s.dragon_card, suit: suitOf(s.dragon_suit) }], score: rankLabel(s.dragon_card), win: w === 'dragon' },
-        { label: w === 'tiger' ? '호 승리' : '호', cards: [{ rank: s.tiger_card, suit: suitOf(s.tiger_suit) }], score: rankLabel(s.tiger_card), win: w === 'tiger' },
-      ].filter((h) => h.cards[0].rank !== undefined && h.cards[0].rank !== null);
-    }
-    return [];
-  }
-
-  historyBetLabel(b) {
-    const t = b?.bet_type || '';
-    const v = b?.value;
-    const base = this.labelFor(t);
-    if (base !== t) return v ? `${base} ${v}` : base;
-    const map = {
-      suited_tie: '적절한 무', player_pair: '플레이어 페어', banker_pair: '뱅커 페어',
-      player_bonus: '플레이어 보너스', banker_bonus: '뱅커 보너스', perfect_pair: '퍼펙트 페어',
-      either_pair: '이더 페어', super_six: '극상의 6', even: '이븐', odd: '오드',
-      color: '컬러', parity: '홀짝', half: '하프', dozen: '구간', column: '열', number: '숫자',
-      big: '빅', small: '스몰', any_triple: '애니 트리플', specific_triple: '트리플', sum: '합계', single: '싱글',
-      horse: '우승마',
-    };
-    const label = map[t] || t;
-    return v ? `${label} ${v}` : label;
-  }
-
 
   /* 지급금 & 한도 — 배당표 · 테이블 한도 */
   openPayLimitSheet() {
