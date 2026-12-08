@@ -9634,8 +9634,11 @@ class HiLoTable extends TableBase {
     const host = this.q('[data-hl-rail]');
     if (!host) return;
     const cards = this.hiloSteps.map((s) => Number(s.to));
-    if (!cards.length) { host.innerHTML = '<span class="hl2__hint">첫 카드를 기다리는 중</span>'; return; }
-    host.innerHTML = cards.slice(-8).map((c) => `<span class="hl2__mcard">${rankLabel(HILO_RANK(c))}</span>`).join('');
+    const base = this.hilo?.base || (this.hiloSteps.length ? Number(this.hiloSteps[0].from) : null);
+    const all = base ? [Number(base), ...cards] : cards;
+    if (!all.length) { host.innerHTML = '<span class="hl2__hint">기준 카드</span>'; return; }
+    host.innerHTML = all.slice(-8)
+      .map((c, i) => `<span class="hl2__mcard${i === 0 && base ? ' is-base' : ''}">${rankLabel(HILO_RANK(c))}</span>`).join('');
   }
 
   renderHiloOpts(card) {
@@ -9722,7 +9725,11 @@ class HiLoTable extends TableBase {
   }
 
   applyHiLoRound(res) {
-    this.hilo = { sid: res.session_id, bet: Number(res.bet) || 0, card: Number(res.card), mult: Number(res.mult) || 1 };
+    const base = Number(res.base ?? (Array.isArray(res.steps) && res.steps.length ? res.steps[0].from : res.card));
+    this.hilo = {
+      sid: res.session_id, bet: Number(res.bet) || 0, card: Number(res.card),
+      base: Number.isFinite(base) ? base : null, mult: Number(res.mult) || 1,
+    };
     this.hiloSteps = Array.isArray(res.steps) ? res.steps : [];
     this.hiloBusy = false;
     this.phase = 'playing';
