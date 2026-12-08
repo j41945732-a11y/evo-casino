@@ -2423,9 +2423,8 @@ class BaccaratTable extends TableBase {
         return `P ${r.player_total} : ${r.banker_total} B · ${w} 승${tags.length ? ` · ${tags.join(' ')}` : ''}`;
       },
     });
-    /* 기본 선택 칩 — 10,000(있으면) */
-    const pref = this.chips.indexOf(10000);
-    if (pref >= 0) this.chip = 10000;
+    /* 기본 선택 칩 — v31: 이 방의 최소 금액 칩(공통 규칙)을 그대로 쓴다.
+       (예전에는 바카라만 10,000 을 기본으로 잡았으나, 최소 금액 칩 기본 선택으로 통일) */
     this.revealed = { player: [], banker: [] };
     this.shared = [];
     this.boardReady = false;
