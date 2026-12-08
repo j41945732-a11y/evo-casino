@@ -1,17 +1,17 @@
 /* EVO CASINO · 참가자 사이트 (셸 · 검색 · 로비 · 지갑 · 기록 · 계정 · 공지 · 인증) */
 
-import { api, session, store, RECENT_KEY } from './api.js?v=202612340';
+import { api, session, store, RECENT_KEY } from './api.js?v=202612350';
 import {
   fmt, dt, dtShort, timeAgo, esc, toast, openModal, statusBadge, rankLabel,
   TX_LABEL, describeResult, outcomeKind, emptyState, icons, randKey, shortChips, segmentKo,
-} from './ui.js?v=202612340';
-import { gameArt, authArt } from './art.js?v=202612340';
-import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612340';
+} from './ui.js?v=202612350';
+import { gameArt, authArt } from './art.js?v=202612350';
+import { mountGame, GAME_TAG, GAME_CATEGORY } from './games.js?v=202612350';
 import {
   roomsFor, roomById, roomHref, parseGameHash,
-} from './rooms.js?v=202612340';
-import { sound } from './sound.js?v=202612340';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612340';
+} from './rooms.js?v=202612350';
+import { sound } from './sound.js?v=202612350';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612350';
 
 const app = document.getElementById('app');
 
@@ -1717,23 +1717,22 @@ function histHand(cards, suits, total, label) {
 }
 
 async function openHistoryDetail(id) {
-  const m = openModal({ title: '게임 세부정보', size: '620px', body: '<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>', footer: '<span class="hint">불러오는 중…</span>' });
+  /* 머리(← 게임 세부정보 ✕)·꼬리(< 날짜 >)까지 기록 상세가 직접 그린다 — 참조 화면과 같은 구성 */
+  const m = openModal({
+    title: '게임 세부정보', size: '720px', bare: true,
+    body: '<div class="row" style="justify-content:center;padding:30px"><span class="spinner"></span></div>',
+  });
   const bd = m.modal.querySelector('.modal-bd');
 
   const paint = (rec) => {
-    bd.innerHTML = historyDetailHTML(rec, { admin: false });
-    bindHistoryDetail(bd);
-    const ft = m.modal.querySelector('.modal-ft');
-    if (ft) {
-      ft.innerHTML = `
-        <button class="btn btn--ghost" data-prev ${rec.prev_id ? '' : 'disabled'}>‹ 이전 게임</button>
-        <button class="btn btn--ghost" data-next ${rec.next_id ? '' : 'disabled'}>다음 게임 ›</button>
-        <span class="spacer"></span>
-        <button class="btn btn--gold" data-back>게임 기록으로</button>`;
-      ft.querySelector('[data-back]').addEventListener('click', m.close);
-      ft.querySelector('[data-prev]')?.addEventListener('click', () => rec.prev_id && load(rec.prev_id));
-      ft.querySelector('[data-next]')?.addEventListener('click', () => rec.next_id && load(rec.next_id));
-    }
+    bd.innerHTML = historyDetailHTML(rec, { admin: false, chrome: true });
+    bd.scrollTop = 0;
+    bindHistoryDetail(bd, {
+      onBack: () => m.close(),
+      onClose: () => m.close(),
+      onPrev: () => rec.prev_id && load(rec.prev_id),
+      onNext: () => rec.next_id && load(rec.next_id),
+    });
   };
 
   const load = async (rid) => {

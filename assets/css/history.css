@@ -1,107 +1,199 @@
 /* ============================================================
    EVO CASINO · 게임 기록 상세 (참가자 · 관리자 공용)
-   검은 바탕 + 회색 카드, 표 형태 상세 — 모바일 폭에서도 가로 스크롤 없음
+   검은 바탕 + 회색 카드, 콤팩트 미니 카드 · 좌석 아치 · 격자 표
+   모바일 390px 폭에서도 5열 표가 가로 스크롤 없이 들어간다.
    ============================================================ */
-.hd{display:flex; flex-direction:column; gap:12px; color:var(--text,#EDEFF3)}
+.hd{display:flex; flex-direction:column; gap:14px; color:var(--text,#EDEFF3)}
+
+/* 관리자 — 회원 줄 */
 .hd-member{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid rgba(255,255,255,.08);
   border-radius:12px; background:rgba(255,255,255,.03)}
 .hd-member .a{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:900;color:#0B0C10;flex:none}
 .hd-member b{display:block;font-size:13.5px}
 .hd-member span{display:block;font-size:11px;color:#8B93A1;font-family:var(--font-num,ui-monospace,monospace)}
 
-.hd-card{border:1px solid rgba(255,255,255,.075); border-radius:14px; background:#1B1D22; padding:14px 16px}
+/* ---------------- 상단 정보 + 정산 카드 ---------------- */
+.hd-card{border-radius:16px; background:#1B1D21; padding:16px 16px 14px}
 .hd-card__top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
-.hd-game{font-size:15.5px; font-weight:800; letter-spacing:-.01em; line-height:1.35}
-.hd-game em{font-style:normal; font-size:10px; letter-spacing:.08em; color:#8B93A1; font-weight:800; margin-left:4px}
+.hd-game{font-size:19px; font-weight:800; letter-spacing:-.01em; line-height:1.3; color:#F4F5F7}
+.hd-game em{font-style:normal; font-size:9.5px; letter-spacing:.08em; color:#8B93A1; font-weight:800; margin-left:5px; vertical-align:1px}
 .hd-copy{
-  flex:none; width:34px; height:34px; display:grid; place-items:center; border-radius:9px;
-  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:#B9C0CC; cursor:pointer;
+  flex:none; width:32px; height:32px; display:grid; place-items:center; border-radius:8px;
+  border:0; background:none; color:#B9C0CC; cursor:pointer; margin:-4px -6px 0 0;
 }
-.hd-copy svg{width:16px; height:16px}
-.hd-copy:hover{color:#fff; border-color:rgba(208,169,75,.5)}
-.hd-copy.is-copied{color:#7CF3C8; border-color:rgba(124,243,200,.5)}
-.hd-when{font-size:12px; color:#8B93A1; margin-top:3px}
-.hd-kv{display:flex; align-items:baseline; justify-content:space-between; gap:14px; padding:7px 0; font-size:13px;
-  border-top:1px solid rgba(255,255,255,.055)}
-.hd-kv:first-of-type{margin-top:10px}
-.hd-kv > span{color:#8B93A1; font-size:12px; flex:none}
-.hd-kv > b{font-weight:650; text-align:right; word-break:break-all}
-.hd-id{font-family:var(--font-num,ui-monospace,monospace); font-size:11.5px; color:#B9C0CC}
-.hd-card--money{padding-top:6px; padding-bottom:6px}
-.hd-kv--money{padding:10px 0; font-size:14px}
-.hd-kv--money > span{font-size:12.5px; color:#A9B0BC}
-.hd-kv--money > b{font-size:15.5px; font-weight:700}
-.hd-desc{padding:8px 0 10px; border-top:1px solid rgba(255,255,255,.055); font-size:12.5px; color:#A9B0BC}
-.hd-net.is-win{color:#7CF3C8}
-.hd-net.is-lose{color:#FCA5A5}
-.hd-net.is-push{color:#E4E7EC}
-.hd-net.is-jack{color:#F6E3A3}
-.hd-badge{
-  font-style:normal; font-size:10.5px; font-weight:800; letter-spacing:.04em; padding:2px 8px; border-radius:99px;
-  border:1px solid rgba(255,255,255,.16); color:#C9CFD8; margin-left:8px; vertical-align:1px;
-}
-.hd-badge.is-win{color:#7CF3C8; border-color:rgba(124,243,200,.42); background:rgba(124,243,200,.08)}
-.hd-badge.is-lose{color:#FCA5A5; border-color:rgba(248,113,113,.42); background:rgba(248,113,113,.08)}
-.hd-badge.is-push{color:#D7DCE4; border-color:rgba(255,255,255,.22); background:rgba(255,255,255,.05)}
-.hd-badge.is-jack{color:#F6E3A3; border-color:rgba(208,169,75,.45); background:rgba(208,169,75,.12)}
+.hd-copy svg{width:18px; height:18px}
+.hd-copy:hover{color:#fff}
+.hd-copy.is-copied{color:#7CF3C8}
+.hd-when{font-size:12.5px; color:#9AA1AB; margin-top:4px}
 
-.hd-block{border:1px solid rgba(255,255,255,.075); border-radius:14px; background:#16181D; padding:13px 14px}
-.hd-k{font-size:11px; letter-spacing:.06em; color:#8B93A1; font-weight:800; text-transform:uppercase; flex:none}
-.hd-dealer{display:flex; align-items:center; gap:12px; padding-bottom:11px; border-bottom:1px solid rgba(255,255,255,.06)}
-.hd-myseats{display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid rgba(255,255,255,.06); flex-wrap:wrap}
-.hd-seatdots{display:flex; gap:6px}
-.hd-seatdot{
-  width:22px; height:22px; border-radius:50%; display:grid; place-items:center;
-  font-size:10.5px; font-weight:800; color:#7C8493; border:1px solid rgba(255,255,255,.14);
+.hd-kv{display:flex; align-items:baseline; justify-content:space-between; gap:14px; padding:5px 0 0; font-size:13px}
+.hd-kv > span{color:#98A0AA; font-size:12.5px; flex:none}
+.hd-kv > b{font-weight:600; color:#EDEFF3; text-align:right; word-break:break-all; min-width:0}
+.hd-id{font-family:var(--font-num,ui-monospace,monospace); font-size:11.5px; color:#C2C8D1 !important; font-weight:500 !important}
+.hd-sep{height:1px; background:rgba(255,255,255,.09); margin:13px 0 3px}
+.hd-kv--money{padding:7px 0 0; font-size:14px}
+.hd-kv--money > span{font-size:13px; color:#C2C8D1}
+.hd-kv--money > b{font-size:14.5px; font-weight:700; font-variant-numeric:tabular-nums}
+.hd-kv--res > b{font-size:15px; font-weight:800}
+.hd-kv--res > b.is-win,.hd-kv--res > b.is-push{color:#F4F5F7}
+.hd-kv--res > b.is-lose{color:#FF9E9E}
+.hd-kv--res > b.is-jack{color:#F6E3A3}
+.hd-desc{font-size:12.5px; color:#A9B0BC; padding:0 2px}
+
+/* ---------------- 딜러 · 당신의 자리 · 표 ---------------- */
+.hd-bj{display:flex; flex-direction:column; gap:2px}
+.hd-rowhead{display:flex; align-items:center; gap:10px; min-height:46px}
+.hd-lab{flex:0 0 auto; font-size:13px; color:#C6CCD5; font-weight:600; letter-spacing:-.01em}
+.hd-rowhead__v{margin-left:auto; display:flex; align-items:center; gap:9px; padding-right:10%}
+.hd-score{font-size:14px; font-weight:700; color:#EDEFF3; font-variant-numeric:tabular-nums}
+
+/* 좌석 아치 — 7 → 1 (가운데가 가장 낮은 완만한 곡선) */
+.hd-arc{margin-left:auto; display:flex; align-items:flex-start; gap:7px; padding-right:9%}
+.hd-seat{display:flex; flex-direction:column; align-items:center; gap:5px; width:10px}
+.hd-seat i{
+  width:9px; height:9px; border-radius:50%; border:1.2px solid #5C626D; background:transparent;
+  display:block; transition:background .15s;
 }
-.hd-seatdot.is-mine{background:#E8C766; color:#14161B; border-color:#E8C766; box-shadow:0 0 0 3px rgba(232,199,102,.16)}
-.hd-tblwrap{overflow-x:auto; margin-top:10px; -webkit-overflow-scrolling:touch}
-.hd-tbl{width:100%; border-collapse:collapse; font-size:12px; min-width:440px}
+.hd-seat em{font-style:normal; font-size:9.5px; color:#8E959F; line-height:1}
+.hd-seat:nth-child(1){margin-top:0}
+.hd-seat:nth-child(2){margin-top:3px}
+.hd-seat:nth-child(3){margin-top:6px}
+.hd-seat:nth-child(4){margin-top:8px}
+.hd-seat:nth-child(5){margin-top:8px}
+.hd-seat:nth-child(6){margin-top:6px}
+.hd-seat:nth-child(7){margin-top:0}.hd-seat.is-mine i{width:10px; height:10px; background:#F5C518; border-color:#F5C518; box-shadow:0 0 0 2px rgba(245,197,24,.18)}
+
+/* 격자 표 */
+.hd-tblwrap{width:100%; margin-top:8px}
+.hd-tbl{width:100%; table-layout:fixed; border-collapse:collapse; font-size:11px;
+  border:1px solid rgba(255,255,255,.13); background:#15171B}
+.hd-tbl col.c-seat{width:14%}
+.hd-tbl col.c-type{width:26%}
+.hd-tbl col.c-cards{width:26%}
+.hd-tbl col.c-bet{width:17%}
+.hd-tbl col.c-pay{width:17%}
+.hd-tbl--zones col.z-type{width:46%}
+.hd-tbl--zones col.z-res{width:14%}
+.hd-tbl--zones col.z-bet{width:20%}
+.hd-tbl--zones col.z-pay{width:20%}
 .hd-tbl th{
-  text-align:left; font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:#8B93A1;
-  font-weight:800; padding:8px 8px; border:1px solid rgba(255,255,255,.09); background:rgba(255,255,255,.03); white-space:nowrap;
+  text-align:left; font-size:10px; font-weight:700; color:#C6CCD5; padding:7px 4px;
+  border:1px solid rgba(255,255,255,.13); background:rgba(255,255,255,.04);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-.hd-tbl td{padding:8px 8px; border:1px solid rgba(255,255,255,.07); vertical-align:middle}
-.hd-tbl td.hd-seat{white-space:nowrap; color:#C9CFD8; font-weight:650}
-.hd-tbl .t-right{text-align:right}
-.hd-tbl .t-center{text-align:center}
-.hd-tbl .num{font-family:var(--font-num,ui-monospace,monospace); white-space:nowrap}
-.hd-tbl .muted{color:#7C8493}
-.hd-tbl tr.hd-side td{background:rgba(255,255,255,.015)}
-.hd-tbl tr.hd-sum td{font-weight:800; border-top:1px solid rgba(255,255,255,.18); background:rgba(208,169,75,.06)}
-.hd-out{font-style:normal; font-size:10px; font-weight:800; padding:1px 5px; border-radius:4px; margin-left:4px;
-  color:#A9B0BC; border:1px solid rgba(255,255,255,.16)}
-.hd-out--win,.hd-out--dealer_bust,.hd-out--blackjack{color:#7CF3C8; border-color:rgba(124,243,200,.36)}
-.hd-out--lose,.hd-out--bust{color:#FCA5A5; border-color:rgba(248,113,113,.36)}
+.hd-tbl td{
+  padding:6px 4px; border:1px solid rgba(255,255,255,.11); vertical-align:middle;
+  color:#E6E9EE; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.hd-tbl .t-r{text-align:right}
+.hd-tdseat{color:#D5DAE1; font-size:10.5px}
+.hd-tdtype{color:#DCE0E6; font-size:10.5px; letter-spacing:-.02em}
+.hd-tdmoney{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+.hd-tdcards{line-height:0}
+.hd-tdscore{margin-left:7px; font-size:12px; font-weight:700; vertical-align:middle; line-height:1}
+.hd-tbl tr.hd-side td{color:#B9C0CC}
+.hd-tbl tr.hd-sum td{font-weight:800; color:#F4F5F7; background:rgba(255,255,255,.035); border-top:1px solid rgba(255,255,255,.2)}
+.hd-tbl td.hd-empty{text-align:center; color:#8B93A1; padding:16px 6px; font-weight:500}
 .hd-tier{font-style:normal; font-size:9.5px; color:#F6E3A3; border:1px solid rgba(208,169,75,.4); border-radius:4px; padding:0 4px}
-.hd-cards{display:inline-flex; gap:4px; vertical-align:middle}
-.hd-cards .rc{--cw:30px}
-.hd-total{font-family:var(--font-num,ui-monospace,monospace); font-size:13px; margin-left:6px; color:#F6E3A3}
-.hd-nocard{color:#7C8493}
+.hd-nocard{color:#8B93A1; font-size:11px}
 .hd-hands{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
 .hd-hand{display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:10px; border:1px solid transparent}
 .hd-hand.is-win{border-color:rgba(124,243,200,.32); background:rgba(124,243,200,.05)}
-.hd-hand--res b{color:#F6E3A3; font-size:13px}
-.hd-foot{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}
-.hd-foot > div{border:1px solid rgba(255,255,255,.075); border-radius:11px; background:#16181D; padding:10px 11px; min-width:0}
-.hd-foot span{display:block; font-size:9.5px; letter-spacing:.06em; color:#7C8493; font-weight:800; text-transform:uppercase}
-.hd-foot b{display:block; font-size:13.5px; margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.hd-foot b.is-win{color:#7CF3C8}
-.hd-foot b.is-lose{color:#FCA5A5}
-.hd-foot b.is-push{color:#E4E7EC}
 
-@media(max-width:520px){
-  .hd-card{padding:12px 13px; border-radius:12px}
-  .hd-game{font-size:14.5px}
-  .hd-block{padding:11px 12px}
-  .hd-foot{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* ---------------- 콤팩트 미니 카드 ---------------- */
+.hdcs{display:inline-flex; align-items:flex-start; vertical-align:middle; line-height:0}
+.hdc{
+  position:relative; display:block; flex:none; width:var(--hcw,22px); height:calc(var(--hcw,22px) * 1.36);
+  border-radius:3px; background:#fff; color:#16181D; box-shadow:0 1px 2px rgba(0,0,0,.45); overflow:hidden;
+}
+.hdc + .hdc{margin-left:-7px; box-shadow:-2px 0 3px -1px rgba(0,0,0,.5), 0 1px 2px rgba(0,0,0,.45)}
+.hdc b{position:absolute; top:1px; left:2.5px; font-size:9px; line-height:1; font-weight:800; letter-spacing:-.02em}
+.hdc i{position:absolute; left:2.5px; bottom:1px; font-size:7px; line-height:1; font-style:normal}
+.hdc.is-red{color:#E11D48}
+.hd-rowhead .hdc{--hcw:24px}
+.hd-rowhead .hdc b{font-size:9.5px; left:3px}
+.hd-rowhead .hdc i{font-size:7.5px; left:3px}
+.hd-rowhead .hdc + .hdc{margin-left:-9px}
+.hd-tbl .hdc{--hcw:20px}
+.hd-tbl .hdc b{font-size:8px; left:2px}
+.hd-tbl .hdc i{font-size:6.5px; left:2px}
+.hd-tbl .hdc + .hdc{margin-left:-6px}
+
+/* ---------------- 패널(모달) — ← 게임 세부정보 ✕ · < 날짜 > ---------------- */
+.modal--bare{display:flex; flex-direction:column; overflow:hidden; background:#131519}
+.modal--bare .modal-bd{flex:1 1 auto; min-height:0; overflow-y:auto; padding:0; -webkit-overflow-scrolling:touch}
+/* 모바일 — 참조 화면처럼 화면 전체를 쓰는 시트 */
+@media(max-width:560px){
+  .modal-scrim--bare{padding:0; align-items:stretch}
+  .modal--bare{width:100% !important; max-width:100%; height:100dvh; max-height:100dvh; border:0; border-radius:0}
+  .modal--bare .modal-bd{height:100%}
+}
+.hd--panel{gap:0; display:flex; flex-direction:column; min-height:100%}
+.hd--panel .hd__hd{background:#131519}
+.hd__hd{
+  display:grid; grid-template-columns:44px 1fr 44px; align-items:center; gap:6px;
+  padding:10px 10px 10px; position:sticky; top:0; z-index:3; background:#131519;
+}
+.hd__title{text-align:center; font-size:17px; font-weight:800; color:#F2F3F5; letter-spacing:-.01em}
+.hd__nav{
+  width:40px; height:40px; border:0; border-radius:50%; background:none; color:#F2F3F5;
+  display:grid; place-items:center; cursor:pointer;
+}
+.hd__nav svg{width:22px; height:22px}
+.hd__body{flex:1 1 auto; display:flex; flex-direction:column; gap:14px; padding:2px 14px 16px}
+.hd__ft{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top:1px solid rgba(255,255,255,.08); position:sticky; bottom:0; z-index:3; background:#131519;
+}
+.hd__navbtn{
+  width:38px; height:38px; flex:none; border-radius:50%; border:1px solid rgba(255,255,255,.3);
+  background:none; color:#EDEFF3; display:grid; place-items:center; cursor:pointer;
+}
+.hd__navbtn svg{width:19px; height:19px}
+.hd__navbtn:disabled{opacity:.3; cursor:default}
+.hd__ftdate{font-size:13.5px; color:#C9CFD8; font-variant-numeric:tabular-nums; text-align:center; flex:1 1 auto}
+
+/* ---------------- 넓은 화면(데스크톱 모달 · 관리자) ---------------- */
+/* 게임 ≡ 시트 — 데스크톱에서도 상세는 읽기 좋은 폭으로 */
+.tsheet__dbody > .hd{width:100%; max-width:720px; margin:0 auto}
+@media(min-width:560px){
+  .hd__body{padding:4px 18px 18px}
+  .hd-card{padding:18px 18px 16px; border-radius:16px}
+  .hd-game{font-size:19px}
+  .hd-kv{padding-top:6px; font-size:13.5px}
   .hd-kv--money > b{font-size:14.5px}
-  .hd-tbl{min-width:420px; font-size:11.5px}
-  .hd-tbl th, .hd-tbl td{padding:7px 6px}
-  .hd-myseats{gap:7px}
+  .hd-tbl{font-size:12px}
+  .hd-tbl td{font-size:12px}
+  .hd-tdseat,.hd-tdtype{font-size:11.5px}
+  .hd-tbl th{font-size:11px; padding:9px 8px}
+  .hd-tbl td{padding:8px 8px}
+  .hd-tbl .hdc{--hcw:22px}
+  .hd-tbl .hdc b{font-size:9px}
+  .hd-tbl .hdc i{font-size:7px}
+  .hd-rowhead .hdc{--hcw:28px}
+  .hd-rowhead .hdc b{font-size:10.5px}
+  .hd-rowhead .hdc i{font-size:8px}
+  .hd-rowhead{min-height:56px}
+  .hd-arc{gap:13px}
+  .hd-seat em{font-size:10.5px}
+  .hd-lab{font-size:13.5px}
+  .hd-score{font-size:16px}
+}
+@media(max-width:389px){
+  .hd__body{padding:2px 10px 14px}
+  .hd-card{padding:14px 13px 12px}
+  .hd-game{font-size:17px}
+  .hd-tbl{font-size:11px}
+  .hd-tbl th{font-size:10px; padding:6px 4px}
+  .hd-tbl td{padding:6px 4px}
+  .hd-tbl .hdc{--hcw:17px}
+  .hd-tbl .hdc + .hdc{margin-left:-5px}
+  .hd-arc{gap:8px}
 }
 
-/* 트럼프 카드 — 참가자 기록 상세 · 관리자 기록 상세 어디서든 같은 크기로 보이게 */
+/* 트럼프 카드 — 참가자 기록 상세 · 관리자 기록 상세 어디서든 같은 크기로 보이게
+   (다른 게임 상세에서 쓰는 실사 카드) */
 .hd-cards .rc{
   position:relative; display:block; flex:none; width:var(--cw,30px); height:calc(var(--cw,30px) * 1.4);
   border-radius:6px; overflow:hidden; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.35);

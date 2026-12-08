@@ -118,18 +118,19 @@ export function toast(message, { type = 'info', title = '', timeout = 4200 } = {
 }
 
 /* ---------- 모달 ---------- */
-export function openModal({ title, body, footer = '', size = '', onClose = null }) {
+export function openModal({ title, body, footer = '', size = '', onClose = null, bare = false }) {
   const root = document.getElementById('modal-root');
   const scrim = document.createElement('div');
-  scrim.className = 'modal-scrim';
+  scrim.className = `modal-scrim${bare ? ' modal-scrim--bare' : ''}`;
+  /* bare — 본문이 자기 머리·꼬리를 그리는 화면(게임 기록 상세)에서 기본 머리/꼬리를 생략한다 */
   scrim.innerHTML = `
-    <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}" ${size ? `style="width:min(${size},100%)"` : ''}>
-      <div class="modal-hd">
+    <div class="modal${bare ? ' modal--bare' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}" ${size ? `style="width:min(${size},100%)"` : ''}>
+      ${bare ? '' : `<div class="modal-hd">
         <h2>${esc(title)}</h2>
         <button class="icon-btn" data-close aria-label="닫기">${icons.x}</button>
-      </div>
+      </div>`}
       <div class="modal-bd">${body}</div>
-      ${footer ? `<div class="modal-ft">${footer}</div>` : ''}
+      ${!bare && footer ? `<div class="modal-ft">${footer}</div>` : ''}
     </div>`;
   root.appendChild(scrim);
   const close = () => {
@@ -139,7 +140,7 @@ export function openModal({ title, body, footer = '', size = '', onClose = null 
   };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
   scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
-  scrim.querySelector('[data-close]').addEventListener('click', close);
+  scrim.querySelector('[data-close]')?.addEventListener('click', close);
   document.addEventListener('keydown', onKey);
   const focusable = scrim.querySelector('input,select,textarea,button:not([data-close])');
   setTimeout(() => focusable?.focus(), 40);
