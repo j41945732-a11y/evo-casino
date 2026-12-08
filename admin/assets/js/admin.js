@@ -61,6 +61,7 @@ const ACTION = {
   announcement_delete: ['공지 삭제', 'red'],
   setting_update: ['설정 변경', 'blue'], game_update: ['게임 설정', 'blue'],
   user_delete: ['회원 삭제', 'red'], participants_reset: ['참가자 초기화', 'red'], history_delete: ['기록 삭제', 'red'],
+  rolling_reset: ['롤링 면제', 'blue'],
 };
 
 const view = () => document.getElementById('view');
@@ -379,6 +380,16 @@ async function viewMembers() {
   loadMembers();
 }
 
+function rollCell(w) {
+  const target = Number(w.rolling_target || 0);
+  const wagered = Number(w.rolling_wagered || 0);
+  if (target <= 0) return '<span class="dim">조건 없음</span>';
+  const done = Math.min(wagered, target);
+  const pct = Math.min(100, Math.floor((done / target) * 100));
+  const met = done >= target;
+  return `<div class="rollmini ${met ? 'is-met' : ''}"><b>${fmt(done)} / ${fmt(target)}</b><span>${pct}%</span><i><em style="width:${pct}%"></em></i></div>`;
+}
+
 async function loadMembers() {
   const host = view().querySelector('[data-table]');
   const pager = view().querySelector('[data-pager]');
@@ -390,11 +401,12 @@ async function loadMembers() {
     if (S.memberStatus) rows = rows.filter((r) => r.status === S.memberStatus);
     view().querySelector('[data-total]').textContent = `총 ${fmt(res.total)}명`;
     host.innerHTML = rows.length ? `<div class="table-wrap"><table class="tbl tbl--cards">
-      <thead><tr><th>회원</th><th class="t-right">보유 칩</th><th class="t-right">보류</th><th>상태</th><th>가입일</th><th>최근 로그인</th><th class="t-right">관리</th></tr></thead>
+      <thead><tr><th>회원</th><th class="t-right">보유 칩</th><th class="t-right">롤링</th><th class="t-right">보류</th><th>상태</th><th>가입일</th><th>최근 로그인</th><th class="t-right">관리</th></tr></thead>
       <tbody>${rows.map((u) => `<tr class="clickable" data-user="${esc(u.id)}">
         <td data-label="회원"><div class="who"><span class="a" style="background:${esc(u.avatar_color || '#6B7280')}">${esc((u.nickname || u.username || '?').slice(0, 1))}</span>
           <div><b>${esc(u.nickname || '—')}</b><span>@${esc(u.username)}${u.role === 'admin' ? ' · ADMIN' : ''}</span></div></div></td>
         <td data-label="보유 칩" class="t-right money">${fmt(u.balance)}</td>
+        <td data-label="롤링" class="t-right money">${rollCell(u)}</td>
         <td data-label="보류" class="t-right money dim">${fmt(u.pending_settlement)}</td>
         <td data-label="상태">${u.status === 'active' ? '<span class="badge badge--green">활성</span>' : '<span class="badge badge--red">정지</span>'}</td>
         <td data-label="가입일" class="muted">${dt(u.created_at)}</td>
@@ -474,6 +486,7 @@ function renderMemberModal(m, d) {
       <div><span>정산 보류</span><b>${fmt(w.pending_settlement)}</b></div>
       <div><span>총 지급</span><b>${fmt(w.total_granted)}</b></div>
       <div><span>총 베팅 / 획득</span><b style="font-size:13px">${fmt(w.total_wagered)} / ${fmt(w.total_won)}</b></div>
+      <div style="grid-column:1/-1"><span>롤링 달성</span><b>${rollCell(w)}</b></div>
     </div>
     <div class="tabs" role="tablist">${tabs.map(([label, key], i) => `<button role="tab" data-tab="${key}" aria-selected="${i === 0}">${label}</button>`).join('')}</div>
     <div class="tab-body" data-tabbody></div>`;
@@ -483,6 +496,7 @@ function renderMemberModal(m, d) {
     <button class="btn btn--ghost" data-close3>닫기</button>
     ${u.role === 'admin' ? '' : '<button class="btn btn--ghost" data-delete style="color:#FCA5A5;border-color:rgba(248,113,113,.4)">계정 삭제</button>'}
     <button class="btn ${u.status === 'active' ? 'btn--danger' : 'btn--green'}" data-status>${u.status === 'active' ? '이용 정지' : '정지 해제'}</button>
+    <button class="btn btn--ghost" data-rollreset ${Number(w.rolling_target || 0) > 0 ? '' : 'disabled'}>${icons.refresh} 롤링 면제</button>
     <button class="btn btn--ghost" data-revoke>${icons.minus} 칩 회수</button>
     <button class="btn btn--gold" data-grant>${icons.plus} 칩 지급</button>`;
   footer.querySelector('[data-close3]').addEventListener('click', m.close);
@@ -535,6 +549,21 @@ function renderMemberModal(m, d) {
   bd.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => paint(b.dataset.tab)));
   paint('sum');
 
+  footer.querySelector('[data-rollreset]')?.addEventListener('click', async () => {
+    const ok = await confirmModal({
+      title: '롤링 조건 면제',
+      message: `<b>${esc(p.nickname || u.username)}</b> 회원의 남은 롤링 조건을 0으로 초기화합니다.`,
+      detail: '면제하면 남은 필요 배팅과 관계없이 바로 정산을 신청할 수 있습니다. 이미 쌓인 배팅 실적도 함께 초기화됩니다.',
+      confirmLabel: '면제', tone: 'green',
+    });
+    if (!ok) return;
+    try {
+      const res = await adminApi.rollingReset(u.id);
+      toast(`롤링 조건을 면제했습니다. (${fmt(res.cleared || 0)} 칩 조건 해제)`, { type: 'ok', timeout: 4000 });
+      m.close();
+      if (S.route === '#/members') loadMembers();
+    } catch (err) { handleError(err); }
+  });
   footer.querySelector('[data-grant]').addEventListener('click', () => { m.close(); openChips(u, d, 'grant'); });
   footer.querySelector('[data-revoke]').addEventListener('click', () => { m.close(); openChips(u, d, 'revoke'); });
   footer.querySelector('[data-status]').addEventListener('click', async () => {
@@ -578,6 +607,11 @@ function openChips(user, detail, mode) {
         <div class="amount-quick">
           ${preset.map((v) => `<button class="btn btn--ghost btn--sm" data-amt="${v}">${fmt(v)}</button>`).join('')}
         </div>
+        ${isGrant ? `<div class="field">
+          <label for="ch-roll">롤링 %</label>
+          <input class="input num" id="ch-roll" inputmode="numeric" value="300">
+          <span class="hint">지급액의 이 비율만큼 배팅해야 정산할 수 있습니다. 0%면 롤링 조건 없음.</span>
+        </div>` : ''}
         <div class="field">
           <label for="ch-why">사유</label>
           <input class="input" id="ch-why" maxlength="120" placeholder="${isGrant ? '예: 이벤트 보상 지급' : '예: 잘못 지급된 칩 회수'}">
@@ -589,7 +623,14 @@ function openChips(user, detail, mode) {
   });
   const input = m.el.querySelector('#ch-amt');
   const reason = m.el.querySelector('#ch-why');
+  const rollInput = m.el.querySelector('#ch-roll');
   const err = m.el.querySelector('[data-err]');
+  const rollPct = () => {
+    if (!isGrant) return 0;
+    const raw = String(rollInput?.value ?? '').trim();
+    if (raw === '') return 300;
+    return Number(raw.replace(/[^\d]/g, ''));
+  };
   m.el.querySelectorAll('[data-amt]').forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.amt; }));
   m.el.querySelector('[data-cancel]').addEventListener('click', m.close);
   m.el.querySelector('[data-ok]').addEventListener('click', async () => {
@@ -597,11 +638,16 @@ function openChips(user, detail, mode) {
     if (!amount) { err.textContent = '수량을 입력해 주세요.'; return; }
     if (isGrant && amount > max) { err.textContent = '1회 지급 한도를 넘었습니다.'; return; }
     if (!isGrant && amount > bal) { err.textContent = '회수할 잔액이 부족합니다.'; return; }
+    const pct = rollPct();
+    if (isGrant && (!Number.isFinite(pct) || pct < 0 || pct > 1000)) {
+      err.textContent = '롤링 %는 0~1000 사이로 입력해 주세요.'; return;
+    }
     const ok = await confirmModal({
       title: isGrant ? '칩 지급 확인' : '칩 회수 확인',
       message: `<b>${esc(user.nickname || user.username)}</b> 회원의 칩을 <b>${fmt(amount)}</b> ${isGrant ? '지급' : '회수'}합니다.`,
       detail: `<div class="row-between"><span class="muted">현재 잔액</span><b class="num">${fmt(bal)}</b></div>
         <div class="row-between" style="margin-top:6px"><span class="muted">처리 후 잔액</span><b class="num gold">${fmt(isGrant ? bal + amount : bal - amount)}</b></div>
+        ${isGrant ? `<div class="row-between" style="margin-top:6px"><span class="muted">롤링 ${pct}% · 필요 배팅</span><b class="num">${fmt(Math.floor(amount * pct / 100))}</b></div>` : ''}
         ${reason.value ? `<div class="hint" style="margin-top:8px">사유: ${esc(reason.value)}</div>` : ''}`,
       confirmLabel: isGrant ? '지급' : '회수',
       tone: isGrant ? 'gold' : 'danger',
@@ -615,10 +661,12 @@ function openChips(user, detail, mode) {
         amount: isGrant ? amount : -amount,
         reason: reason.value.trim(),
         idempotency_key: randKey('adm-chip'),
+        ...(isGrant ? { rolling_pct: pct } : {}),
       });
       S.balanceCache.set(user.id, Number(res.balance));
       m.close();
-      toast(`${fmt(Math.abs(res.amount))} 칩을 ${isGrant ? '지급' : '회수'}했습니다. 잔액 ${fmt(res.balance)}${res.duplicate ? ' (중복 요청 무시)' : ''}`, { type: 'ok', timeout: 5200 });
+      const rollNote = isGrant && res.rolling_required > 0 ? ` · 롤링 ${pct}% (필요 배팅 ${fmt(res.rolling_required)})` : '';
+      toast(`${fmt(Math.abs(res.amount))} 칩을 ${isGrant ? '지급' : '회수'}했습니다. 잔액 ${fmt(res.balance)}${rollNote}${res.duplicate ? ' (중복 요청 무시)' : ''}`, { type: 'ok', timeout: 5200 });
       if (S.route === '#/members') loadMembers();
       if (S.route === '#/dashboard') viewDashboard();
     } catch (e) {

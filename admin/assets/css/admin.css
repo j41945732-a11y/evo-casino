@@ -115,6 +115,13 @@
 .detail-grid div{background:rgba(255,255,255,.035); border:1px solid var(--line); border-radius:10px; padding:10px 12px}
 .detail-grid span{font-size:10px; letter-spacing:.08em; color:var(--muted-2); text-transform:uppercase; font-weight:800}
 .detail-grid b{display:block; font-family:var(--font-num); font-size:15px; margin-top:4px}
+.rollmini{display:inline-flex; flex-direction:column; align-items:flex-end; gap:2px; min-width:96px}
+.rollmini b{font-family:var(--font-num); font-size:11.5px; font-weight:700; color:var(--text)}
+.rollmini span{font-size:10px; color:var(--muted-2)}
+.rollmini i{display:block; width:100%; height:4px; border-radius:99px; background:rgba(255,255,255,.1); overflow:hidden}
+.rollmini i em{display:block; height:100%; background:linear-gradient(90deg,#B8872A,#F5D061)}
+.rollmini.is-met b{color:#7CF3C8}
+.detail-grid .rollmini{align-items:flex-start; margin-top:4px}
 .tabs{display:flex; gap:4px; margin-top:18px; border-bottom:1px solid var(--line); overflow-x:auto}
 .tabs button{border:0; background:transparent; color:var(--muted); font-size:12.5px; font-weight:750; padding:10px 14px; cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--gold-2); border-bottom-color:var(--gold)}

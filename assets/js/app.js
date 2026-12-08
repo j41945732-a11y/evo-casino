@@ -680,11 +680,11 @@ const PAY_FACTS = {
   baccarat: [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '9.00×'], ['플레이어/뱅커 페어', '12.00×'], ['노커미션 뱅커 6', '1.50×']],
   roulette: [['스트레이트', '36×'], ['컬럼 · 더즌', '3×'], ['레드 · 블랙', '2×'], ['홀 · 짝', '2×']],
   blackjack: [['블랙잭', '3:2'], ['일반 승', '2.00×'], ['푸시', '1.00×'], ['8덱 · S17 · HIT/STAND', '']],
-  sicbo: [['낮은 수·높은 수·홀·짝', '2×'], ['모든 트리플', '31×'], ['각 트리플', '151×'], ['슈퍼 배당', '5×~888×']],
+  sicbo: [['낮은 수·높은 수·홀·짝', '2×'], ['모든 트리플', '31×'], ['각 트리플', '151×'], ['슈퍼 배당', '10×~1,000×']],
   'dragon-tiger': [['드래곤', '2.00×'], ['타이거', '2.00×'], ['타이', '12.00×'], ['수티드 타이', '51.00×'], ['타이 시 D/T', '절반 반환']],
-  slots: [['다이아 3', '50×'], ['세븐 3', '25×'], ['바 3', '15×'], ['체리 3', '4×'], ['다이아 2', '5×']],
-  'crazy-time': [['1배', '2×'], ['10배', '11×'], ['캐시 헌트', '20×'], ['파친코', '25×']],
-  'coin-flip': [['앞면', '1.97×'], ['뒷면', '1.97×']],
+  slots: [['다이아 3', '40×'], ['세븐 3', '20×'], ['바 3', '12×'], ['체리 3', '3×'], ['다이아 2', '4×']],
+  'crazy-time': [['1배', '2×'], ['2배', '3×'], ['5배', '6×'], ['10배', '11×'], ['보너스(코인·캐시·파친코·크레이지타임)', '톱 슬롯 포함 최대 10,000×']],
+  'coin-flip': [['앞면', '1.94×'], ['뒷면', '1.94×']],
   'lightning-roulette': [['럭키 스트레이트', '50×~500×'], ['스트레이트', '30×'], ['컬러·더즌', '2~3×']],
   'lightning-baccarat': [['플레이어', '2.00×'], ['뱅커', '1.95×'], ['타이', '6.00×'], ['페어', '10.00×']],
   'xxxtreme-baccarat': [['플레이어', '2.00×'], ['뱅커', '1.97×'], ['타이', '3.85×'], ['페어', '9.00×']],
@@ -1432,6 +1432,25 @@ function renderGamePage(slug, roomId = '') {
 }
 
 /* ---------------- 지갑 ---------------- */
+function rollState(w) {
+  const target = Number(w?.rolling_target || 0);
+  const wagered = Number(w?.rolling_wagered || 0);
+  const remaining = Math.max(Number(w?.rolling_remaining ?? (target - wagered)) || 0, 0);
+  const done = target > 0 ? Math.min(wagered, target) : 0;
+  const pct = target > 0 ? Math.min(100, Math.floor((done / target) * 100)) : 100;
+  return { target, wagered, remaining, done, pct, met: target <= 0 || remaining <= 0 };
+}
+function rollHTML(w) {
+  const r = rollState(w);
+  if (r.target <= 0) {
+    return `<div class="roll" data-roll><div class="roll__hd"><span>롤링</span><b class="green">조건 없음 · 정산 가능</b></div></div>`;
+  }
+  return `<div class="roll" data-roll>
+    <div class="roll__hd"><span>롤링 달성</span><b>${fmt(r.done)} / ${fmt(r.target)} <small>${r.pct}%</small></b></div>
+    <div class="roll__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${r.pct}"><i style="width:${r.pct}%"></i></div>
+    <div class="roll__ft ${r.met ? 'is-met' : ''}">${r.met ? '조건 달성 · 정산 가능' : `남은 필요 배팅 <b>${fmt(r.remaining)}</b> 칩`}</div>
+  </div>`;
+}
 async function renderWallet() {
   document.title = '가상 칩 지갑 — EVO CASINO';
   try { await refreshMe(); } catch (e) { if (e.isAuth) return onAuthError(); }
@@ -1456,6 +1475,7 @@ async function renderWallet() {
             <span>정산 보류 <b data-pending>${fmt(w.pending_settlement)}</b></span>
             <span>대기 신청 <b data-pending-count>${state.me.pending_settlements || 0}</b>건</span>
           </div>
+          ${rollHTML(w)}
         </div>
         <div class="wallet-hero__cta">
           <button class="btn btn--gold btn--lg" data-settle>${icons.chip} 정산 신청</button>
@@ -1545,6 +1565,11 @@ function openSettlementModal() {
     toast('현재 정산 신청을 받지 않고 있습니다.', { type: 'err' });
     return;
   }
+  const roll = rollState(state.me?.wallet);
+  if (!roll.met) {
+    toast(`롤링 조건이 남아 있어 정산할 수 없습니다. 남은 필요 배팅 ${fmt(roll.remaining)} 칩.`, { type: 'err', title: '롤링 미달', timeout: 6000 });
+    return;
+  }
   const avail = balance();
   if (avail < min) {
     toast(`정산은 최소 ${fmt(min)} 칩 이상 신청할 수 있습니다.`, { type: 'err' });
@@ -1589,7 +1614,12 @@ function openSettlementModal() {
       renderWallet();
     } catch (e) {
       if (e.isAuth) return onAuthError();
-      err.textContent = e.message;
+      if (e.code === 'rolling_required') {
+        const rem = Number(e.body?.remaining || 0);
+        err.textContent = `롤링 조건이 남아 있습니다. 남은 필요 배팅 ${fmt(rem)} 칩.`;
+      } else {
+        err.textContent = e.message;
+      }
       btn.disabled = false; btn.textContent = '신청하기';
     }
   });

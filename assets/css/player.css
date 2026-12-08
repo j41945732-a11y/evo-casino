@@ -640,6 +640,17 @@
 .wallet-hero .big small{font-size:13px; letter-spacing:.16em; color:rgba(246,227,163,.72); font-family:var(--font-sans); font-weight:800; margin-left:8px}
 .wallet-hero__sub{display:flex; gap:18px; margin-top:12px; flex-wrap:wrap; font-size:12px; color:var(--muted)}
 .wallet-hero__sub b{color:var(--text); font-family:var(--font-num)}
+.roll{margin-top:14px; max-width:420px}
+.roll__hd{display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:11px; color:var(--muted)}
+.roll__hd span{font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted-2); font-size:10px}
+.roll__hd b{font-family:var(--font-num); font-size:13px; color:#FFF6D6}
+.roll__hd b small{font-size:11px; color:var(--gold-2); font-weight:700; margin-left:4px}
+.roll__hd b.green{color:#7CF3C8; font-size:12px}
+.roll__bar{height:8px; border-radius:99px; background:rgba(255,255,255,.08); overflow:hidden; margin-top:7px; border:1px solid rgba(255,255,255,.06)}
+.roll__bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#B8872A,#F5D061); transition:width .4s ease}
+.roll__ft{margin-top:6px; font-size:11px; color:var(--muted)}
+.roll__ft b{color:#FFF6D6; font-family:var(--font-num)}
+.roll__ft.is-met{color:#7CF3C8}
 .wallet-hero__cta{display:flex; flex-direction:column; gap:9px; justify-self:end; width:100%; max-width:250px}
 .stat-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:14px}
 .stat{padding:15px 17px; border-radius:13px; border:1px solid var(--line); background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012))}

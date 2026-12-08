@@ -3739,7 +3739,7 @@ class SicboTable extends TableBase {
         '합계는 4·17 50:1, 5·16 20:1, 6·15 15:1, 7·14 12:1, 8·13 8:1, 9·12·10·11 6:1입니다.',
         '더블은 8:1, 지정 트리플은 150:1, 모든 트리플은 30:1, 두 주사위 조합은 5:1입니다.',
         '싱글은 그 눈이 1개 1:1, 2개 2:1, 3개 3:1입니다.',
-        '마감 직후 0~15칸에 5x~1,000x 슈퍼 배당이 무작위로 붙습니다. 낮은 수·높은 수·홀·짝에는 붙지 않습니다.',
+        '마감 직후 0~9칸에 10x~1,000x 슈퍼 배당이 무작위로 붙습니다. 낮은 수·높은 수·홀·짝에는 붙지 않습니다.',
         '슈퍼 배당이 붙은 칸이 적중하면 그 배율이 기본 배당을 대신합니다. 예) 지정 트리플 888x는 150:1 대신 888배 지급.',
       ],
       tip: '칸을 탭할 때마다 칩이 쌓입니다. 슈퍼 배당 칸이 적중하면 그 배율(Nx)로 지급됩니다. 모든 결과·지급·잔액은 서버가 계산합니다.',
@@ -4506,7 +4506,7 @@ class CrazyTimeTable extends TableBase {
       rules: [
         '에볼루션 크레이지 타임과 같은 54칸 휠입니다: 1×21 · 2×13 · 5×7 · 10×4 · 코인플립 4 · 캐시헌트 2 · 파친코 2 · 크레이지타임 1.',
         '숫자 구역은 나온 숫자만큼 지급합니다(1→1:1 · 2→2:1 · 5→5:1 · 10→10:1).',
-        'TOP SLOT이 한 구역에 배율(2·5·10·50×)을 배정하고, 휠이 같은 구역에 멈추면 지급액에 그 배율이 곱해집니다.',
+        'TOP SLOT이 한 구역에 2~50× 배율을 배정하고(붙지 않을 수도 있습니다), 휠이 같은 구역에 멈추면 당첨금에 그 배율이 곱해집니다.',
         '4종 보너스는 보너스 게임에서 배율이 정해지며, 같은 구역이 TOP SLOT에 배정됐다면 보너스 배율에도 곱해집니다.',
         '보너스 게임은 서버가 결과를 확정합니다. 시간 안에 고르지 않으면 자동으로 정산됩니다.',
       ],
@@ -4688,7 +4688,7 @@ class CrazyTimeTable extends TableBase {
       const cls = CRAZY_BONUS.has(seg) || seg === 'crazy_time' ? 'is-b' : `is-${seg}`;
       const fresh = Number(h.no) === Number(this.roundNo) && this.phase !== 'betting';
       const label = CT_STRIP_LABEL[seg] || '·';
-      const top = o.top?.target === seg ? ` · 톱슬롯 ×${o.top.mult}` : '';
+      const top = o.top?.target === seg && Number(o.top.mult) > 1 ? ` · 톱슬롯 ×${o.top.mult}` : '';
       return `<span class="ctv__sc ${cls}${fresh ? ' is-fresh' : ''}" title="${esc(segmentKo(seg) + top)}">${esc(label)}</span>`;
     }).join('');
   }
@@ -4830,12 +4830,12 @@ class CrazyTimeTable extends TableBase {
     const multEl = this.q('[data-reel-mult]');
     if (!segEl || !multEl) return;
     const target = top?.target || seg;
-    const mult = Number(top?.mult) || 2;
+    const mult = Number(top?.mult) || 1;
     segEl.innerHTML = `<b>${CT_SHORT[target] || '—'}</b>`;
-    multEl.innerHTML = `<b>${mult}x</b>`;
+    multEl.innerHTML = `<b>${mult > 1 ? `${mult}x` : 'MISS'}</b>`;
     box?.classList.remove('is-spinning');
     box?.classList.add('is-landed');
-    box?.classList.toggle('is-match', target === seg);
+    box?.classList.toggle('is-match', target === seg && mult > 1);
     this.markTop(target, mult);
     sound.reveal();
   }
@@ -4843,7 +4843,7 @@ class CrazyTimeTable extends TableBase {
   markTop(target, mult) {
     this.$$('.ctv__x').forEach((n) => n.remove());
     const zone = this.$$('.ctv__tile').find((z) => z.dataset.betType === target);
-    if (!zone || !mult) return;
+    if (!zone || !mult || mult <= 1) return;
     const b = document.createElement('b');
     b.className = 'ctv__x';
     b.textContent = `×${mult}`;
@@ -4905,7 +4905,7 @@ class CrazyTimeTable extends TableBase {
   resultText(res) {
     const r = res.result || {};
     const seg = r.segment || 'loss';
-    const hit = r.top && r.top.target === seg ? ` · 톱 슬롯 ×${r.top.mult}` : '';
+    const hit = r.top && r.top.target === seg && Number(r.top.mult) > 1 ? ` · 톱 슬롯 ×${r.top.mult}` : '';
     return `${segmentKo(seg)}${hit}`;
   }
 
@@ -6212,11 +6212,11 @@ class SlotsTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
       auto: false, actionLabel: 'SPIN · 릴 회전',
-      pays: [['다이아 3', '50×'], ['세븐 3', '25×'], ['바 3', '15×'], ['벨 3', '10×'], ['레몬 3', '6×'], ['체리 3', '4×'],
+      pays: [['다이아 3', '40×'], ['세븐 3', '20×'], ['바 3', '12×'], ['벨 3', '8×'], ['레몬 3', '5×'], ['체리 3', '3×'],
         ['다이아 2', '5×'], ['세븐 2', '2×'], ['체리 1', '1×']],
       rules: [
         '베팅 금액을 올린 뒤 SPIN(또는 레버)을 누르면 릴 3개가 돌아갑니다.',
-        '같은 심볼 3개가 나오면 배당표대로 지급됩니다(다이아 50배 · 세븐 25배 · 바 15배 · 벨 10배 · 레몬 6배 · 체리 4배).',
+        '같은 심볼 3개가 나오면 배당표대로 지급됩니다(다이아 40배 · 세븐 20배 · 바 12배 · 벨 8배 · 레몬 5배 · 체리 3배).',
         '정확히 두 개만 같을 때는 다이아 5배 · 세븐 2배, 체리 한 개는 1배(베팅 반환)입니다. 이론 환수율 96.7%.',
       ],
       tip: '베팅 금액을 올린 뒤 SPIN 또는 레버를 누르세요. 결과·지급은 서버가 계산합니다.',
@@ -6238,7 +6238,7 @@ class SlotsTable extends TableBase {
             ${[['다이아', 50], ['세븐', 25], ['바', 15], ['벨', 10], ['레몬', 6], ['체리', 4]].map(([n, m]) => `<div><span>${n} 3개</span><b>${m}×</b></div>`).join('')}
             <div><span>다이아 2개</span><b>5×</b></div><div><span>세븐 2개</span><b>2×</b></div>
           </div>
-          <p class="sl2__note">${esc(this.room.name)} · 최대 50× · 배당표는 모든 슬롯 테이블이 같습니다.</p>
+          <p class="sl2__note">${esc(this.room.name)} · 최대 40× · 배당표는 모든 슬롯 테이블이 같습니다.</p>
         </div>`,
       init(s) { s.q('[data-lever]')?.addEventListener('click', () => s.spinSlots()); },
       clearStage(s) {
@@ -6324,12 +6324,12 @@ class CoinFlipTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
       auto: false, actionLabel: 'COIN FLIP · 던지기',
-      pays: [['앞면', '1.97×'], ['뒷면', '1.97×']],
+      pays: [['앞면', '1.94×'], ['뒷면', '1.94×']],
       rules: [
         '동전을 던져 앞면(HEADS) 또는 뒷면(TAILS)을 맞히는 게임입니다.',
-        '적중한 쪽에 1.97배가 지급되며, 양쪽에 동시에 베팅할 수도 있습니다.',
+        '적중한 쪽에 1.94배가 지급되며, 양쪽에 동시에 베팅할 수도 있습니다.',
       ],
-      tip: '앞면·뒷면에 동시에 베팅할 수 있습니다. 적중한 쪽만 1.97배로 지급됩니다.',
+      tip: '앞면·뒷면에 동시에 베팅할 수 있습니다. 적중한 쪽만 1.94배로 지급됩니다.',
       stage: () => `
         <div class="cf2">
           <div class="cf2__stage">
@@ -6340,10 +6340,10 @@ class CoinFlipTable extends TableBase {
           </div>
           <div class="cf2__calls">
             <button type="button" class="cfz" data-bet-type="heads" data-bet-label="앞면">
-              <span>앞면<small>HEADS</small></span><b>1.97×</b><span class="betspot" data-betspot></span>
+              <span>앞면<small>HEADS</small></span><b>1.94×</b><span class="betspot" data-betspot></span>
             </button>
             <button type="button" class="cfz" data-bet-type="tails" data-bet-label="뒷면">
-              <span>뒷면<small>TAILS</small></span><b>1.97×</b><span class="betspot" data-betspot></span>
+              <span>뒷면<small>TAILS</small></span><b>1.94×</b><span class="betspot" data-betspot></span>
             </button>
           </div>
         </div>`,

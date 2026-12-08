@@ -69,6 +69,7 @@ export const adminApi = {
   users: (q, page = 1, limit = 30) => request('users', { query: { q, page, limit } }),
   user: (id) => request('user', { query: { id } }),
   chips: (payload) => request('chips', { method: 'POST', body: payload }),
+  rollingReset: (user_id) => request('rolling-reset', { method: 'POST', body: { user_id } }),
   userStatus: (user_id, status) => request('user-status', { method: 'POST', body: { user_id, status } }),
   userRole: (user_id, role) => request('user-role', { method: 'POST', body: { user_id, role } }),
   settlements: (status, page = 1, limit = 30) => request('settlements', { query: { status, page, limit } }),
