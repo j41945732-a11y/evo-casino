@@ -25,29 +25,24 @@
 .cr2__hpill.is-hot { color: #C4B5FD; border-color: rgba(167, 139, 250, .5); }
 
 .cr2__plot {
-  position: relative; width: 100%; height: min(40vh, 300px); min-height: 176px;
+  position: relative; width: 100%; flex: 1 1 auto; height: min(40vh, 300px); min-height: 0;
   border-radius: 14px; overflow: hidden; border: 1px solid rgba(34, 211, 238, .22);
   background: #060A11; box-shadow: inset 0 0 44px rgba(0, 0, 0, .85), 0 12px 26px -18px #000;
 }
 .cr2__cv { display: block; width: 100%; height: 100%; }
-.cr2.is-over .cr2__read { opacity: 0; }
 .cr2__read { transition: opacity .25s; position: absolute; left: 0; right: 0; top: 8px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .cr2__read b {
   font: 900 clamp(32px, 10.5vw, 56px)/1 var(--font-num); color: #F0FDFF;
   text-shadow: 0 0 26px rgba(34, 211, 238, .55); letter-spacing: -.02em;
 }
 .cr2__read b em { font-style: normal; font-size: .48em; color: #67E8F9; margin-left: 2px; }
+.cr2.is-win .cr2__read b { color: #6EE7B7; text-shadow: 0 0 26px rgba(52, 211, 153, .6); }
+.cr2.is-win .cr2__read b em { color: #34D399; }
+.cr2.is-lost .cr2__read b { color: #FDA4AF; text-shadow: 0 0 26px rgba(244, 63, 94, .55); }
+.cr2.is-lost .cr2__read b em { color: #F43F5E; }
 .cr2__read span { margin-top: 3px; padding: 0 12px; text-align: center; font: 700 10px/1.25 var(--font-sans); color: rgba(226, 232, 240, .62); }
-
-.cr2__over {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  background: radial-gradient(70% 60% at 50% 50%, rgba(4, 8, 13, .78), rgba(4, 8, 13, .5) 70%, rgba(4, 8, 13, .3));
-  text-align: center; padding: 12px;
-}
-.cr2__over b { font: 900 clamp(22px, 7vw, 30px)/1 var(--font-num); }
-.cr2__over span { font: 700 11px/1.2 var(--font-sans); color: #E2E8F0; }
-.cr2__over.is-win b { color: #34D399; text-shadow: 0 0 28px rgba(52, 211, 153, .7); }
-.cr2__over.is-lost b { color: #F43F5E; text-shadow: 0 0 26px rgba(244, 63, 94, .55); }
+.cr2.is-win .cr2__read span { color: #A7F3D0; }
+.cr2.is-lost .cr2__read span { color: #FECDD3; }
 
 .cr2__bot { display: flex; align-items: stretch; gap: 6px; width: 100%; justify-content: center; }
 .cr2__zone {
@@ -183,4 +178,87 @@
   .hl2__opt { min-height: 78px; }
   .hl2__prize b { font-size: 19px; }
   .hl2__opt b { font-size: 19px; }
+}
+
+/* ============================================================
+   v32 — 그래프·하이로우: 스크롤 없는 한 화면 고정 + 결과 인라인 배너
+   ============================================================ */
+/* 1) 앱 셸을 뷰포트 높이에 고정 — 페이지가 위아래로 움직이지 않는다 */
+.app:has(.lv--crash),
+.app:has(.lv--hilo) { height: 100dvh; min-height: 0; overflow: hidden; }
+.app:has(.lv--crash) .site-foot,
+.app:has(.lv--hilo) .site-foot { display: none; }
+.page:has(.lv--crash),
+.page:has(.lv--hilo) {
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+  padding-top: 10px; padding-bottom: 0;
+}
+.page:has(.lv--crash) > .wrap,
+.page:has(.lv--hilo) > .wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+.lv--crash, .lv--hilo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+.lv--crash .lv__grid, .lv--hilo .lv__grid {
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto; min-height: 0; gap: 0; align-items: stretch;
+}
+.lv--crash .lv__table, .lv--hilo .lv__table { height: 100%; min-height: 0; }
+/* 방송 스튜디오 줄은 두 게임에서 감춘다(무대 높이 확보) */
+.lv--crash .lvstudio, .lv--hilo .lvstudio { display: none; }
+.lv--crash .lv__scene, .lv--hilo .lv__scene {
+  flex: 1 1 auto; min-height: 0; padding: 8px;
+}
+.lv--crash .lv__scene { align-items: stretch; }
+.lv--crash .gdock, .lv--hilo .gdock { flex: none; margin-top: 8px; }
+
+/* 2) 무대가 남는 높이를 그대로 채운다 */
+.lv--crash .cr2 { height: 100%; min-height: 0; }
+.lv--crash .cr2__top { flex: none; }
+.lv--crash .cr2__bot { flex: none; }
+.lv--hilo .hl2 { height: 100%; min-height: 0; --hlcw: clamp(104px, min(21vh, 168px), 168px); }
+.lv--hilo .hl2__top { flex: none; }
+.lv--hilo .hl2__main { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+.lv--hilo .hl2__left { justify-content: center; }
+.lv--hilo .hl2__right { justify-content: space-between; }
+.lv--hilo .hl2__opts { flex: 1 1 auto; min-height: 0; max-height: 260px; }
+.lv--hilo .hl2__opt { height: 100%; min-height: 66px; }
+/* 하이로우는 세로 여백을 써서 카드·배당 버튼을 키운다(작은 화면은 그대로) */
+.lv--hilo .hl2__card { width: var(--hlcw); height: calc(var(--hlcw) * 1.4); }
+.lv--hilo .hl2 .rc { --cw: calc(var(--hlcw) * 0.79); }
+.lv--hilo .hl2__skip, .lv--hilo .hl2__zone { width: var(--hlcw); }
+.lv--hilo .hl2__opt { min-height: clamp(66px, 9vh, 86px); }
+.lv--hilo .hl2__prize { min-height: clamp(40px, 5.6vh, 54px); }
+.lv--hilo .hl2__cash { min-height: clamp(40px, 5.6vh, 54px); }
+
+/* 3) 상단 최근 배율 — 남는 폭을 쓰고, 넘치면 JS 가 오래된 것부터 자른다 */
+.lv--crash .cr2__top { gap: 6px; }
+.lv--crash .cr2__hist { flex: 1 1 auto; max-width: none; min-width: 0; overflow: hidden; justify-content: flex-end; }
+.lv--crash .cr2__hpill { flex: none; }
+
+/* 4) 결과 배너 — 무대·카드·버튼을 덮지 않는 얇은 인라인 한 줄 */
+.lv--crash .lv__result, .lv--hilo .lv__result {
+  position: static; inset: auto; left: auto; right: auto; top: auto; z-index: auto;
+  flex: none; min-height: 36px; padding: 5px 12px; gap: 8px; border-radius: 0;
+  border: 0; border-top: 1px solid rgba(255, 255, 255, .09);
+  background: linear-gradient(180deg, rgba(18, 21, 28, .98), rgba(10, 12, 17, .98));
+  animation: none; overflow: hidden;
+}
+.lv__result.lvr { display: flex; align-items: center; gap: 8px; }
+.lvr__tag { flex: none; font: 900 12px/1 var(--font-num); letter-spacing: .06em; color: #FFB4A8; }
+.lv__result.lvr.is-win .lvr__tag { color: #8CF6CF; }
+.lv__result.lvr.is-push .lvr__tag { color: #F6E3A3; }
+.lvr__txt { flex: 1 1 auto; min-width: 0; font: 700 11px/1.2 var(--font-sans); color: #E2E8F0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lvr__net { flex: none; font: 900 13px/1 var(--font-num); color: #FFB4A8; }
+.lv__result.lvr.is-win .lvr__net { color: #6EE7A8; }
+.lv__result.lvr.is-push .lvr__net { color: #F6E3A3; }
+.lvr__bal { flex: none; font: 700 9.5px/1 var(--font-sans); color: rgba(226, 232, 240, .55); white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .lvr__bal { display: none; }
+}
+
+@media (min-width: 900px) {
+  /* PC 는 그래프를 더 넓게 — 무대 폭을 살린다 */
+  .lv--crash .cr2 { max-width: min(1100px, 100%); }
+  .lv--crash .cr2__zone { flex: 1 1 auto; max-width: none; }
+  .lv--crash .cr2__cash { min-width: 150px; }
 }

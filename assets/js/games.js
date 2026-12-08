@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612370';
+import { api } from './api.js?v=202612371';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612370';
+} from './ui.js?v=202612371';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612370';
-import { sound } from './sound.js?v=202612370';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612370';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612370';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612370';
+} from './art.js?v=202612371';
+import { sound } from './sound.js?v=202612371';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612371';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612371';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612371';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -1924,6 +1924,18 @@ class TableBase {
     const title = net > 0 ? 'WIN' : net === 0 ? (even ? 'EVEN' : 'PUSH') : 'NO WIN';
     if (!res.spectator) {
       if (net > 0) sound.win(net, Number(res.bet) || 0); else if (net < 0) sound.lose();
+    }
+    /* v32 — 그래프·하이로우: 결과를 무대 위에 겹치지 않는 얇은 인라인 한 줄로 보여 준다 */
+    if (this.cfg.compactResult) {
+      const kind2 = net > 0 ? 'is-win' : net === 0 ? 'is-push' : 'is-lose';
+      const tag = net > 0 ? 'WIN' : net === 0 ? 'EVEN' : 'NO WIN';
+      el.hidden = false;
+      el.className = `lv__result lvr ${kind2}`;
+      el.innerHTML = `<b class="lvr__tag">${tag}</b>`
+        + `<span class="lvr__txt">${esc(this.resultText(res))}</span>`
+        + `<b class="lvr__net">${net > 0 ? '+' : net < 0 ? '-' : ''}${fmt(Math.abs(net))}</b>`
+        + `<span class="lvr__bal">지급 ${fmt(res.payout)} · 보유 ${fmt(res.balance)}</span>`;
+      return;
     }
     el.hidden = false;
     el.className = `lv__result ${kind}`;
@@ -9045,6 +9057,8 @@ class CrashTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
       auto: false,
+      hideSide: true,        // v32 — 오른쪽 '최근 결과'·'베팅 안내' 카드 없이 무대만
+      compactResult: true,   // v32 — 결과는 무대를 덮지 않는 얇은 인라인 배너
       actionLabel: 'BET · 라운드 시작',
       pays: [
         ['캐시아웃', '베팅 × 배율'],
@@ -9084,7 +9098,6 @@ class CrashTable extends TableBase {
           <b data-cr-mult>1.00<em>×</em></b>
           <span data-cr-state>베팅 후 라운드를 시작하세요</span>
         </div>
-        <div class="cr2__over" data-cr-over hidden></div>
       </div>
       <div class="cr2__bot">
         <button type="button" class="cr2__zone" data-bet-type="bet" data-bet-label="그래프 베팅" aria-label="그래프 베팅">
@@ -9107,7 +9120,7 @@ class CrashTable extends TableBase {
   initCrash() {
     this.q('[data-cr-cash]')?.addEventListener('click', () => this.cashoutCrash());
     this.q('[data-cr-autox]')?.addEventListener('change', () => this.paintCashBtn());
-    this._onResize = () => this.drawCrash();
+    this._onResize = () => { this.drawCrash(); this.paintCrashHistory(); };
     window.addEventListener('resize', this._onResize);
     this.loadCrashHistory();
     this.resetCrashIdle();
@@ -9120,19 +9133,34 @@ class CrashTable extends TableBase {
       this.crashHist = (history || [])
         .map((h) => Number(h.result_summary?.crash_x))
         .filter((x) => Number.isFinite(x) && x > 0)
-        .slice(0, 12);
+        .slice(0, 8);
     } catch { this.crashHist = []; }
     this.paintCrashHistory();
   }
 
+  /* 상단 최근 배율 — 최신 기록만, 화면 폭에 들어가는 만큼만 보여 준다 */
   paintCrashHistory() {
     const host = this.q('[data-cr-hist]');
     if (!host) return;
     if (!this.crashHist.length) { host.innerHTML = '<span class="cr2__hint">최근 기록 없음</span>'; return; }
-    host.innerHTML = this.crashHist.slice(0, 10).reverse().map((x) => {
+    /* 최신 6개를 오래된 → 최신 순(왼쪽 → 오른쪽)으로 */
+    host.innerHTML = this.crashHist.slice(0, 6).reverse().map((x) => {
       const c = x >= 10 ? 'is-hot' : x >= 2 ? 'is-mid' : 'is-low';
       return `<span class="cr2__hpill ${c}">${x.toFixed(2)}×</span>`;
     }).join('');
+    /* 넘치면 오래된 것부터 잘라 낸다(화면 밖으로 나가지 않게) */
+    const fit = () => {
+      if (!host.isConnected) return;
+      const avail = host.clientWidth;
+      const gap = 4;
+      const pills = [...host.children];
+      const width = () => pills.reduce((n, p, i) => n + p.getBoundingClientRect().width + (i ? gap : 0), 0);
+      while (pills.length > 1 && width() > avail + 0.5) pills.shift().remove();
+    };
+    fit();
+    if (!host.children.length && this.crashHist.length) {
+      host.innerHTML = `<span class="cr2__hpill ${this.crashHist[0] >= 10 ? 'is-hot' : this.crashHist[0] >= 2 ? 'is-mid' : 'is-low'}">${this.crashHist[0].toFixed(2)}×</span>`;
+    }
   }
 
   resetCrashIdle() {
@@ -9140,8 +9168,6 @@ class CrashTable extends TableBase {
     this.paintMult(1);
     const st = this.q('[data-cr-state]');
     if (st) st.textContent = '베팅 후 라운드를 시작하세요';
-    const over = this.q('[data-cr-over]');
-    if (over) { over.hidden = true; over.textContent = ''; over.className = 'cr2__over'; }
     this.q('[data-crash]')?.classList.remove('is-run', 'is-win', 'is-lost', 'is-over');
     this.drawCrash();
     this.paintCashBtn();
@@ -9205,8 +9231,6 @@ class CrashTable extends TableBase {
     this.phase = 'playing';
     this.setStatus('PLAYING', '그래프가 오르고 있습니다');
     this.q('[data-crash]')?.classList.add('is-run');
-    const over = this.q('[data-cr-over]');
-    if (over) { over.hidden = true; over.className = 'cr2__over'; }
     const st = this.q('[data-cr-state]');
     if (st) st.textContent = '캐시아웃을 누르면 그 배율로 지급됩니다';
     this.paintCashBtn();
@@ -9343,22 +9367,28 @@ class CrashTable extends TableBase {
   }
 
   paintFinalPoint(x) {
-    this.crashPts.push({ t: this.elapsedMs(), m: x });
+    /* 폴링이 늦어 클라이언트 배율이 충돌 배율보다 먼저 올라간 경우 — 넘긴 꼬리를 잘라 내고
+       서버가 알려 준 배율·시점에서 곡선이 끝나게 한다(터진 뒤 선이 다시 내려가는 현상 방지) */
+    while (this.crashPts.length > 1 && this.crashPts[this.crashPts.length - 1].m > x) this.crashPts.pop();
+    const rate = this.crash?.rate || CRASH_RATE;
+    const tEnd = Math.max(0, Math.log(Math.max(1, x)) / rate);
+    this.crashPts.push({ t: tEnd, m: x });
     this.drawCrash(true);
   }
 
   showCrashOver(x, won, payout = 0) {
-    const el = this.q('[data-cr-over]');
+    /* v32 — 그래프·카드를 덮는 전체 오버레이 대신, 배율 표시와 상태 줄만 바꾼다 */
     const box = this.q('[data-crash]');
-    if (!el) return;
-    el.hidden = false;
-    el.className = `cr2__over ${won ? 'is-win' : 'is-lost'}`;
-    el.innerHTML = won
-      ? `<b>캐시아웃 ${x.toFixed(2)}×</b><span>+₩${fmt(payout)} 지급</span>`
-      : `<b>CRASHED</b><span>${x.toFixed(2)}× 에서 터졌습니다</span>`;
     box?.classList.add('is-over');
     box?.classList.remove('is-run');
     box?.classList.add(won ? 'is-win' : 'is-lost');
+    const st = this.q('[data-cr-state]');
+    if (st) {
+      st.textContent = won
+        ? `캐시아웃 ${x.toFixed(2)}× · +₩${fmt(payout)} 지급`
+        : `${x.toFixed(2)}× 에서 터졌습니다`;
+    }
+    this.paintMult(x);
   }
 
   async settleCrash(res) {
@@ -9510,6 +9540,8 @@ class HiLoTable extends TableBase {
   constructor(ctx, game) {
     super(ctx, game, {
       auto: false,
+      hideSide: true,        // v32 — 오른쪽 '최근 결과'·'베팅 안내' 카드 없이 무대만
+      compactResult: true,   // v32 — 결과는 카드·버튼을 덮지 않는 얇은 인라인 배너
       actionLabel: 'PLAY · 베팅 시작',
       pays: [['높음/같음 · 낮음/같음', '0.97 ÷ 확률'], ['같음(2 또는 A)', '약 12.61×'], ['연승', '배당 누적'], ['환수율(RTP)', '97.00%']],
       rules: [
@@ -9554,15 +9586,15 @@ class HiLoTable extends TableBase {
             <em data-hl-mult>×1.00</em>
           </div>
           <div class="hl2__opts">
-            <button type="button" class="hl2__opt hl2__opt--hi" data-hl-pick="hi" disabled>
-              <span data-hl-hilab>높음 또는 같음</span>
-              <b data-hl-hiodd>—</b>
-              <em data-hl-hip>—</em>
-            </button>
             <button type="button" class="hl2__opt hl2__opt--lo" data-hl-pick="lo" disabled>
               <span data-hl-lolab>낮음 또는 같음</span>
               <b data-hl-loodd>—</b>
               <em data-hl-lop>—</em>
+            </button>
+            <button type="button" class="hl2__opt hl2__opt--hi" data-hl-pick="hi" disabled>
+              <span data-hl-hilab>높음 또는 같음</span>
+              <b data-hl-hiodd>—</b>
+              <em data-hl-hip>—</em>
             </button>
           </div>
           <button type="button" class="hl2__cash" data-hl-cash disabled>
