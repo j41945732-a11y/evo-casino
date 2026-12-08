@@ -10,7 +10,7 @@
 /* ============================================================
    1. 그래프 게임 (crash)
    ============================================================ */
-.cr2 { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 720px; position: relative; z-index: 1; }
+.cr2 { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto; position: relative; z-index: 1; }
 
 .cr2__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cr2__brand { font: 800 9.5px/1 var(--font-num); letter-spacing: .3em; color: #67E8F9; white-space: nowrap; }
@@ -49,9 +49,9 @@
 .cr2__over.is-win b { color: #34D399; text-shadow: 0 0 28px rgba(52, 211, 153, .7); }
 .cr2__over.is-lost b { color: #F43F5E; text-shadow: 0 0 26px rgba(244, 63, 94, .55); }
 
-.cr2__bot { display: flex; align-items: stretch; gap: 6px; width: 100%; }
+.cr2__bot { display: flex; align-items: stretch; gap: 6px; width: 100%; justify-content: center; }
 .cr2__zone {
-  position: relative; flex: 1 1 auto; min-width: 64px; height: 54px; border-radius: 12px;
+  position: relative; flex: 1 1 160px; max-width: 260px; min-width: 64px; height: 54px; border-radius: 12px;
   border: 1px dashed rgba(34, 211, 238, .42); background: rgba(0, 0, 0, .38);
   color: #67E8F9; font: 800 10px/1 var(--font-num); letter-spacing: .18em; cursor: pointer;
 }
@@ -88,7 +88,7 @@
 /* ============================================================
    2. 하이로우 (hilo)
    ============================================================ */
-.hl2 { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 720px; position: relative; z-index: 1; }
+.hl2 { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 720px; margin: 0 auto; position: relative; z-index: 1; }
 .hl2__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
 .hl2__brand { font: 800 9.5px/1 var(--font-num); letter-spacing: .28em; color: #FDBA74; white-space: nowrap; }
 .hl2__rail { display: flex; gap: 3px; overflow: hidden; justify-content: flex-end; }
@@ -174,7 +174,12 @@
 }
 
 @media (min-width: 900px) {
-  .hl2__card { width: 132px; height: 186px; }
-  .hl2 .rc { --cw: 104px; }
-  .hl2__skip, .hl2__zone { width: 132px; }
+  .hl2 { max-width: 780px; }
+  .cr2 { max-width: 780px; }
+  .hl2__card { width: 148px; height: 206px; }
+  .hl2 .rc { --cw: 118px; }
+  .hl2__skip, .hl2__zone { width: 148px; }
+  .hl2__opt { min-height: 78px; }
+  .hl2__prize b { font-size: 19px; }
+  .hl2__opt b { font-size: 19px; }
 }
