@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612371';
+import { api } from './api.js?v=202612372';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612371';
+} from './ui.js?v=202612372';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612371';
-import { sound } from './sound.js?v=202612371';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612371';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612371';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612371';
+} from './art.js?v=202612372';
+import { sound } from './sound.js?v=202612372';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612372';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612372';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612372';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -9313,8 +9313,7 @@ class CrashTable extends TableBase {
       this.paintFinalPoint(c.finalX);
       this.paintMult(c.finalX);
       this.paintCashBtn();
-      this.crashHist = [Number(res.crash_x) || c.finalX, ...this.crashHist].slice(0, 12);
-      this.paintCrashHistory();
+      this.loadCrashHistory();   // 방금 라운드까지 서버 기록으로 다시 맞춘다(중복·유실 방지)
       this.settleCrash({ bet: res.bet, payout: res.payout, net: res.net, balance: res.balance, result: res.result });
     } catch (err) {
       if (this.destroyed) return;
@@ -9328,8 +9327,7 @@ class CrashTable extends TableBase {
         this.paintMult(x);
         this.paintCashBtn();
         if (Number.isFinite(Number(err.body?.balance))) this.syncBalance(Number(err.body.balance));
-        this.crashHist = [x, ...this.crashHist].slice(0, 12);
-        this.paintCrashHistory();
+        this.loadCrashHistory();
         this.settleCrash({
           bet: c.bet, payout: 0, net: -c.bet, balance: this.ctx.balance(),
           result: err.body?.result || { game: 'crash', crash_x: x, won: false },
@@ -9358,8 +9356,7 @@ class CrashTable extends TableBase {
     this.paintMult(x);
     this.paintCashBtn();
     if (Number.isFinite(Number(fin?.balance))) this.syncBalance(Number(fin.balance));
-    this.crashHist = [x, ...this.crashHist].slice(0, 12);
-    this.paintCrashHistory();
+    this.loadCrashHistory();
     this.settleCrash({
       bet: c.bet, payout: 0, net: -c.bet, balance: this.ctx.balance(),
       result: fin?.result || { game: 'crash', crash_x: x, won: false },
