@@ -316,6 +316,71 @@
 .bjv__seat.is-idle .bjv__main { border-color: rgba(230, 201, 133, .3); color: rgba(230, 201, 133, .45); }
 .bjv__seat.is-locked .bjv__cluster { cursor: default; }
 
+/* 더블 · 스플릿 — 베팅이 2배가 되면 같은 금액 칩을 위로 한 장 더 포갠다(2단 스택).
+   빨간 칩(버튼)이 1단, 그 위에 얹히는 칩이 2단이고, 버튼 가운데에는 합계 금액이 남는다. */
+.bjv__main { position: relative; }
+.bjv__stack {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.bjv__stackchip {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 24px;
+  height: 24px;
+  margin-left: -10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 38%, #D6404A 0%, #9C1A22 62%, #6E0E15 100%);
+  border: 1.5px dashed #F4DFAA;
+  color: #fff;
+  font-size: 6px;
+  font-weight: 900;
+  letter-spacing: -.02em;
+  box-shadow: 0 3px 7px rgba(0, 0, 0, .6);
+  transform: rotate(5deg);
+  transform-origin: 50% 100%;
+}
+.bjv__stackchip b { display: block; transform: rotate(-5deg); }
+.bjv__stackchip.is-drop { animation: bjChipDrop .46s cubic-bezier(.18, .9, .3, 1.35) both; }
+@keyframes bjChipDrop {
+  0%   { transform: translateY(-20px) rotate(-6deg) scale(1.16); opacity: 0; }
+  55%  { transform: translateY(2px) rotate(7deg) scale(.98); opacity: 1; }
+  100% { transform: translateY(0) rotate(5deg) scale(1); opacity: 1; }
+}
+.bjv__main.is-doubling { animation: bjChipPulse .55s ease-out; }
+@keyframes bjChipPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(244, 223, 170, .9), 0 3px 8px rgba(0, 0, 0, .55); }
+  70%  { box-shadow: 0 0 0 9px rgba(244, 223, 170, 0), 0 3px 8px rgba(0, 0, 0, .55); }
+  100% { box-shadow: 0 0 0 0 rgba(244, 223, 170, 0), 0 3px 8px rgba(0, 0, 0, .55); }
+}
+/* 더블로 늘어난 금액 — 자리 위로 떠오르며 한 번 보여 준다 */
+.bjv__dblfloat {
+  position: absolute;
+  left: 50%;
+  bottom: 58%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 900;
+  color: #FFE9A8;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .8);
+  pointer-events: none;
+  z-index: 3;
+  animation: bjDblFloat 1.35s ease-out both;
+}
+@keyframes bjDblFloat {
+  0%   { opacity: 0; transform: translate(-50%, 10px) scale(.85); }
+  22%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -26px) scale(1.06); }
+}
+
 /* 점수 배지 */
 .bjv__score {
   margin-top: 12px;
@@ -589,6 +654,8 @@
   .bjv__seatcards .c3d { --cw: 36px; }
   .bjv__main { width: 46px; height: 46px; font-size: 18px; }
   .bjv__main.has-bet { font-size: 12px; }
+  .bjv__stackchip { width: 34px; height: 34px; margin-left: -14px; bottom: -9px; font-size: 8px; }
+  .bjv__dblfloat { font-size: 12px; }
   .bjv__side { width: 26px; height: 26px; font-size: 8px; }
   .bjv__score { font-size: 13.5px; margin-top: 14px; }
   .bjv__banner { font-size: 12.5px; }

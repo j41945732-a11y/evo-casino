@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612350';
+import { api } from './api.js?v=202612360';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612350';
+} from './ui.js?v=202612360';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612350';
-import { sound } from './sound.js?v=202612350';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612350';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612350';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612350';
+} from './art.js?v=202612360';
+import { sound } from './sound.js?v=202612360';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612360';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612360';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612360';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -5247,7 +5247,8 @@ class BlackjackTable extends TableBase {
   availBalance() {
     return Math.max(0, (Number(this.ctx.balance()) || 0) - this.committedBet());
   }
-  /* 서버가 돌려준 자리별 베팅(더블·스플릿 반영)을 칩 표시에 그대로 맞춘다 */
+  /* 서버가 돌려준 자리별 베팅(더블·스플릿 반영)을 칩 표시에 그대로 맞춘다.
+     더블·스플릿으로 베팅이 2배가 된 자리는 칩을 두 장으로 포개(stack: 2) 보여 준다. */
   syncSlotsFromHand(hand) {
     const seats = Array.isArray(hand?.seats) ? hand.seats : [];
     if (!seats.length) return;
@@ -5260,10 +5261,14 @@ class BlackjackTable extends TableBase {
         ? hands.reduce((n, h) => n + (Number(h.bet) || 0), 0)
         : (Number(s.bet) || 0);
       const side = s.side_bets || {};
+      const doubled = Boolean(s.doubled)
+        || (hands ? hands.some((h) => Boolean(h.doubled)) : false)
+        || (hands ? hands.length > 1 : false);
       next.set(seatNo, {
         main,
         perfect_pair: Number(side.perfect_pair) || 0,
         twenty_one_three: Number(side.twenty_one_three) || 0,
+        stack: doubled ? 2 : 1,
       });
     }
     if (next.size) this.slots = next;
@@ -5298,7 +5303,7 @@ class BlackjackTable extends TableBase {
         <div class="bjv__seatcards" data-seatcards="${n}"></div>
         <div class="bjv__cluster">
           <button type="button" class="bjv__side" data-chipseat="${n}" data-chipfield="perfect_pair" aria-label="${n}번 자리 퍼펙트 페어 베팅">PP</button>
-          <button type="button" class="bjv__main" data-chipseat="${n}" data-chipfield="main" aria-label="${n}번 자리 본 베팅"><i class="bjv__seatno">${n}</i><span class="bjv__mainamt">+</span></button>
+          <button type="button" class="bjv__main" data-chipseat="${n}" data-chipfield="main" aria-label="${n}번 자리 본 베팅"><span class="bjv__stack" data-mainstack aria-hidden="true"></span><i class="bjv__seatno">${n}</i><span class="bjv__mainamt">+</span></button>
           <button type="button" class="bjv__side" data-chipseat="${n}" data-chipfield="twenty_one_three" aria-label="${n}번 자리 21+3 베팅">21+3</button>
         </div>
         <div class="bjv__score" data-score="${n}" hidden>0</div>
@@ -5457,8 +5462,10 @@ class BlackjackTable extends TableBase {
     this.paintChipMenu();
   }
 
-  /* 공용 ≡ 메뉴의 재베팅·초기화를 블랙잭 자리 베팅에 연결 */
+  /* 공용 ≡ 메뉴의 재베팅·초기화를 블랙잭 자리 베팅에 연결
+     — 라운드가 끝난 결과 화면에서도 '이전'을 바로 누를 수 있게, 먼저 베팅 대기로 되돌린다. */
   rebetOrDouble() {
+    if (this.phase === 'settled') this.resetTable();     /* 결과 화면 → 베팅 대기(자리 칩은 지난 라운드 것) */
     if (this.phase !== 'bet') { toast('베팅 시간에만 사용할 수 있습니다.', { type: 'info', timeout: 1600 }); return; }
     if (this.totalBet() > 0) this.doubleAll();
     else this.rebet(true);
@@ -5497,20 +5504,36 @@ class BlackjackTable extends TableBase {
 
   paintDock() {
     const betting = this.phase === 'bet';
-    ['[data-undo]', '[data-rebet-x2]', '[data-chipstack]'].forEach((sel) => {
+    ['[data-undo]', '[data-chipstack]'].forEach((sel) => {
       const el = this.q(sel);
-      if (!el) return;
-      if (sel === '[data-rebet-x2]') {
-        const canRebet = Array.isArray(this.lastSlots) && this.lastSlots.length > 0;
-        el.disabled = !betting || (this.totalBet() === 0 && !canRebet);
-        el.setAttribute('aria-disabled', String(el.disabled));
-        el.title = this.totalBet() > 0 ? '현재 자리 베팅 2배'
-          : canRebet ? '이전 라운드와 같은 자리 베팅' : '이전 라운드 베팅 없음';
-        return;
-      }
-      el.disabled = !betting;
+      if (el) el.disabled = !betting;
     });
-    this.q('[data-dock]')?.classList.toggle('is-locked', !betting);
+    this.paintRedouble();
+    this.q('[data-dock]')?.classList.toggle('is-locked', !betting && this.phase !== 'settled');
+  }
+
+  /* 하단 ×2/이전 버튼 — 베팅이 있으면 '×2', 없으면 '이전'(직전 라운드 베팅 복원).
+     라운드 종료(결과) 화면에서도 '이전'은 살아 있어 바로 다음 판 베팅을 걸 수 있다.
+     (기존에는 공용 paintRedouble 이 lastBets 를 보는데 블랙잭은 lastSlots 를 써서
+      라운드가 끝나면 버튼이 비활성으로 덮여 눌리지 않았다) */
+  paintRedouble() {
+    const btn = this.q('[data-rebet-x2]');
+    const lbl = this.q('[data-redouble]');
+    const cap = this.q('[data-redouble-cap]');
+    const canRebet = Array.isArray(this.lastSlots) && this.lastSlots.length > 0;
+    /* 결과 화면의 자리 칩은 방금 끝난 라운드의 베팅이라 '새 베팅'으로 세지 않는다 → '이전' */
+    const doubling = this.phase !== 'settled' && this.totalBet() > 0;
+    if (lbl) lbl.textContent = doubling ? '×2' : '이전';
+    if (cap) cap.textContent = doubling ? '2배로 하다' : '이전 베팅';
+    if (!btn) return;
+    const live = this.phase === 'bet' || this.phase === 'settled';
+    btn.classList.toggle('is-rebet', !doubling);
+    btn.disabled = !live || (!doubling && !canRebet);
+    btn.setAttribute('aria-disabled', String(btn.disabled));
+    btn.setAttribute('aria-label', doubling ? '현재 자리 베팅을 두 배로'
+      : canRebet ? '직전 라운드와 같은 자리 베팅 불러오기' : '불러올 이전 라운드 베팅이 없습니다');
+    btn.title = doubling ? '현재 자리 베팅 2배'
+      : canRebet ? '직전 라운드와 같은 자리 베팅' : '이전 라운드 베팅 없음';
   }
 
   placeChip(seat, field) {
@@ -5619,8 +5642,14 @@ class BlackjackTable extends TableBase {
     if (total < this.min) { toast(`직전 베팅(${fmt(total)})이 최소 ${fmt(this.min)} 칩보다 작습니다. 직접 베팅해 주세요.`, { type: 'err' }); return; }
     if (total > this.max) { toast(`직전 베팅(${fmt(total)})이 최대 ${fmt(this.max)} 칩을 넘습니다.`, { type: 'err' }); return; }
     if (total > this.ctx.balance()) { toast(`보유 칩이 부족합니다. 필요 ${fmt(total)} · 보유 ${fmt(this.ctx.balance())}`, { type: 'err' }); return; }
-    this.slots = new Map(list.map((x) => [x.seat, { ...x }]));
+    this.slots = new Map(list.map((x) => [x.seat, {
+      main: Number(x.main) || 0,
+      perfect_pair: Number(x.perfect_pair) || 0,
+      twenty_one_three: Number(x.twenty_one_three) || 0,
+      stack: 1,
+    }]));
     this.order = [];
+    this._stackPop = 0;
     this.paintSeatBets();
     this.paintBar();
     this.paintChipFace();
@@ -5652,12 +5681,36 @@ class BlackjackTable extends TableBase {
       const t21 = box.querySelector('[data-chipfield="twenty_one_three"]');
       main.classList.toggle('has-bet', s.main > 0);
       main.querySelector('.bjv__mainamt').textContent = s.main > 0 ? this.chipText(s.main) : '+';
+      this.paintChipStack(n, main, s);
       [[pp, s.perfect_pair, 'PP'], [t21, s.twenty_one_three, '21+3']].forEach(([el, amt, label]) => {
         el.classList.toggle('has-bet', amt > 0);
         el.textContent = amt > 0 ? this.chipText(amt) : label;
         if (amt > 0) el.setAttribute('data-amt', ''); else el.removeAttribute('data-amt');
       });
       box.classList.toggle('is-idle', !s.main && this.phase === 'bet');
+    }
+  }
+
+  /* 자리 칩 스택 — 더블·스플릿으로 베팅이 2배가 되면 같은 금액 칩을 위로 한 장 더 포갠다.
+     칩 자체(빨간 원)가 1단, 위에 얹히는 칩이 2단이고, 버튼 가운데에는 합계 금액이 남는다. */
+  paintChipStack(n, main, s) {
+    const stack = main?.querySelector('[data-mainstack]');
+    if (!stack) return;
+    const layers = s.main > 0 ? Math.max(1, Math.min(2, Number(s.stack) || 1)) : 0;
+    if (stack.dataset.layers === String(layers)) return;
+    stack.dataset.layers = String(layers);
+    if (layers < 2) {
+      stack.innerHTML = '';
+      main.classList.remove('is-doubling');
+      return;
+    }
+    const unit = Math.round(s.main / layers);
+    const drop = this._stackPop === n;      /* 방금 더블로 올라온 칩만 떨어지는 모션 */
+    stack.innerHTML = `<span class="bjv__stackchip${drop ? ' is-drop' : ''}"><b>${this.chipText(unit)}</b></span>`;
+    if (drop) {
+      this._stackPop = 0;
+      main.classList.add('is-doubling');
+      setTimeout(() => { if (main.isConnected) main.classList.remove('is-doubling'); }, 900);
     }
   }
 
@@ -5734,6 +5787,8 @@ class BlackjackTable extends TableBase {
     this.slots = new Map();
     this.order = [];
     this.doubleSnapshot = null;
+    this._dblPrev = null;
+    this._stackPop = 0;
     this.setPhase('bet');
     this.paintSeatBets();
     this.paintDock();
@@ -6077,6 +6132,10 @@ class BlackjackTable extends TableBase {
     const el = this.q('[data-ins-text]');
     if (el) el.textContent = `딜러 A 업카드 · 보험금 ₩${fmt(amt)} · 2:1 (딜러 블랙잭 시 ₩${fmt(amt * 3)})`;
     const yes = this.q('[data-ins-yes]');
+    const no = this.q('[data-ins-no]');
+    /* 보험을 한 번 처리한 뒤에도 다음 라운드의 보험 제안에 다시 답할 수 있어야 한다
+       (두 버튼을 처리 중 비활성으로 잠갔다가 여기서 풀어 준다) */
+    if (no) no.disabled = false;
     if (yes) yes.disabled = this.ctx.balance() - (Number(this.bj?.bet) || 0) < amt;
   }
 
@@ -6110,6 +6169,9 @@ class BlackjackTable extends TableBase {
   /* ---------------- 플레이 액션 ---------------- */
   async act(kind) {
     if (!this.bj || this.phase !== 'playing' || this.busy) return;
+    /* 더블 — 서버 응답을 기다리지 않고, 누른 즉시 칩 한 장을 더 쌓고 총 베팅금·잔고를 2배로 보여 준다.
+       (단일 자리 더블은 응답이 곧바로 정산이라, 이 선반영이 없으면 2배가 화면에 보일 구간이 없다) */
+    if (kind === 'double') this.previewDouble();
     this.busy = true;
     this.paintDecisions();
     this.setBanner(`<b>${kind.toUpperCase()}</b>…`);
@@ -6140,12 +6202,71 @@ class BlackjackTable extends TableBase {
       this.paintBar();
       sound.card();
     } catch (err) {
+      if (kind === 'double') this.revertDoublePreview();
       this.busy = false;
       if (err.isAuth) return this.ctx.onAuthError();
       toast(err.message, { type: 'err' });
       this.setBanner('<b>MAKE YOUR DECISION</b>');
       this.paintDecisions();
     }
+  }
+
+  /* 더블 클릭 즉시 — 칩을 한 장 더 포개고 총 베팅금·가용 잔고를 2배로 먼저 반영한다.
+     서버 응답(applyServerHand)이 오면 실제 값으로 확정되고, 거절되면 revertDoublePreview 로 되돌린다. */
+  previewDouble() {
+    const hand = this.bj;
+    const seat = hand?.seats?.[hand.active_seat ?? 0];
+    const h = this.seatHand(seat);
+    const cards = h?.cards || [];
+    if (!seat || !hand || cards.length !== 2) return false;
+    if (Array.isArray(seat.hands) && seat.hands.length) return false;   /* 스플릿 손패는 더블 불가 */
+    const base = Number(seat.bet) || 0;
+    const seatNo = Number(seat.seat) || 0;
+    if (base <= 0 || !seatNo) return false;
+    if (this.ctx.balance() - (Number(hand.bet) || 0) < base) return false;
+
+    this._dblPrev = {
+      bet: Number(hand.bet) || 0,
+      slots: [...this.slots.entries()].map(([k, s]) => [k, { ...s }]),
+      snap: this.doubleSnapshot,
+    };
+    hand.bet = (Number(hand.bet) || 0) + base;
+    const slot = this.slot(seatNo);
+    slot.main = base * 2;
+    slot.stack = 2;
+    this._stackPop = seatNo;
+    this.paintSeatBets();
+    this.paintBar();
+    this.paintChipMenu();
+    this.floatDouble(seatNo, base);
+    sound.chip();
+    return true;
+  }
+
+  revertDoublePreview() {
+    const prev = this._dblPrev;
+    this._dblPrev = null;
+    this._stackPop = 0;
+    if (!prev || !this.bj) return;
+    this.bj.bet = prev.bet;
+    this.slots = new Map(prev.slots.map(([k, s]) => [k, { ...s }]));
+    this.doubleSnapshot = prev.snap || null;
+    this.paintSeatBets();
+    this.paintBar();
+    this.paintChipMenu();
+  }
+
+  /* 더블로 늘어난 금액을 자리 위에서 위로 떠오르며 한 번 보여 준다 */
+  floatDouble(seatNo, amount) {
+    const box = this.q(`[data-seatbox="${seatNo}"]`);
+    if (!box) return;
+    box.querySelectorAll('[data-dblfloat]').forEach((el) => el.remove());
+    const el = document.createElement('span');
+    el.className = 'bjv__dblfloat';
+    el.setAttribute('data-dblfloat', '');
+    el.textContent = `+${this.chipText(amount)}`;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 1400);
   }
 
   hit() { return this.act('hit'); }
@@ -6164,14 +6285,15 @@ class BlackjackTable extends TableBase {
       bet: Number(res.bet) || 0,
     };
     this.lastSettle = { ...this.settledInfo };
-    /* 정산 잔고 — 서버가 정산 전 잔고를 돌려주는 경우가 있어(블랙잭 정산 RPC),
-       '직전 잔고 + 실제 적용액(applied)'을 먼저 보여 주고 wallet 을 다시 읽어 맞춘다. */
+    this._dblPrev = null;          /* 정산이 왔으므로 더블 선반영은 확정됐다 */
+    /* 정산 잔고 — 서버(v30)는 정산을 마친 뒤 실제 DB 지갑 잔고(evo_wallets.balance)를 balance 로 돌려준다.
+       응답에 balance 가 없을 때만 '직전 잔고 + 적용액(applied)'으로 계산하고,
+       어느 경우든 wallet 을 한 번 더 읽어 화면 잔고를 서버 값으로 확정한다. */
     const prevBal = Number(this.ctx.balance()) || 0;
     const applied = res.applied === undefined || res.applied === null ? null : Number(res.applied);
     const serverBal = Number(res.balance);
-    const interim = applied === null ? serverBal : prevBal + applied;
-    const current = Number.isFinite(serverBal) && (applied === null || serverBal === interim);
-    this.syncBalance(current ? serverBal : interim);
+    if (Number.isFinite(serverBal)) this.syncBalance(serverBal);
+    else if (applied !== null) this.syncBalance(prevBal + applied);
     this.refreshWallet();
     this.phase = 'settled';
     this.syncSlotsFromHand(hand);   /* 더블·스플릿으로 늘어난 자리 베팅을 그대로 표시 */
