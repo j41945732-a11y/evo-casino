@@ -1,0 +1,84 @@
+/* ============================================================
+   EVO CASINO · v34 전 게임 하단 도크 통일
+   기준: 하이로우(.lv--hilo → .gdock / .gctl / .gstack / .gfoot)
+     [홈] 실행 취소하다 [↩] · 겹친 칩 스택 · [×2] 2배로 하다 [≡]
+     총 베팅금 · 잔고 / #라운드 · 테이블명 · 한도
+   바카라 · 라이트닝 바카라 · XXXtreme · LDT · 드래곤 타이거 ·
+   블랙잭 · 슈퍼 식보 · 크레이지 타임 · 레이스 트랙도 이 한 벌을 그대로 쓴다.
+   ============================================================ */
+
+/* 1) 각 게임 셸 안에서 같은 여백·모서리로 놓는다 (하이로우와 같은 16px 들여쓰기) */
+.sbv > .gdock,
+.ctv > .gdock,
+.bct > .gdock,
+.bjv > .gdock,
+.xx > .gdock,
+.ldt > .gdock,
+.rct > .gdock {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 8px 16px 0;
+  z-index: 30;
+}
+
+/* 2) 데스크톱 — 셸마다의 최대 폭 안에서 가운데 정렬 (하이로우처럼 좌우 여백 유지) */
+@media (min-width: 900px) {
+  .sbv > .gdock,
+  .ctv > .gdock { width: calc(100% - 32px); max-width: 720px; margin-left: auto; margin-right: auto; }
+  .bjv > .gdock { width: calc(100% - 32px); max-width: 920px; margin-left: auto; margin-right: auto; }
+  .xx > .gdock,
+  .ldt > .gdock,
+  .rct > .gdock { width: calc(100% - 32px); max-width: 720px; margin-left: auto; margin-right: auto; }
+}
+
+/* 3) 테이블 메뉴는 도크 위로 — 셸별 옛 위치 규칙을 덮는다 */
+.gdock .lvctl__menu { right: 8px; bottom: calc(100% + 6px); width: 196px; }
+
+/* 4) 바카라 — 베팅 잠금 자물쇠 배지 (공통 칩 스택 위) */
+.bct.is-betlocked .gdock .gchipwrap { pointer-events: none; }
+.bct.is-betlocked .gdock .gstack { filter: saturate(.12) brightness(.5); }
+.bct.is-betlocked .gdock .gchipmenu { filter: saturate(.12) brightness(.55); pointer-events: none; opacity: .6; }
+.bct.is-betlocked .gdock .bct__lock { display: grid; }
+
+/* 5) 슈퍼 식보 — 주사위 연출 중에는 칩·취소·×2만 흐리게 (자리는 그대로, 홈·메뉴는 살아 있음) */
+.sbv.is-rolling .gdock [data-undo],
+.sbv.is-rolling .gdock .gchipwrap,
+.sbv.is-rolling .gdock [data-rebet-x2],
+.sbv.is-zoom .gdock [data-undo],
+.sbv.is-zoom .gdock .gchipwrap,
+.sbv.is-zoom .gdock [data-rebet-x2] { opacity: .32; pointer-events: none; }
+.sbv.is-rolling .gdock .gctl .clabel,
+.sbv.is-zoom .gdock .gctl .clabel { opacity: .45; }
+
+/* 6) 크레이지 타임 — 마감 중 컨트롤 흐리게 (기존 .ctv__dock 규칙을 공통 도크에 맞춤) */
+.ctv.is-closed .gdock [data-undo],
+.ctv.is-closed .gdock [data-chipstack],
+.ctv.is-closed .gdock [data-rebet-x2] { opacity: .3; pointer-events: none; }
+.ctv.is-closed .gdock .clabel { opacity: .35; }
+
+/* 7) 라이트닝 바카라 · LDT — 딜링 중에는 홈·메뉴·상태 문구만 남긴다 */
+/* display:none 대신 visibility — 가운데 칸을 지우면 그리드가 밀려 메뉴가 가운데로 온다 */
+.xx.is-deal .gdock .gctl .clabel,
+.xx.is-deal .gdock .gchipwrap,
+.xx.is-deal .gdock [data-undo],
+.xx.is-deal .gdock [data-rebet-x2],
+.ldt.is-deal .gdock .gctl .clabel,
+.ldt.is-deal .gdock .gchipwrap,
+.ldt.is-deal .gdock [data-undo],
+.ldt.is-deal .gdock [data-rebet-x2] { visibility: hidden; pointer-events: none; }
+.gdock > .xx__deallabel {
+  position: absolute; left: 58px; right: 58px; top: 0; height: 60px;
+  display: none; align-items: center; justify-content: center; text-align: center;
+  font: 800 11.5px/1.25 var(--font-sans, system-ui); color: #fde047;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px;
+}
+.xx.is-deal .gdock > .xx__deallabel:not([hidden]),
+.ldt.is-deal .gdock > .xx__deallabel:not([hidden]) { display: flex; }
+
+/* 8) 바카라 데스크톱(≥1000px)은 표가 그리드 — 도크는 아래 한 줄(foot)을 양쪽 열에 걸쳐 쓴다 */
+@media (min-width: 1000px) {
+  .bct > .gdock { grid-area: foot; align-self: end; width: 100%; margin: 0; }
+}
+
+/* 9) 블랙잭은 표 안의 DEAL 버튼이 시작 버튼 — 도크에 같은 버튼을 겹쳐 두지 않는다 */
+.bjv > .gdock .gact { display: none; }

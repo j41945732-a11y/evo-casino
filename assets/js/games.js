@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612374';
+import { api } from './api.js?v=202612375';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612374';
+} from './ui.js?v=202612375';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612374';
-import { sound } from './sound.js?v=202612374';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612374';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612374';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612374';
+} from './art.js?v=202612375';
+import { sound } from './sound.js?v=202612375';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612375';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612375';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612375';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -610,14 +610,11 @@ class TableBase {
       <span class="cchip cchip--${chipKey(c)}"><b>${shortChips(c)}</b></span></button>`).join('');
   }
 
-  controlHTML() {
-    const room = this.room || {};
-    const name = room.name || this.game.name;
-    const no = room.no || '01';
+  /* v34 — 전 게임 공통 하단 도크 한 줄 (하이로우 기준)
+     [홈] 실행 취소하다 [↩] · 겹친 칩 스택 · [×2] 2배로 하다 [≡]
+     바카라(자물쇠 배지)·블랙잭(data-dock)·라이트닝 계열(딜링 문구)도 같은 한 줄을 쓴다. */
+  dockRowHTML({ lock = false } = {}) {
     return `
-      <div class="gdock">
-        ${this.cfg.auto === false && !this.cfg.live
-    ? `<button type="button" class="gact" data-action>${esc(this.cfg.actionLabel || 'START')}</button>` : ''}
         <section class="gctl" aria-label="베팅 도구">
           <div class="ggrp">
             <a class="cbtn" href="#/lobby" aria-label="로비로">${icons.home}</a>
@@ -628,17 +625,32 @@ class TableBase {
             <div class="gchipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${this.chipMenuHTML()}</div>
             <button type="button" class="gstack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기">
               <span data-stackface></span>
-            </button>
+            </button>${lock ? `
+            <span class="bct__lock" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
+            </span>` : ''}
           </div>
           <div class="ggrp ggrp--r">
             <button type="button" class="cbtn cbtn--x2" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 동일 베팅"><b data-redouble>×2</b></button>
             <span class="clabel" data-redouble-cap>2배로 하다</span>
             <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
           </div>
-        </section>
+        </section>`;
+  }
+
+  controlHTML(opts = {}) {
+    const room = this.room || {};
+    const name = room.name || this.game.name;
+    const no = room.no || '01';
+    return `
+      <div class="gdock"${opts.dock ? ' data-dock' : ''}>
+        ${this.cfg.auto === false && !this.cfg.live
+    ? `<button type="button" class="gact" data-action>${esc(this.cfg.actionLabel || 'START')}</button>` : ''}
+        ${this.dockRowHTML({ lock: opts.lock })}
+        ${opts.deallabel ? '<span class="xx__deallabel" data-deallabel hidden aria-live="polite"></span>' : ''}
         <section class="gfoot" aria-label="베팅 현황">
           <div class="gfoot-l">
-            <span class="gline"><em>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
+            <span class="gline"><em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
             <span class="gline"><em>잔고</em><b data-bal>₩0</b></span>
           </div>
           <div class="gfoot-r">
@@ -2571,46 +2583,7 @@ class BaccaratTable extends TableBase {
           </div>
         </section>
 
-        <section class="bct__ctrl" aria-label="베팅 도구">
-          <div class="bct__grp">
-            <a class="cbtn" href="#/lobby" aria-label="로비로">${icons.home}</a>
-            <span class="clabel">실행 취소하다</span>
-            <button type="button" class="cbtn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
-          </div>
-          <div class="bct__chipwrap">
-            <div class="bct__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${this.chipMenuHTML()}</div>
-            <button type="button" class="bct__stack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기">
-              <span data-stackface></span>
-            </button>
-            <span class="bct__lock" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
-            </span>
-          </div>
-          <div class="bct__grp bct__grp--r">
-            <button type="button" class="cbtn cbtn--x2" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 베팅">
-              <b data-redouble>×2</b>
-            </button>
-            <span class="clabel" data-redouble-cap>2배로 하다</span>
-            <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-            </button>
-          </div>
-        </section>
-
-        ${this.menuHTML()}
-
-        <div class="bct__foot">
-          <div class="bct__foot-l">
-            <span class="bct__footmain" aria-live="polite" aria-atomic="true">
-              <em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small>
-            </span>
-            <span><em>잔고</em><b data-bal>₩0</b></span>
-          </div>
-          <div class="bct__foot-r">
-            <span class="bct__footno" data-roundno>#—</span>
-            <span class="bct__foottb"><b>${esc(name)} ${esc(no)}</b><em>₩${fmt(this.min)} - ${fmt(this.max)}</em></span>
-          </div>
-        </div>
+        ${this.controlHTML({ lock: true })}
       </div>
     </div>`;
   }
@@ -2903,18 +2876,17 @@ class BaccaratTable extends TableBase {
   }
 
   paintFoot() {
-    const host = this.q('.bct__footmain');
-    if (!host) return;
-    const label = host.querySelector('[data-footlabel]');
-    const val = host.querySelector('[data-total]');
-    const sub = host.querySelector('[data-betcount]');
+    /* v34 — 공통 도크(.gfoot) 기준: [data-footlabel] 한 곳만 갱신한다 */
+    const label = this.q('[data-footlabel]');
+    const val = this.q('[data-total]');
+    const sub = this.q('[data-betcount]');
     if (!label || !val) return;
     const bal = this.q('[data-bal]');
     if (bal) bal.textContent = `₩${fmt(this.ctx.balance())}`;
     const st = this.footState();
     const changed = this._footKey !== st.key;
     this._footKey = st.key;
-    host.dataset.state = st.key;
+    label.parentElement?.setAttribute('data-state', st.key);
     label.textContent = st.label;
     let txt = '₩0';
     let tone = '';
@@ -3841,35 +3813,7 @@ class SicboTable extends TableBase {
           <div class="sbv__row sbv__row--single">${singles}</div>
         </section>
 
-        <div class="sbv__dock">
-          <section class="gctl" aria-label="베팅 도구">
-            <div class="ggrp sbv__betools">
-              <span class="clabel">실행 취소하다</span>
-              <button type="button" class="cbtn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
-            </div>
-            <div class="gchipwrap sbv__betools">
-              <div class="gchipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${this.chipMenuHTML()}</div>
-              <button type="button" class="gstack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기"><span data-stackface></span></button>
-            </div>
-            <div class="ggrp ggrp--r">
-              <button type="button" class="cbtn cbtn--x2 sbv__betools" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 동일 베팅"><b data-redouble>×2</b></button>
-              <span class="clabel sbv__betools" data-redouble-cap>2배로 하다</span>
-              <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
-            </div>
-          </section>
-          ${this.menuHTML()}
-        </div>
-
-        <div class="sbv__foot">
-          <div class="gfoot-l">
-            <span class="gline"><em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
-            <span class="gline"><em>잔고</em><b data-bal>₩0</b></span>
-          </div>
-          <div class="gfoot-r">
-            <span class="gno" data-roundno>#—</span>
-            <span class="gtb"><b>${esc(name)} ${esc(no)}</b><em>₩${fmt(this.min)} – ${fmt(this.max)}</em></span>
-          </div>
-        </div>
+        ${this.controlHTML()}
       </div>`;
   }
 
@@ -4635,37 +4579,7 @@ class CrazyTimeTable extends TableBase {
           <span class="ctv__disc ctv__disc--2" aria-hidden="true"></span>
         </section>
 
-        <div class="ctv__dock">
-          <section class="gctl" aria-label="베팅 도구">
-            <div class="ggrp">
-              <span class="clabel">실행 취소하다</span>
-              <button type="button" class="cbtn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
-            </div>
-            <div class="gchipwrap">
-              <div class="gchipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${this.chipMenuHTML()}</div>
-              <button type="button" class="gstack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기">
-                <span data-stackface></span>
-              </button>
-            </div>
-            <div class="ggrp ggrp--r">
-              <button type="button" class="cbtn cbtn--x2" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 동일 베팅"><b data-redouble>×2</b></button>
-              <span class="clabel" data-redouble-cap>2배로 하다</span>
-              <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
-            </div>
-          </section>
-          ${this.menuHTML()}
-        </div>
-
-        <div class="ctv__foot">
-          <div class="gfoot-l">
-            <span class="gline"><em>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
-            <span class="gline"><em>잔고</em><b data-bal>₩0</b></span>
-          </div>
-          <div class="gfoot-r">
-            <span class="gno" data-roundno>#—</span>
-            <span class="gtb"><b>${esc(name)} ${esc(no)}</b><em>₩${fmt(this.min)} – ${fmt(this.max)}</em></span>
-          </div>
-        </div>
+        ${this.controlHTML()}
       </div>`;
   }
 
@@ -5060,7 +4974,10 @@ class CrazyTimeTable extends TableBase {
     if (m) m.textContent = mult > 0 ? `×${mult} · ₩${fmt(pay)} 지급` : '보너스 정산 완료';
     if (sub) sub.textContent = res ? `보유 ₩${fmt(res.balance)}` : '서버 확정';
     box.classList.add('is-done');
-    if (pay > 0) sound.win(); else sound.lose();
+    /* v34 — 미당첨이면 당첨 칩 소리를 내지 않는다. 서버가 순액(net)을 주면 그 기준. */
+    const bnet = (res && res.net !== undefined && res.net !== null) ? (Number(res.net) || 0) : null;
+    const bwin = bnet !== null ? bnet > 0 : pay > 0;
+    if (bwin) sound.win(pay, Number(res?.bet) || 0); else sound.lose();
     await this.wait(2200);
     if (this.destroyed) return;
     this.hideBonus();
@@ -5370,36 +5287,7 @@ class BlackjackTable extends TableBase {
           <div class="bjv__summary" data-summary hidden></div>
         </div>
 
-        <div class="bjv__dock" data-dock>
-          <section class="gctl" aria-label="베팅 도구">
-            <div class="ggrp">
-              <a class="cbtn" href="#/lobby" aria-label="로비로">${icons.home}</a>
-              <span class="clabel">실행 취소하다</span>
-              <button type="button" class="cbtn" data-undo aria-label="직전 칩 취소">${icons.undo}</button>
-            </div>
-            <div class="gchipwrap">
-              <div class="gchipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${this.chipMenuHTML()}</div>
-              <button type="button" class="gstack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택"><span data-stackface></span></button>
-            </div>
-            <div class="ggrp ggrp--r">
-              <button type="button" class="cbtn cbtn--x2" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 동일 베팅"><b data-redouble>×2</b></button>
-              <span class="clabel" data-redouble-cap>2배로 하다</span>
-              <button type="button" class="cbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>
-            </div>
-          </section>
-          ${this.menuHTML()}
-        </div>
-
-        <div class="bjv__bar">
-          <div class="gfoot-l">
-            <span class="gline"><em data-barlabel>총 베팅금</em><b data-bartotal>₩0</b><small data-barsub></small></span>
-            <span class="gline"><em>잔고</em><b data-bal>₩0</b></span>
-          </div>
-          <div class="gfoot-r">
-            <span class="gno" data-roundno># 08-01</span>
-            <span class="gtb"><b>${esc(name)}</b><em>₩${fmt(this.min)} - ${fmt(this.max)}</em></span>
-          </div>
-        </div>
+        ${this.controlHTML({ dock: true })}
       </div>`;
   }
 
@@ -5734,9 +5622,10 @@ class BlackjackTable extends TableBase {
 
   /* ---------------- 하단 바 · 배너 ---------------- */
   paintBar() {
-    const label = this.q('[data-barlabel]');
-    const val = this.q('[data-bartotal]');
-    const sub = this.q('[data-barsub]');
+    /* v34 — 하단 금액 줄은 공통 도크(.gfoot) 한 곳에서 그린다 */
+    const label = this.q('[data-footlabel]');
+    const val = this.q('[data-total]');
+    const sub = this.q('[data-betcount]');
     const bal = this.q('[data-bal]');
     if (bal) {
       const avail = this.availBalance();
@@ -6865,16 +6754,15 @@ function dockFootStateOf(inst) {
   return { key: 'bet', label: '총 베팅금', total: t, sub: inst.bets.size ? `${inst.bets.size}구역` : '' };
 }
 function paintDockFoot(inst) {
-  const host = inst.q('.bct__footmain');
-  if (!host) return;
-  const label = host.querySelector('[data-footlabel]');
-  const val = host.querySelector('[data-total]');
-  const sub = host.querySelector('[data-betcount]');
+  /* v34 — 공통 도크(.gfoot) 기준 */
+  const label = inst.q('[data-footlabel]');
+  const val = inst.q('[data-total]');
+  const sub = inst.q('[data-betcount]');
   if (!label || !val) return;
   const bal = inst.q('[data-bal]');
   if (bal) bal.textContent = `₩${fmt(inst.ctx.balance())}`;
   const st = inst.footState ? inst.footState() : dockFootStateOf(inst);
-  host.dataset.state = st.key;
+  label.parentElement?.setAttribute('data-state', st.key);
   label.textContent = st.label;
   let txt = '₩0';
   let tone = '';
@@ -6892,54 +6780,10 @@ function paintDockFoot(inst) {
   if (sub) sub.textContent = st.sub ? ` · ${st.sub}` : '';
 }
 
-/* 시안의 하단 도크: 실행 취소 · 중앙 칩 · 2배(×2) · 메뉴 + 금액 줄
-   XXXtreme 은 사용자 첨부 사진과 같은 순서로 한 줄을 짠다.
-   [홈(로비)] [실행 취소하다] [↩] [3장 칩] [×2] [2배로 하다] [≡] */
-const DOCK_TRAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.2" y="6.4" width="17.6" height="11.4" rx="3.4"/><path d="M8.4 15.4c0-2.7 1.6-4.6 3.6-4.6s3.6 1.9 3.6 4.6"/></svg>';
-
+/* v34 — 라이트닝 바카라 · LDT · 드래곤 타이거 · 레이스 트랙도
+   하이로우와 같은 공통 도크(.gdock)를 쓴다. 딜링 중 문구(data-deallabel)만 따로 얹는다. */
 function shotDock(inst) {
-  const room = inst.room || {};
-  const name = room.name || inst.game.name;
-  const no = room.no || '01';
-  const xxx = inst.slug === 'xxxtreme-baccarat';
-  const v17 = xxx || inst.slug === 'lightning-baccarat' || inst.slug === 'lightning-dragon-tiger' || inst.slug === 'dragon-tiger';
-  const chipwrapHTML = `
-      <div class="xdk__chipwrap">
-        <div class="xdk__chipmenu" data-chipmenu hidden role="group" aria-label="칩 선택">${inst.chipMenuHTML()}</div>
-        <button type="button" class="xdk__stack" data-chipstack aria-haspopup="true" aria-expanded="false" aria-label="칩 선택하기"><span data-stackface></span></button>
-      </div>`;
-  const row = v17
-    ? `
-      <a class="xdk__btn xdk__home" href="#/lobby" aria-label="로비로 이동" title="로비로 이동">${DOCK_TRAY_ICON}</a>
-      <span class="xx__deallabel" data-deallabel hidden aria-live="polite"></span>
-      <span class="xdk__lab">실행 취소하다</span>
-      <button type="button" class="xdk__btn" data-undo aria-label="실행 취소">${icons.undo}</button>
-      ${chipwrapHTML}
-      <button type="button" class="xdk__btn" data-rebet-x2 aria-label="이전 베팅 또는 현재 베팅 2배"><b data-redouble>×2</b></button>
-      <span class="xdk__lab" data-redouble-cap>2배로 하다</span>
-      <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>`
-    : `
-      <button type="button" class="xdk__btn" data-undo aria-label="직전 베팅 취소">${icons.undo}</button>
-      <span class="xdk__lab">실행 취소하다</span>
-      ${chipwrapHTML}
-      <span class="xdk__lab" data-redouble-cap>2배로 하다</span>
-      <button type="button" class="xdk__btn" data-rebet-x2 aria-label="현재 베팅 2배 또는 이전 라운드 베팅"><b data-redouble>×2</b></button>
-      <button type="button" class="xdk__btn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="테이블 메뉴">${icons.menu}</button>`;
-  return `<div class="xdk${v17 ? ' xdk--v17' : ''}">
-    <div class="xdk__row">${row}
-    </div>
-    <div class="xdk__foot">
-      <div class="xdk__fl">
-        <span class="bct__footmain"><em data-footlabel>총 베팅금</em><b data-total>₩0</b><small data-betcount></small></span>
-        <span><em>잔고</em><b data-bal>₩0</b></span>
-      </div>
-      <div class="xdk__fr">
-        <span class="xdk__no" data-roundno># —</span>
-        <span class="xdk__tb"><b>${esc(name)} <i>${esc(no)}</i></b> <em>₩${fmt(inst.min)} - ${fmt(inst.max)}</em></span>
-      </div>
-    </div>
-    ${inst.menuHTML()}
-  </div>`;
+  return inst.controlHTML({ deallabel: true });
 }
 
 /* 16비트 픽셀 말 — 시안(race_v2)의 28×16 도트 그림을 그대로 옮긴 것 */
@@ -8222,7 +8066,10 @@ class LightningDragonTigerTable extends DragonTigerTable {
       el.classList.toggle('is-lose', !win && !!z);
     });
     this.setDealLabel(w === 'tie' ? '무 · 다음 라운드 준비' : `${w === 'dragon' ? '용' : '호'} 승 · 다음 라운드 준비`);
-    if (w === 'tie' || r.suited_tie) sound.win();
+    /* v34 — 무·미당첨에는 당첨 칩 소리를 내지 않는다. 내 순액(net)이 플러스일 때만 당첨음. */
+    const _net = res.spectator ? 0 : (Number(res.net) || 0);
+    if (_net > 0) sound.win(_net, Number(res.bet) || 0);
+    else if (_net < 0) sound.lose();
     else sound.card();
 
     /* 결과는 최소 2.5초 보여 준 뒤 풀샷으로 복귀 */
@@ -8700,7 +8547,10 @@ class VideoDragonTigerTable extends TableBase {
       el.classList.toggle('is-lose', !win && !!z);
     });
     this.setDealLabel(w === 'tie' ? '무 · 다음 라운드 준비' : `${w === 'dragon' ? '용' : '호'} 승 · 다음 라운드 준비`);
-    if (w === 'tie' || r.suited_tie) sound.win();
+    /* v34 — 무·미당첨에는 당첨 칩 소리를 내지 않는다. 내 순액(net)이 플러스일 때만 당첨음. */
+    const _net = res.spectator ? 0 : (Number(res.net) || 0);
+    if (_net > 0) sound.win(_net, Number(res.bet) || 0);
+    else if (_net < 0) sound.lose();
     else sound.card();
 
     /* 결과는 최소 2.5초 보여 준 뒤 풀샷으로 복귀 */
@@ -8993,7 +8843,10 @@ class RaceTrackTable extends TableBase {
       win.classList.add('is-on');
     }
     this.q('[data-tv]')?.classList.remove('is-live');
-    sound.win();
+    /* v34 — 우승마 연출 뒤 당첨 칩 소리는 내 베팅이 맞았을 때만.
+       (이전에는 내 베팅과 무관하게 경주가 끝나면 항상 당첨음이 났다) */
+    const _net = res.spectator ? 0 : (Number(res.net) || 0);
+    if (_net > 0) sound.win(_net, Number(res.bet) || 0);
     this.racing = false;
     await this.wait(350);
   }
