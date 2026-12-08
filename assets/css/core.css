@@ -475,3 +475,12 @@ table.tbl{width:100%; border-collapse:separate; border-spacing:0; font-size:13.5
   *,*::before,*::after{animation-duration:.001ms!important; animation-iteration-count:1!important; transition-duration:.001ms!important}
   html{scroll-behavior:auto}
 }
+
+/* ---------- 모바일: 더블탭(두 번 탭) 확대 방지 — 모든 화면 공용 ----------
+   iOS Safari 는 viewport 의 user-scalable=no 를 접근성 이유로 무시하므로 CSS 로 막는다.
+   touch-action: manipulation → 스크롤·핀치 확대·드래그는 그대로 두고 더블탭 확대만 차단.
+   (칩 드래그, 가로 스크롤 목록, 캔버스 휠·슬라이더 조작에 영향 없음) */
+html, body{touch-action:manipulation}
+button, a, input, select, textarea, label, summary,
+[role="button"], [role="link"], [role="switch"], [role="checkbox"], [role="tab"],
+[contenteditable="true"]{touch-action:manipulation}

@@ -292,3 +292,9 @@
 .login-card form{display:flex; flex-direction:column; gap:13px; margin-top:20px}
 .login-card .note{margin-top:14px; font-size:11px; color:var(--adm-dim-2); line-height:1.6; display:flex; gap:8px}
 .login-card .note svg{flex:none; width:15px; height:15px; color:var(--adm-gold); margin-top:1px}
+
+/* ---------- 모바일: 더블탭(두 번 탭) 확대 방지 ----------
+   관리자 콘솔도 같은 이유(빠른 두 번 탭 = 확대)로 막는다. core.css 와 함께 적용된다. */
+.admin-app, .admin, .admin-login{touch-action:manipulation}
+.admin-app button, .admin-app a, .admin-app input, .admin-app select, .admin-app textarea,
+.admin-app label, .admin-app [role="button"]{touch-action:manipulation}

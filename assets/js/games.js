@@ -7,16 +7,16 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612311';
+import { api } from './api.js?v=202612330';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612311';
+} from './ui.js?v=202612330';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612311';
-import { sound } from './sound.js?v=202612311';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612311';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612311';
+} from './art.js?v=202612330';
+import { sound } from './sound.js?v=202612330';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612330';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612330';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -474,6 +474,24 @@ class SegmentWheel {
 /* ============================================================
    공통 테이블
    ============================================================ */
+/* ---------------- 양방(반대편 동시) 베팅 금지 --------------
+   한 라운드에서 서로 반대인 두 구역에 동시에 칩을 올릴 수 없다(예: 플레이어+뱅커).
+   사이드 베팅(타이·페어·보너스·수티드 타이 등)과의 조합은 그대로 허용한다.
+   같은 규칙을 서버(evo-api → SQL RPC)도 다시 검사해 상충 구역이 오면
+   400 opposite_bet_not_allowed 로 거절한다 — 화면을 우회해도 정산되지 않는다. */
+const OPPOSITE_PAIRS = {
+  baccarat: [['player|', 'banker|']],
+  'lightning-baccarat': [['player|', 'banker|']],
+  'xxxtreme-baccarat': [['player|', 'banker|']],
+  'dragon-tiger': [['dragon|', 'tiger|'], ['even|', 'odd|']],
+  'lightning-dragon-tiger': [['dragon|', 'tiger|']],
+  roulette: [['color|red', 'color|black'], ['parity|even', 'parity|odd'], ['half|low', 'half|high']],
+  'lightning-roulette': [['color|red', 'color|black'], ['parity|even', 'parity|odd'], ['half|low', 'half|high']],
+  sicbo: [['big|', 'small|'], ['odd|', 'even|']],
+  'coin-flip': [['heads|', 'tails|']],
+};
+const OPPOSITE_MSG = '양방 베팅은 불가능합니다';
+
 class TableBase {
   constructor(ctx, game, cfg) {
     this.ctx = ctx;
@@ -1235,6 +1253,9 @@ class TableBase {
     const value = el.dataset.betValue || '';
     const label = el.dataset.betLabel || type;
     const key = `${type}|${value}`;
+    /* 양방 베팅 금지 — 반대편에 이미 칩이 있으면 한 칩도 받지 않는다 */
+    const opp = this.oppositeBetOf(key);
+    if (opp) { this.rejectOpposite(el, opp); return; }
     this.doubleSnapshot = null;
     const total = this.totalBet();
     if (total + this.chip > this.max) { toast(`최대 베팅 ${fmt(this.max)} 칩을 넘을 수 없습니다.`, { type: 'err' }); return; }
@@ -1260,8 +1281,12 @@ class TableBase {
   applyBetList(list, origin = '') {
     this.clearBets(false);
     this.doubleSnapshot = null;
+    let blocked = null;      // 양방 베팅으로 건너뛴 구역 안내용
     for (const b of list) {
       const key = `${b.type}|${b.value || ''}`;
+      /* 이전 베팅·슬립 복원에 양쪽 구역이 함께 들어 있으면 반대편만 건너뛰다 */
+      const opp = this.oppositeBetOf(key);
+      if (opp) { blocked = { b, opp }; continue; }
       const prev = this.bets.get(key);
       this.bets.set(key, { type: b.type, value: b.value || '', label: b.label || b.type, amount: (prev?.amount || 0) + b.amount });
       this.order.push({ key, amount: b.amount });
@@ -1271,6 +1296,10 @@ class TableBase {
     this.betOrigin = origin;
     this.renderTotal();
     this.saveSlip();
+    if (blocked) {
+      const label = blocked.opp?.label || blocked.b.label || '반대 구역';
+      toast(`${OPPOSITE_MSG} ${label} 베팅은 두지 않았습니다.`, { type: 'err', title: '양방 베팅 불가', timeout: 2600 });
+    }
   }
 
   /* 2× 자리 하나로: 베팅이 없으면 '이전 베팅', 있으면 '2배' */
@@ -1356,6 +1385,37 @@ class TableBase {
   zoneEl(key) {
     const [type, value] = key.split('|');
     return this.$$('[data-bet-type]').find((el) => el.dataset.betType === type && String(el.dataset.betValue || '') === value) || null;
+  }
+
+  /* ---------------- 양방 베팅 금지 ---------------- */
+  /* 반대편 구역 키(없으면 null) — 예) baccarat 'player|' ↔ 'banker|' */
+  oppositeKeyOf(key) {
+    for (const [a, b] of OPPOSITE_PAIRS[this.slug] || []) {
+      if (key === a) return b;
+      if (key === b) return a;
+    }
+    return null;
+  }
+
+  /* 이 구역의 반대편에 이미 칩이 있으면 그 베팅을 돌려준다 */
+  oppositeBetOf(key) {
+    const opp = this.oppositeKeyOf(key);
+    if (!opp) return null;
+    const bet = this.bets.get(opp);
+    return bet && bet.amount > 0 ? bet : null;
+  }
+
+  /* 반대편에 이미 걸려 있어 거절 — 안내 토스트 + 구역 흔들기 */
+  rejectOpposite(el, opp) {
+    const label = opp?.label || this.labelFor(opp?.type || '') || '반대 구역';
+    const amount = Number(opp?.amount) || 0;
+    toast(amount > 0
+      ? `${OPPOSITE_MSG} ${label}에 이미 ${fmt(amount)} 칩이 있습니다.`
+      : OPPOSITE_MSG, { type: 'err', title: '양방 베팅 불가', timeout: 2400 });
+    el?.animate?.([
+      { transform: 'translateX(0)' }, { transform: 'translateX(-4px)' },
+      { transform: 'translateX(4px)' }, { transform: 'translateX(0)' },
+    ], { duration: 230 });
   }
 
   /* ---------------- 베팅 슬립 (새로고침 복원) ----------------

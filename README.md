@@ -25,11 +25,52 @@ assets/css/crazy.css           크레이지 타임 v22 (영상 1:1 · 5단계 �
 assets/css/rooms.css           테이블 카드 · 스튜디오 헤더 · 흐름 바 · TOP SLOT · 보너스 연출
 assets/css/lobby.css           v6 로비 — 카테고리 스트립 · 히어로 캐러셀 · 가로 카드 행 · 메뉴 드로어
 assets/js/app.js               셸 · 실시간 검색 · 카테고리 로비 · 지갑 · 기록 · 계정 · 인증
+assets/js/touch-guard.js      모바일 더블탭 확대 방지 (참가자·관리자 공용, v27 신규)
 admin/index.html               관리자 SPA
 admin/assets/css/admin.css     운영 콘솔 레이아웃
 admin/assets/js/admin-api.js   관리자 API 클라이언트 (sessionStorage 전용 키)
 admin/assets/js/admin.js       대시보드 · 회원 · 칩 지급/회수 · 정산 · 게임기록 · 활동기록 · 설정 · 공지
 ```
+
+## 27.0 📱 모바일 더블탭 확대 방지 + 🚫 양방(반대편 동시) 베팅 차단 (2026-12-08, build 2026-12-17z1, player 11.20.0, admin 1.4.1)
+
+두 가지를 한 번에 반영했습니다. 게임 규칙·배당·UI 디자인·실회원 데이터는 그대로입니다.
+
+### 1) 모바일 더블탭 확대 방지 (참가자 + 관리자)
+- 증상: 아이폰 Safari 에서 화면이나 베팅 버튼을 빠르게 두 번 탭하면 화면이 확대되어 게임판이 밀렸습니다.
+- viewport: `index.html` · `admin/index.html` → `width=device-width, initial-scale=1, maximum-scale=1.0,
+  user-scalable=no, viewport-fit=cover` (iOS Safari 는 접근성 이유로 `user-scalable=no` 를 무시하므로 CSS·JS 로 한 번 더 막습니다)
+- CSS: `core.css` · `admin.css` 의 `html, body` 와 조작 요소(`button, a, input, select, textarea, label, [role="button"]` 등)에
+  `touch-action: manipulation` → 스크롤·핀치 확대·칩 드래그는 그대로 두고 **더블탭 확대만** 차단
+- JS: 신규 `assets/js/touch-guard.js`(두 사이트 공용) — 320ms 안에 두 번째 `touchend` 가 오면 **빈 영역에서만** 기본 동작을 취소.
+  버튼·링크에서는 아무 것도 막지 않으므로 빠른 연타 베팅(칩 두 번)은 두 번 다 들어갑니다. 스크롤·드래그 뒤에는 더블탭으로 보지 않습니다.
+- 캐시 무효화: CSS/JS `?v=202612330` (모듈 내부 import 토큰까지 함께 갱신)
+
+### 2) 양방(반대편 동시) 베팅 차단 — 화면 + API + DB 3중 검증
+한 라운드에서 서로 반대인 두 구역을 함께 걸 수 없습니다. 사이드 베팅과의 조합은 그대로 허용합니다.
+
+| 게임 | 막는 조합 | 허용되는 조합 예 |
+| --- | --- | --- |
+| 바카라 · 라이트닝 바카라 · XXXtreme | `player` ↔ `banker` | 플레이어+타이, 뱅커+페어, 보너스 |
+| 드래곤 타이거 (일반) | `dragon` ↔ `tiger`, `even` ↔ `odd` | 드래곤+타이, 드래곤+수티드 타이 |
+| 라이트닝 드래곤 타이거 | `dragon` ↔ `tiger` | 드래곤+타이 |
+| 룰렛 · 라이트닝 룰렛 | `red`↔`black`, `even`↔`odd`, `low`↔`high` | 레드+구간, 레드+숫자 |
+| 슈퍼 식보 | `big` ↔ `small`, `odd` ↔ `even` | 빅+합계, 홀+트리플 |
+| 코인 플립 | `heads` ↔ `tails` | 한쪽만 베팅 |
+
+- 화면(`games.js`): 반대편에 칩이 있으면 한 칩도 받지 않고 `양방 베팅은 불가능합니다` 안내 토스트 + 구역 흔들기.
+  `이전 베팅`·`2×`·새로고침 슬립 복원에 양쪽이 함께 들어 있어도 반대편은 걸지 않고 안내만 합니다.
+- API(`evo-api`): `play` 의 `bets` 배열을 검사해 상충하면 **400 `opposite_bet_not_allowed`**(`zones` 포함)로 거절.
+- DB(`sql/21_opposite_bets.sql`): `evo_p_play_live` · `evo_p_play_multi` 두 RPC 안에서 같은 규칙을 다시 검사합니다.
+  화면·API 를 우회해 RPC 를 직접 호출해도 정산되지 않습니다(시그니처·권한은 그대로).
+
+### 3) 검증 (build 2026-12-08b · 2026-12-17z1)
+- `test_evo.py` **138/138 통과** — 13개 상충 조합 12종의 400 거절, 허용 조합(플레이어+타이 · 레드+구간 · 드래곤+타이) 정상 정산,
+  거절 후 잔액 불변, DB RPC 직접 호출 거절 포함
+- `test_multi.py` **34/34 통과** — 기존 "양쪽 동시 베팅" 테스트를 새 규칙에 맞게 교체(바카라 플레이어+타이+페어, 룰렛 레드+짝+구간+숫자, 코인플립 단일)
+- 라이브 확인: viewport 메타 · `getComputedStyle(document.body).touchAction === 'manipulation'` · 베팅 버튼 연속 클릭 2회 = 칩 2개 ·
+  반대편 탭 시 토스트와 함께 베팅 미추가
+- 실회원 5명 잔액·기록·원장 무변경, QA 계정/기록 정리 완료
 
 ## 26.0 🛡️ 관리자 콘솔 — 기록 삭제 버그 수정 · 활동 기록 삭제 · 홈 버튼 · 다크골드 UI 개편 (2026-12-08, build 2026-12-16z1, player 11.19.0, admin 1.4.0)
 
