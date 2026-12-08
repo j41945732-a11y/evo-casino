@@ -64,9 +64,10 @@ export const adminApi = {
     const res = await request('login', { method: 'POST', body: { username, password }, auth: false });
     return res;
   },
+  logout: () => request('logout', { method: 'POST', body: {} }).catch(() => null),
   health: () => request('health', { auth: false }),
   dashboard: () => request('dashboard'),
-  users: (q, page = 1, limit = 30) => request('users', { query: { q, page, limit } }),
+  users: (q, page = 1, limit = 30, status = '', role = '') => request('users', { query: { q, page, limit, status, role } }),
   user: (id) => request('user', { query: { id } }),
   chips: (payload) => request('chips', { method: 'POST', body: payload }),
   rollingReset: (user_id) => request('rolling-reset', { method: 'POST', body: { user_id } }),
@@ -81,7 +82,8 @@ export const adminApi = {
   setting: (key, value) => request('setting', { method: 'POST', body: { key, value } }),
   games: () => request('games'),
   gameUpdate: (payload) => request('game-update', { method: 'POST', body: payload }),
-  logs: (page = 1, limit = 50) => request('logs', { query: { page, limit } }),
+  logs: (page = 1, limit = 50, type = '', q = '') => request('logs', { query: { page, limit, type, q } }),
+  logsDelete: (payload) => request('logs-delete', { method: 'POST', body: payload }),
   history: (q, game, page = 1, limit = 50) => request('history', { query: { q, game, page, limit } }),
   historyDelete: (payload) => request('history-delete', { method: 'POST', body: payload }),
   userDelete: (user_id) => request('user-delete', { method: 'POST', body: { user_id } }),
