@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | chip-place.mp3 | `kelly_raw.wav` 13.73–13.93s (사용자 제공 실제 칩 소리) | — | 사용자 조율 음원 | 0.2초 단발 · 하이패스 280Hz |
 | chip-back.mp3 | `kelly_raw.wav` 5.19–5.45s | — | 사용자 조율 음원 | 0.26초 · -3dB |
-| win-chips.mp3 | `downloads/real-chip-long-1.mp3` (실제 포커 칩 다수 충돌, 2.1초) | — | 사용자 조율 음원 | 그대로 |
+| win-chips.mp3 | `downloads/real-chip-candidate-gangseog2.mp3` (테이블에 칩을 떨어뜨려 쌓는 실제 녹음, 0.61초) | — | CC0 · 사용자 조율 음원 | 1.5배속(0.41초) · +8dB 보강 · 모노 44.1kHz (2026-12-09 교체) |
 | card-flip.mp3 | [cardsound32562](https://freesound.org/s/554208/) | memes_hodachy | CC0 | 0.26초 |
 | card-deal.mp3 | [ShuffleAndCardFlip1](https://freesound.org/s/507214/) 5.52–5.90s | hartleysaurus | CC0 | 0.42초 |
 | dice-roll.mp3 | [dice roll_wooden table_2](https://freesound.org/s/235489/) | ekfink | CC0 | 2.09초 |

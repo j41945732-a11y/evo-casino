@@ -6,6 +6,10 @@
 
 const KEY = 'evo.casino.sound.v1';
 const DIR = 'assets/audio/';
+/* 내용이 바뀐 오디오만 리비전 쿼리를 붙여 브라우저 캐시(force-cache)를 우회한다.
+   → 파일을 교체할 때 이 표에 새 리비전을 적으면 다음 방문에서 바로 새 소리를 받는다. */
+const REV = { 'win-chips.mp3': '202612374' };
+const audioUrl = (name) => DIR + name + (REV[name] ? '?r=' + REV[name] : '');
 
 /* 이름 → 파일(여러 개면 매번 무작위로 골라 자연스럽게 반복) */
 const FILES = {
@@ -89,7 +93,7 @@ function ctx() {
 /* 오디오 파일 원본만 미리 받아 둔다(디코딩은 컨텍스트가 생긴 뒤) */
 function fetchRaw(name) {
   if (raws.has(name)) return raws.get(name);
-  const p = fetch(DIR + name, { cache: 'force-cache' })
+  const p = fetch(audioUrl(name), { cache: 'force-cache' })
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
     .then((ab) => ab)
     .catch(() => { failed.add(name); return null; });
