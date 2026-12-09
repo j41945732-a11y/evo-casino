@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612376';
+import { api } from './api.js?v=202612377';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612376';
+} from './ui.js?v=202612377';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612376';
-import { sound } from './sound.js?v=202612376';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612376';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612376';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612376';
+} from './art.js?v=202612377';
+import { sound } from './sound.js?v=202612377';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612377';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612377';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612377';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;

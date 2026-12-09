@@ -138,3 +138,52 @@
 .xx > .gdock .clabel,
 .ldt > .gdock .clabel,
 .rct > .gdock .clabel { color: #cbd5e1; }
+
+/* ============================================================
+   v36 — 도크 아래 빈 칸 제거 · 베팅판을 가리지 않게 (배치·색·버튼 크기·기능은 그대로)
+
+   원인 1) 세이프 에어리어 이중 계산
+     .gdock    padding-bottom: env(safe-area-inset-bottom)   ← live.css
+     .gfoot    padding: 5px 11px calc(7px + env(safe-area-inset-bottom))  ← live.css
+     아이폰에서 두 번 더해져 잔고 줄 아래에 34+41 = 75px 짜리 빈 자주색 칸이 남았다.
+     → 도크는 0, 아래 줄(.gfoot)만 홈 인디케이터 높이만큼(max 6px) 비운다.
+
+   원인 2) 도크가 186px 로 두꺼워져(60 + 90 + 34 + 테두리) 100dvh 셸에서
+     베팅판(.bct__bets 등)이 밀려 도크(불투명·z-index 30) 뒤로 들어갔다.
+     → 도크를 145px 로 줄이고, 셸마다 무대/표가 먼저 줄어들도록 아래 13) 항목을 둔다.
+   ============================================================ */
+
+/* 12) 도크 아래 빈 칸 — 위아래로 겹쳐 더해지던 세이프 에어리어를 한 번만 */
+.gdock { padding-bottom: 0; }
+.gdock > .gfoot { padding-bottom: max(6px, env(safe-area-inset-bottom, 0px)); }
+
+/* 12-1) 스크롤형 게임(레이아웃 .lv) — .lv 자체의 세이프 에어리어 패딩까지 더해져
+      도크 아래에 검은 띠가 남았다. 도크가 있는 화면에서는 컨테이너 패딩을 0 으로. */
+.lv:has(> .gdock) { padding-bottom: 0; }
+.app:has(.gdock) { padding-bottom: 0; }
+/* 12-2) 내용이 짧은 게임(코인플립·룰렛 등)에서 도크가 화면 중간에 떠 있지 않게 —
+      남는 공간은 도크 위로 보내고 도크는 항상 화면 바닥에 붙인다 */
+.lv > .gdock { margin-top: auto; }
+
+/* 13) 베팅판이 도크에 가리지 않게 — 공간이 모자라면 무대/스튜디오가 먼저 줄고,
+      베팅 줄(버튼)은 절대 도크 밑으로 흘러들어가지 않는다.
+      flex-basis 는 원래 값을 그대로 두고 shrink 만 허용한다(평소 화면은 무변경). */
+.bct > .bct__stage,
+.xx > .xx__stage,
+.ldt > .ldt__stage,
+.bjv > .bjv__stage,
+.sbv > .sbv__studio,
+.ctv > .ctv__studio { flex-shrink: 1; }
+
+.bct > .bct__stage,
+.xx > .xx__stage { min-height: 120px; }
+.ldt > .ldt__stage { min-height: 130px; }
+.sbv > .sbv__studio { min-height: 140px; }
+.ctv > .ctv__studio { min-height: 170px; }
+.bjv > .bjv__stage { min-height: 260px; }
+
+/* 14) 아주 짧은 화면(높이 ≤700px, 작은 안드로이드 등) — 바카라 메인 베팅 존을 조금 줄여
+      마지막 사이드 줄(퍼펙트 페어·극상의 6·이더 페어)까지 도크 위에 남긴다 */
+@media (max-height: 700px) {
+  .bct .bct__main { min-height: 108px; }
+}
