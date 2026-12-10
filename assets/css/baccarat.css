@@ -530,6 +530,10 @@ body.is-evo-table .page { padding: 0; }
   transition: filter .16s, transform .12s;
 }
 .bct__zone:active { transform: scale(.985); }
+/* v37 — 무(T) 아치는 translateX(-50%) 로 가운데 정렬돼 있어서, :active 의 scale 이
+   그 이동값을 덮어써 누를 때마다 아치가 좌우로 52px 튀었다(흔들림).
+   무 구역은 눌러도 제자리(가운데)에 있게 한다. */
+.bct__zone--t:active { transform: translateX(-50%); }
 .bct__zone::before {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background:

@@ -679,8 +679,8 @@
 .ctv.is-closed .ctv__dock [data-chipstack],
 .ctv.is-closed .ctv__dock [data-rebet-x2] { opacity: .3; pointer-events: none; }
 .ctv.is-closed .ctv__dock .clabel { opacity: .35; }
-.ctv.is-closed .betspot { opacity: 0; transition: opacity .25s; }
-.ctv.is-closed .ctv__toks { opacity: 0; transition: opacity .25s; }
+/* v37 — 마감·휠 회전·결과 동안에도 내가 건 칩(구역 칩 + 휠 아래 토큰)은 그대로 보인다.
+   정산 표시가 끝나고 다음 라운드가 시작될 때(resetScene·clearBets) 한꺼번에 걷힌다. */
 
 /* ---------------- 5. 하단 바 ---------------- */
 .ctv__foot {
@@ -709,7 +709,7 @@
 .ctv.is-zoom .ctv__wheelwrap { transform: translateX(-50%) translateY(7%) scale(1.46); z-index: 8; }
 .ctv.is-zoom .ctv__dealer, .ctv.is-zoom .ctv__sign { opacity: .18; }
 .ctv.is-zoom .ctv__ts { transform: translateX(-50%) translateY(-140%) scale(.9); opacity: 0; }
-.ctv.is-zoom .ctv__toks { opacity: 0; }
+.ctv.is-zoom .ctv__toks { z-index: 9; }
 .ctv.is-zoom .ctv__studio::before { filter: saturate(.7) brightness(.55); }
 .ctv.is-result .ctv__wheelwrap { transform: translateX(-50%) translateY(4%) scale(1.06); }
 

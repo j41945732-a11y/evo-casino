@@ -7,17 +7,17 @@
      플레이어/뱅커 페어 베팅(11:1) 포함.
    - 블랙잭: 딜러 상단 · 플레이어 하단의 U자 테이블 아크, 카드 공개와 점수 동기화. */
 
-import { api } from './api.js?v=202612377';
+import { api } from './api.js?v=202612378';
 import {
   fmt, shortChips, icons, toast, randKey, esc, describeResult, outcomeKind, rankLabel, slotKo, segmentKo, openModal, dtShort,
-} from './ui.js?v=202612377';
+} from './ui.js?v=202612378';
 import {
   rouletteColor, ROULETTE_ORDER, ROULETTE_RED, symbolSVG, dealerSilhouette, dealerPortrait,
-} from './art.js?v=202612377';
-import { sound } from './sound.js?v=202612377';
-import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612377';
-import { roomCrowd, roomsFor } from './rooms.js?v=202612377';
-import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612377';
+} from './art.js?v=202612378';
+import { sound } from './sound.js?v=202612378';
+import { cardHTML as realCard, lightningCardHTML } from './cards.js?v=202612378';
+import { roomCrowd, roomsFor } from './rooms.js?v=202612378';
+import { historyDetailHTML, bindHistoryDetail } from './history-detail.js?v=202612378';
 
 /* ≡ 메뉴 바텀 시트 아이콘 — 아이콘 세트에 없는 두 개(채팅·지원)와 ⇅ */
 const sheetIco = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -3201,9 +3201,9 @@ class BaccaratTable extends TableBase {
       this.revealed[it.side].push(it.card);
       this.syncScore(it.side);
       this.syncPair(it.side);
-      await this.wait(80);
+      await this.wait(60);
     }
-    await this.wait(90);
+    await this.wait(70);
     this.syncScore('player', true);
     this.syncScore('banker', true);
     this.highlightZones(res);
@@ -3223,7 +3223,7 @@ class BaccaratTable extends TableBase {
     const oy = shoeBox ? (shoeBox.top + shoeBox.height * 0.4) - cardBox.top : -14;
     shoe?.classList.add('is-dealing');
     setTimeout(() => shoe?.classList.remove('is-dealing'), 360);
-    const base = profile === 'drama' ? 360 : profile === 'quick' ? 220 : 280;
+    const base = profile === 'drama' ? 340 : profile === 'quick' ? 200 : 250;
     const ms = Math.max(200, Math.round(base * this.pace));
     move.style.opacity = '0';
     move.style.transform = `translate(${ox}px, ${oy}px) rotate(19deg) scale(.84)`;
@@ -3247,7 +3247,7 @@ class BaccaratTable extends TableBase {
     const back = card.querySelector('.pcard__back');
     const curl = card.querySelector('.pcard__curl');
     if (!back) return;
-    const dur = { quick: 340, standard: 460, drama: 620 }[profile] || 460;
+    const dur = { quick: 300, standard: 400, drama: 560 }[profile] || 400;
     const keys = {
       quick: [[0, 0], [58, 96], [100, 210]],
       standard: [[0, 0], [40, 62], [58, 74], [100, 210]],
@@ -4478,6 +4478,10 @@ class CrazyTimeTable extends TableBase {
     });
     this._bonusBox = null;
     this._tsTimer = null;
+    /* v37 — 최근 결과 바에 보여 줄 수 있는 마지막 라운드.
+       서버 공유 기록에는 마감 즉시 이번 라운드 결과가 들어오므로(phase=reveal),
+       이 값으로 막아 휠이 멈추고 연출이 끝난 뒤에만 결과를 공개한다. */
+    this.recentUpTo = null;
   }
 
   /* ---------------- 셸 ---------------- */
@@ -4601,7 +4605,9 @@ class CrazyTimeTable extends TableBase {
   renderRecent() {
     const host = this.q('[data-strip]');
     if (!host) return;
-    const rows = (this.live ? this.shared : []).slice(-13).reverse();
+    /* v37 — 연출이 끝난 라운드까지만 기록에 올린다(휠 회전 중 결과 스포일 방지) */
+    const upTo = this.recentUpTo === null || this.recentUpTo === undefined ? Infinity : Number(this.recentUpTo);
+    const rows = (this.live ? this.shared : []).filter((h) => Number(h.no) <= upTo).slice(-13).reverse();
     if (!rows.length) {
       host.innerHTML = '<span class="ctv__sc is-empty">—</span>';
       return;
@@ -4653,6 +4659,9 @@ class CrazyTimeTable extends TableBase {
     super.applyLive(st, initial);
     if (this.destroyed) return;
     if (this.roundNo !== before) {
+      /* 새 라운드 = 직전 라운드까지는 확정된 기록 (연출을 놓쳤더라도 여기서 따라잡는다) */
+      this.recentUpTo = Math.max(this.recentUpTo ?? 0, Number(this.roundNo) - 1);
+      this.renderRecent();
       this.resetScene();
       /* 마지막 라운드의 톱 슬롯 결과를 마퀴에 남겨 둔다(다음 회전까지) */
       const lastTop = st?.last?.outcome?.top;
@@ -4801,6 +4810,8 @@ class CrazyTimeTable extends TableBase {
     root?.classList.remove('is-zoom');
     root?.classList.add('is-result');
     s.markWinners(seg, res);
+    /* 휠이 멈추고 당첨 구역이 점등된 뒤에야 최근 결과 바에 올린다 */
+    s.recentUpTo = Math.max(s.recentUpTo ?? 0, Number(s.roundNo));
     s.renderRecent();
     await s.wait(480);
 
@@ -4810,7 +4821,7 @@ class CrazyTimeTable extends TableBase {
     } else if (CRAZY_BONUS.has(seg)) {
       await s.showBonusSpectator(seg);
     }
-    await s.wait(260);
+    await s.wait(160);
   }
 
   markWinners(seg, res) {
@@ -4978,7 +4989,8 @@ class CrazyTimeTable extends TableBase {
     const bnet = (res && res.net !== undefined && res.net !== null) ? (Number(res.net) || 0) : null;
     const bwin = bnet !== null ? bnet > 0 : pay > 0;
     if (bwin) sound.win(pay, Number(res?.bet) || 0); else sound.lose();
-    await this.wait(2200);
+    /* v37 — 보너스 결과를 읽을 만큼만 보여 주고 바로 걷는다(2.2초 → 1.1초) */
+    await this.wait(1100);
     if (this.destroyed) return;
     this.hideBonus();
     this.phase = this._bonusPhase || 'result';
@@ -4991,7 +5003,7 @@ class CrazyTimeTable extends TableBase {
     box.className = `ctv__bonus is-${seg}`;
     box.innerHTML = `<div class="ctb2"><div class="ctb2__hd"><b>BONUS GAME</b><span>${esc(segmentKo(seg))}</span></div>
       <div class="ctb2__body"><div class="ctb2__spec"><b>${esc(segmentKo(seg))}</b><span>이 구역에 베팅한 참가자만 보너스 게임에 참여합니다.</span></div></div></div>`;
-    await this.wait(2200);
+    await this.wait(1400);
     if (this.destroyed) return;
     this.hideBonus();
   }
