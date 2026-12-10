@@ -93,35 +93,37 @@
      · 남색빛 검정(#1b1623 → #110f17, 버튼 반투명 흰색) = 라이트닝 바카라 · XXXtreme · 드래곤 타이거 · 라이트닝 드래곤 타이거 · 레이스 트랙
    ============================================================ */
 
-/* 10) 크레이지 타임 — 초록 도크 (예전 .ctv__dock / .ctv__foot / .ctv__dock .cbtn 색) */
+/* 10) 크레이지 타임 — 도크 상자·푸터 배경은 v38 에서 없앴다. 버튼 색만 초록 테마에 맞춘다. */
 .ctv > .gdock {
-  background: linear-gradient(180deg, rgba(9, 84, 55, .98) 0%, rgba(5, 62, 40, .98) 100%);
-  border-color: rgba(255, 255, 255, .08);
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 .ctv > .gdock .gfoot {
-  background: linear-gradient(180deg, #06281C 0%, #031A12 100%);
-  border-top-color: rgba(255, 255, 255, .05);
+  background: none;
+  border-top: 0;
 }
 .ctv > .gdock .cbtn,
 .ctv > .gdock .cbtn--x2 {
-  background: rgba(3, 24, 15, .55);
-  border-color: rgba(255, 255, 255, .18);
+  background: rgba(3, 24, 15, .68);
+  border-color: rgba(255, 255, 255, .22);
 }
-.ctv > .gdock .cbtn:hover { background: rgba(255, 255, 255, .12); filter: none; }
-.ctv > .gdock .clabel { color: rgba(255, 255, 255, .72); }
+.ctv > .gdock .cbtn:hover { background: rgba(255, 255, 255, .14); filter: none; }
+.ctv > .gdock .clabel { color: rgba(255, 255, 255, .82); }
 
-/* 11) 라이트닝 계열 · 드래곤 타이거 · 레이스 트랙 — 남색빛 검정 도크 (예전 .xdk 색) */
+/* 11) 라이트닝 계열 · 드래곤 타이거 · 레이스 트랙 — 남색빛 검정 버튼 (도크 상자는 v38 에서 제거) */
 .xx > .gdock,
 .ldt > .gdock,
 .rct > .gdock {
-  background: linear-gradient(180deg, #1b1623 0%, #110f17 100%);
-  border-color: rgba(255, 255, 255, .08);
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 .xx > .gdock .gfoot,
 .ldt > .gdock .gfoot,
 .rct > .gdock .gfoot {
-  background: transparent;
-  border-top-color: rgba(255, 255, 255, .06);
+  background: none;
+  border-top: 0;
 }
 .xx > .gdock .cbtn,
 .xx > .gdock .cbtn--x2,
@@ -129,15 +131,15 @@
 .ldt > .gdock .cbtn--x2,
 .rct > .gdock .cbtn,
 .rct > .gdock .cbtn--x2 {
-  background: rgba(255, 255, 255, .05);
-  border-color: rgba(255, 255, 255, .22);
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(255, 255, 255, .24);
 }
 .xx > .gdock .cbtn:hover,
 .ldt > .gdock .cbtn:hover,
-.rct > .gdock .cbtn:hover { background: rgba(255, 255, 255, .12); filter: none; }
+.rct > .gdock .cbtn:hover { background: rgba(255, 255, 255, .14); filter: none; }
 .xx > .gdock .clabel,
 .ldt > .gdock .clabel,
-.rct > .gdock .clabel { color: #cbd5e1; }
+.rct > .gdock .clabel { color: #dbe3ee; }
 
 /* ============================================================
    v36 — 도크 아래 빈 칸 제거 · 베팅판을 가리지 않게 (배치·색·버튼 크기·기능은 그대로)
@@ -187,3 +189,34 @@
 @media (max-height: 700px) {
   .bct .bct__main { min-height: 108px; }
 }
+
+/* ============================================================
+   v38 — 도크의 둥근 상자(배경·테두리·그림자·구분선)를 없애고
+     버튼·칩·금액 글자만 게임 배경 위에 바로 띄운다.
+     배경이 없어지면 대비가 약해지므로 글자에는 그림자를 준다.
+     버튼은 원래의 반투명 배경을 그대로 두고 테두리·그림자만 조금 진하게.
+     (자리·높이·클릭 영역·메뉴 위치는 v36 그대로 — 배경만 투명) */
+
+/* 15) 버튼 라벨 · 금액 줄 — 배경 없이도 읽히게 */
+.gdock .clabel {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .92), 0 0 8px rgba(0, 0, 0, .65);
+}
+.gfoot .gline em,
+.gfoot .gline b,
+.gfoot .gline small,
+.gfoot .gno,
+.gfoot .gtb b,
+.gfoot .gtb em {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .92), 0 0 10px rgba(0, 0, 0, .6);
+}
+.gdock > .xx__deallabel { text-shadow: 0 1px 3px rgba(0, 0, 0, .95); }
+
+/* 16) 동그란 버튼 — 자체 반투명 배경·테두리·그림자를 조금 또렷하게 (모양·크기는 그대로) */
+.gdock .cbtn {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .16);
+}
+.gdock .cbtn--x2 {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+/* 칩 스택은 칩 자체가 불투명 — 뒤 배경과 섞이지 않도록 살짝 띄운다 */
+.gdock .gstack { filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .55)); }
