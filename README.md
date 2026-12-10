@@ -23,7 +23,7 @@ assets/js/history-detail.js    게임 기록 상세 렌더러 (참가자 모달 
 assets/css/history.css         기록 상세 스타일 (미니 카드 · 좌석 아치 · 5열 표 · 모달 머리/꼬리)
 assets/js/games.js             8개 게임 라이브 테이블 UI + 서버 결과 애니메이션 + idempotency
 assets/css/live.css            라이브 테이블 v3 (칩 누적 베팅 · 빅로드 · 3D 카드)
-assets/css/dock.css            v34 전 게임 하단 도크 통일 (하이로우 배치) + v35 게임별 원래 색상 + v36 빈 칸·가림 수정
+assets/css/dock.css            v34 전 게임 하단 도크 통일 (하이로우 배치) + v35 게임별 버튼 색 + v36 빈 칸·가림 수정 + v38 도크 상자 제거
 assets/css/crazy.css           크레이지 타임 v22 (영상 1:1 · 5단계 연출, `.ctv` 범위)
 assets/css/rooms.css           테이블 카드 · 스튜디오 헤더 · 흐름 바 · TOP SLOT · 보너스 연출
 assets/css/lobby.css           v6 로비 — 카테고리 스트립 · 히어로 캐러셀 · 가로 카드 행 · 메뉴 드로어
@@ -34,6 +34,33 @@ admin/assets/css/admin.css     운영 콘솔 레이아웃
 admin/assets/js/admin-api.js   관리자 API 클라이언트 (sessionStorage 전용 키)
 admin/assets/js/admin.js       대시보드 · 회원 · 칩 지급/회수 · 정산 · 게임기록 · 활동기록 · 설정 · 공지
 ```
+
+## 34 v38 (2026-12-28, build 2026-12-28z1, player 11.30.0)
+
+강석 님이 요청한 전 게임 하단 칸 제거(`에볼루션 모든게임 하단에 버튼 잔고 모여있는 칸이 있던데 그거 칸은 없애주고 그냥 화면에 버튼이랑 잔고만 뜨게 해줘`, `사진처럼 전 게임 하단 칸 없애고 버튼이랑 잔고만 뜨게 수정해 줘`).
+
+### 1) 무엇을 없앴나 — 도크·금액 줄의 바깥 상자
+- `assets/css/live.css` 기본 규칙: `.gdock` 의 배경 그라디언트(`#3A1234 → #2A0C2A → #1D0722`), 테두리(`1px rgba(255,255,255,.09)`), 둥근 모서리(16px), 그림자(`0 -20px 40px -26px #000` + inset 하이라이트)를 모두 `none/0` 으로. `backdrop-filter` 은 원래 없었지만 재발 방지로 `none` 을 명시했다.
+- 같은 파일 `.gfoot`: 배경 그라디언트(`#22062A → #180420`), 상단 구분선(`border-top`), 아래쪽 둥근 모서리(10px)를 제거 — 금액 줄은 글자만 남는다.
+- `assets/css/dock.css` v35 구역(10·11번): 크레이지 타임의 초록 도크·아래 줄 배경, 라이트닝 계열·드래곤 타이거·레이스트랙의 남색빛 검정 도크·아래 줄 배경, 그리고 `border-color`·`border-top-color` 를 제거(투명). 이제 15개 게임 전부 도크 배경·테두리·구분선이 `none` 이다.
+- 15개 게임 = 바카라 · 라이트닝 바카라 · XXXtreme 바카라 · 룰렛 · 라이트닝 룰렛 · 블랙잭 · 슈퍼 식보 · 드래곤 타이거 · 라이트닝 드래곤 타이거 · 슬롯 · 크레이지 타임 · 레이스트랙 · 코인 플립 · 그래프(crash) · 하이로우.
+
+### 2) 대신 살린 것 — 버튼·칩·글자
+- 동그란 버튼(`.cbtn`, `.cbtn--x2`)의 반투명 배경·테두리는 그대로 두고 그림자만 조금 진하게(`0 2px 10px rgba(0,0,0,.62)`). 크레이지 타임 버튼은 초록 테마 반투명(`rgba(3,24,15,.68)`), 라이트닝 계열은 흰색 반투명(`rgba(255,255,255,.07)`)으로 배경 위에서도 윤곽이 남는다.
+- 칩 스택은 `drop-shadow(0 3px 6px rgba(0,0,0,.55))` 로 배경과 분리.
+- 글자 가독성: `.gdock .clabel`(실행 취소하다·2배로 하다)과 `.gfoot` 의 총 베팅금·잔고·라운드·테이블·한도에 `text-shadow`(검정 0 1px 2px + 0 0 10px). 딜링 중 문구(`.xx__deallabel`)도 같다.
+
+### 3) 그대로 둔 것 (v36 회귀 없음)
+- 도크의 자리·z-index(30)·sticky·세이프 에어리어 1회 적용(`.gdock` 패딩 0, `.gfoot` 만 `max(6px, env(safe-area-inset-bottom))`)·무대 축소 규칙·버튼 배치·칩 메뉴/테이블 메뉴 위치는 손대지 않았다. 테두리를 지운 만큼 높이만 3px 줄어(114~117px, lv 셸 172px) 화면 바닥에 붙는 위치는 그대로다.
+- 변경 파일은 `assets/css/live.css`·`assets/css/dock.css` 두 개(나머지는 캐시 버스터 `?v=202612379`·`version.json`), 백엔드·DB·실회원 데이터는 무변경.
+
+### 4) 라이브 검증 (2026-12-11, build 2026-12-28z1)
+- 15개 게임 × 2화면(모바일 390×844 · PC 1440×900) = 30회 로드: `.gdock` `background-image: none` · `border 0px none` · `border-radius 0px` · `box-shadow none`, `.gfoot` `background-image: none` · `border-top 0px none` — 30/30 확인.
+- 베팅판 가림 0: 바카라·라이트닝 바카라·XXXtreme은 베팅 존 아래 – 도크 위 **8px 여백**(가림 0), 하이로우·그래프·룰렛·슬롯·코인플립은 표 아래 – 도크 위 0px(겹침 0), 블랙잭 225~282px 여백. 도크 영역과 겹치는 다른 버튼 0개(30/30).
+- 가로 스크롤 0(문서 폭 = 창 폭, 30/30), 콘솔 오류 0건, HTTP 4xx/5xx 0건.
+- 클릭·동작: 바카라 플레이어 베팅 → 총 베팅금 ₩1,000, ×2 → ₩2,000, 실행 취소 → ₩1,000, 홈 → `#/lobby`. 칩 메뉴는 도크 위로 열림(상단 678 · 하단 730 = 도크 상단, z-index 32, 화면 안). ≡ 메뉴는 바텀 시트로 정상 표시. 하이로우 PLAY · 크레이지 타임 베팅 · 라이트닝 바카라 베팅(1,000 + 20% 수수료 = ₩1,200) 모두 정상.
+- 회귀 테스트: `test_evo.py` **138/138**, `test_multi.py` **41/41** 통과(테스트 더미는 스크립트가 스스로 정리, 기준 상태 복귀 확인). 이번 검증에 쓴 QA 계정 `qav38dock` 은 종료 후 삭제(남은 계정 0).
+- 스크린샷: `downloads/evo-v38-nobox-baccarat.png` · `downloads/evo-v38-nobox-crazytime.png` · `downloads/evo-v38-nobox-lightning.png`(모바일 390×844, 실제 칩을 올린 상태).
 
 ## 33 v37 (2026-12-27, build 2026-12-27z1, player 11.29.0)
 
